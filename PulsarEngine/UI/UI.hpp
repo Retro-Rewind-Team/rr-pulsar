@@ -54,7 +54,9 @@ enum PulPageId {
     PULPAGE_VEHICLERESTRICTION,
     PULPAGE_MULTITRANSMISSIONSELECT,
 
-    PULPAGE_MAX = PULPAGE_MULTITRANSMISSIONSELECT - PULPAGE_INITIAL + 1
+    PULPAGE_TTPRACTICESELECT,
+
+    PULPAGE_MAX = PULPAGE_TTPRACTICESELECT - PULPAGE_INITIAL + 1
 };
 
 class ExpSection : public Section {  // u32 id -> either a standard pageId but can also be a PulPageId
@@ -344,6 +346,12 @@ enum BMG {
     BMG_CUSTOM_ITEMS_ALL_ENABLED = 0x1183374,
     BMG_CUSTOM_ITEMS_ALL_DISABLED = 0x1183375,
     BMG_CUSTOM_ITEMS_RANDOM = 0x1183376,
+
+    // Time Trial Mode Selection (Normal, Practice)
+    BMG_TT_NORMAL_BUTTON = 0x6970,
+    BMG_TT_PRACTICE_BUTTON = 0x6971,
+    BMG_TT_NORMAL_BOTTOM = 0x6972,
+    BMG_TT_PRACTICE_BOTTOM = 0x6973,
 };
 
 const char controlFolder[] = "control";
