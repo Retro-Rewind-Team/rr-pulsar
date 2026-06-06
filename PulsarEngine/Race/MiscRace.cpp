@@ -12,7 +12,7 @@
 #include <Settings/Settings.hpp>
 #include <RetroRewind.hpp>
 #include <GlobalFunction.hpp>
-#include <Gamemodes/TTPractice.hpp>
+#include <Gamemodes/PracticeMode/TTPractice.hpp>
 
 namespace Pulsar {
 namespace Race {
