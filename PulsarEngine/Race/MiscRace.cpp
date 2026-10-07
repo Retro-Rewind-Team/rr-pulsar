@@ -47,7 +47,8 @@ static void SetStartingItem(Item::PlayerInventory &inventory, ItemId id, bool is
             isFeather = system->IsContext(PULSAR_FEATHER);
         if (isFeather && !IsRegionalVSRoom())
             id = BLOOPER;
-        if (isTT && TTPractice::IsPracticeMode()) id = TTPractice::GetStartingItem(playerId);
+        if (isTT && TTPractice::IsPracticeMode())
+            id = TTPractice::GetStartingItem(playerId);
         inventory.SetItem(id, isItemForcedDueToCapacity);
         if (isFeather)
             inventory.currentItemCount = 3;
