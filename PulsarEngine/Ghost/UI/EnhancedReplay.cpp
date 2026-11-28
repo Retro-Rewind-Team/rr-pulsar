@@ -22,7 +22,7 @@ static void ChangeGhostOpacity(u8 focusedPlayerIdx);
 
 namespace UI {
 static void CreateTTHUD(Section *section, PageId id) {
-	ResetReplaySpeed();
+    ResetReplaySpeed();
     section->CreateAndInitPage(PAGE_TT_HUD);
     section->CreateAndInitPage(PAGE_TT_SPLITS);
     ChangeGhostOpacity(0);

@@ -22,7 +22,6 @@
 #include <Network/PulSELECT.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <Gamemodes/OnlineTT/OnlineTT.hpp>
-#include <Gamemodes/PracticeMode/TTPractice.hpp>
 #include <Gamemodes/KO/KOMgr.hpp>
 #include <Settings/Settings.hpp>
 #include <GlobalFunction.hpp>
