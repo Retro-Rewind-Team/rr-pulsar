@@ -172,6 +172,9 @@ void ExpCupSelect::OnMoviesActivate(u32 r4) {
 }
 
 kmWrite32(0x808404f8, 0x60000000);
+kmWrite32(0x808412b0, 0x60000000);
+kmWrite32(0x808412e8, 0x60000000);
+kmWrite32(0x80841fb0, 0x60000000);
 
 // brlyt TPL stuff
 const char *regCupNames[8] = {"kinoko", "koura", "flower", "banana", "star", "konoha", "oukan", "thunder"};
