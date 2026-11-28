@@ -7,6 +7,7 @@
 namespace Objects {
 
 class Itembox : public ObjectCollidable {  // ObjectNum 0x65 = 101
+public:
     explicit Itembox(const KMP::Holder<GOBJ> &gobjHolder);  // 808285b0
     explicit Itembox(const Vec3 &position);  // 8082876c
     ~Itembox() override;  // 806c4f74 vtable 808d7bc0

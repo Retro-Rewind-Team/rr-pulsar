@@ -5,6 +5,7 @@
 
 namespace Objects {
 class VolcanoPiece : public ObjectExternKCL {  // ObjectNum 0x1fc = 508
+public:
     explicit VolcanoPiece(const KMP::Holder<GOBJ> &gobjHolder);  // 80817de8
     ~VolcanoPiece() override;  // 80803da8 vtable 808d670c
     void Update() override;  // 0x14 80819400
@@ -40,8 +41,8 @@ class VolcanoPiece : public ObjectExternKCL {  // ObjectNum 0x1fc = 508
     bool vf_0xfc(const Vec3 &pos, const Vec3 &prevPos, KCLBitfield accepted, CollisionInfo *info, KCLTypeHolder *ret, u32 initialTime, float radius) override;  // 0xfc 808048b4
     bool IsCollidingAddEntry(const Vec3 &pos, const Vec3 &prevPos, KCLBitfield accepted, CollisionInfo *info, KCLTypeHolder *ret, u32 initialTime, float radius) override;  // 0x100 80804a38
 
-    void UpdateCollisionPosition(u32 r4) override;  // 0x120 80818334
-    void SetYScale() override;  // 0x124 80818674
+    void UpdateCollisionPosition(u32 timeOffset) override;  // 0x120 80818334
+    void SetYScale(u32 timeOffset) override;  // 0x124 80818674
     void UpdateDiffPosVector(const Vec3 &src) override;  // 0x128 80805924
     const Mtx34 &GetTransformationMatrix(u32 framesOffset) override;  // 0x12c 8080595c
     bool IsCollidingNoTriangleCheckImpl(const Vec3 &pos, const Vec3 &prevPos, KCLBitfield accepted, CollisionInfo *info, KCLTypeHolder *ret, u32 initialTime, float radius) override;  // 0x148 808199a8

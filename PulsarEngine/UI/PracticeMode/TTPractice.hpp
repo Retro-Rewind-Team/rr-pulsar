@@ -10,20 +10,15 @@
 namespace Pulsar {
 namespace TTPractice {
 
-class SelectPage : public ::Pages::MenuInteractable {
+// Two-button menu shared by the practice select and confirm pages
+class ChoicePage : public ::Pages::MenuInteractable {
 public:
-    static const UI::PulPageId id = UI::PULPAGE_TTPRACTICESELECT;
-
-    SelectPage();
-    ~SelectPage() override;
+    ChoicePage(PageId prevPageId, const u32 *buttonBmgs, const u32 *bottomBmgs);
+    ~ChoicePage() override;
 
     void OnInit() override;
     void OnActivate() override;
     void BeforeEntranceAnimations() override;
-    void OnButtonClick(PushButton &button, u32 hudSlotId);
-    void OnButtonSelect(PushButton &button, u32 hudSlotId);
-    void OnBackPress(u32 hudSlotId);
-
     int GetActivePlayerBitfield() const override {
         return this->activePlayerBitfield;
     }
@@ -36,48 +31,35 @@ public:
     UIControl *CreateExternalControl(u32 controlId) override;
     UIControl *CreateControl(u32 controlId) override;
 
+    virtual void OnButtonClick(PushButton &button, u32 hudSlotId) = 0;
+    virtual void OnBackPress(u32 hudSlotId);
+
 private:
+    void OnButtonSelect(PushButton &button, u32 hudSlotId);
+
+    const u32 *buttonBmgs;
+    const u32 *bottomBmgs;
     CtrlMenuPageTitleText title;
     CtrlMenuInstructionText bottom;
     PushButton buttons[2];
-    PtmfHolder_2A<SelectPage, void, PushButton &, u32> onButtonClickHandler;
-    PtmfHolder_2A<SelectPage, void, PushButton &, u32> onButtonSelectHandler;
-    PtmfHolder_1A<SelectPage, void, u32> onBackPressHandler;
+    PtmfHolder_2A<ChoicePage, void, PushButton &, u32> onButtonClickHandler;
+    PtmfHolder_2A<ChoicePage, void, PushButton &, u32> onButtonSelectHandler;
+    PtmfHolder_1A<ChoicePage, void, u32> onBackPressHandler;
 };
 
-class ConfirmPage : public ::Pages::MenuInteractable {
+class SelectPage : public ChoicePage {
+public:
+    static const UI::PulPageId id = UI::PULPAGE_TTPRACTICESELECT;
+    SelectPage();
+    void OnButtonClick(PushButton &button, u32 hudSlotId) override;
+    void OnBackPress(u32 hudSlotId) override;
+};
+
+class ConfirmPage : public ChoicePage {
 public:
     static const UI::PulPageId id = UI::PULPAGE_TTPRACTICECONFIRM;
-
     ConfirmPage();
-    ~ConfirmPage() override;
-
-    void OnInit() override;
-    void OnActivate() override;
-    void BeforeEntranceAnimations() override;
-    void OnButtonClick(PushButton &button, u32 hudSlotId);
-    void OnButtonSelect(PushButton &button, u32 hudSlotId);
-    void OnBackPress(u32 hudSlotId);
-
-    int GetActivePlayerBitfield() const override {
-        return this->activePlayerBitfield;
-    }
-    int GetPlayerBitfield() const override {
-        return this->playerBitfield;
-    }
-    ManipulatorManager &GetManipulatorManager() override {
-        return this->controlsManipulatorManager;
-    }
-    UIControl *CreateExternalControl(u32 controlId) override;
-    UIControl *CreateControl(u32 controlId) override;
-
-private:
-    CtrlMenuPageTitleText title;
-    CtrlMenuInstructionText bottom;
-    PushButton buttons[2];
-    PtmfHolder_2A<ConfirmPage, void, PushButton &, u32> onButtonClickHandler;
-    PtmfHolder_2A<ConfirmPage, void, PushButton &, u32> onButtonSelectHandler;
-    PtmfHolder_1A<ConfirmPage, void, u32> onBackPressHandler;
+    void OnButtonClick(PushButton &button, u32 hudSlotId) override;
 };
 
 }  // namespace TTPractice

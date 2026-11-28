@@ -16,7 +16,10 @@ public:
     void UpdateThunk();  // 807a3908
     void Update();  // 807af76c
 
-    u8 unknown_0x1a0[0x200 - 0x1a0];
+    Player *player;  // 0x1a0 player the cloud is above
+    u8 unknown_0x1a4[0x1d8 - 0x1a4];
+    s32 strikeTimer;  // 0x1d8 strikes the player at 600
+    u8 unknown_0x1dc[0x200 - 0x1dc];
 };
 // size_assert(ObjKumo, 0x200);
 }  // namespace Item

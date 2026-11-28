@@ -10,46 +10,29 @@
 namespace Pulsar {
 namespace TTPractice {
 
-static const float MODE_BUTTON_X_OFFSET = -110.0f;
-static const char *const DRIFT_BUTTON_VARIANTS[2] = {"ButtonNormal", "ButtonManual"};
+static const float BUTTON_X_OFFSET = -110.0f;
+static const char *const BUTTON_VARIANTS[2] = {"ButtonManual", "ButtonNormal"};
 
-static void StartPracticeRace(Pages::Menu &page, PushButton &button) {
-    Racedata *racedata = Racedata::sInstance;
-    SectionMgr *sectionMgr = SectionMgr::sInstance;
-    if (racedata == nullptr || sectionMgr == nullptr || sectionMgr->sectionParams == nullptr || RKSYS::Mgr::sInstance == nullptr)
-        return;
+static const u32 SELECT_BUTTON_BMGS[2] = {UI::BMG_TT_NORMAL_BUTTON, UI::BMG_TT_PRACTICE_BUTTON};
+static const u32 SELECT_BOTTOM_BMGS[2] = {UI::BMG_TT_NORMAL_BOTTOM, UI::BMG_TT_PRACTICE_BOTTOM};
+static const u32 CONFIRM_BUTTON_BMGS[2] = {UI::BMG_TT_START_RACE_BUTTON, UI::BMG_TT_PRACTICE_SETTINGS_BUTTON};
+static const u32 CONFIRM_BOTTOM_BMGS[2] = {UI::BMG_TT_START_RACE_BOTTOM, UI::BMG_TT_PRACTICE_SETTINGS_BOTTOM};
 
-    SectionParams *params = sectionMgr->sectionParams;
-    const CourseId courseId = racedata->menusScenario.settings.courseId;
-    params->ghostType = BEST_TIME;
-    params->courseId = courseId;
-    params->licenseId = RKSYS::Mgr::sInstance->curLicenseId;
-    params->lastSelectedCourse = courseId;
-
-    racedata->menusScenario.players[1].playerType = PLAYER_NONE;
-    racedata->menusScenario.players[2].playerType = PLAYER_NONE;
-    racedata->menusScenario.players[3].playerType = PLAYER_NONE;
-    page.ChangeSectionById(SECTION_TT, button);
-}
-
+// Practice mode skips ghost select and shows the confirm page instead
 static void LoadGhostSelectOrPracticeConfirm(Pages::Menu &page, PageId id, PushButton &button) {
-    Racedata *racedata = Racedata::sInstance;
-    if (!IsPracticeMode() || racedata == nullptr || racedata->menusScenario.settings.gamemode != MODE_TIME_TRIAL) {
-        page.LoadNextPageById(id, button);
-        return;
-    }
-
-    page.LoadNextPageById(static_cast<PageId>(ConfirmPage::id), button);
+    if (IsPracticeMode() && Racedata::sInstance->menusScenario.settings.gamemode == MODE_TIME_TRIAL)
+        id = static_cast<PageId>(ConfirmPage::id);
+    page.LoadNextPageById(id, button);
 }
 kmCall(0x80840a00, LoadGhostSelectOrPracticeConfirm);
 
-SelectPage::SelectPage() {
+ChoicePage::ChoicePage(PageId prevPageId, const u32 *buttonBmgs, const u32 *bottomBmgs) : buttonBmgs(buttonBmgs), bottomBmgs(bottomBmgs) {
     this->onButtonClickHandler.subject = this;
-    this->onButtonClickHandler.ptmf = &SelectPage::OnButtonClick;
+    this->onButtonClickHandler.ptmf = &ChoicePage::OnButtonClick;
     this->onButtonSelectHandler.subject = this;
-    this->onButtonSelectHandler.ptmf = &SelectPage::OnButtonSelect;
+    this->onButtonSelectHandler.ptmf = &ChoicePage::OnButtonSelect;
     this->onBackPressHandler.subject = this;
-    this->onBackPressHandler.ptmf = &SelectPage::OnBackPress;
+    this->onBackPressHandler.ptmf = &ChoicePage::OnBackPress;
 
     this->externControlCount = 2;
     this->internControlCount = 0;
@@ -57,7 +40,7 @@ SelectPage::SelectPage() {
     this->activePlayerBitfield = 1;
     this->playerBitfield = 1;
     this->controlSources = 2;
-    this->prevPageId = PAGE_SINGLE_PLAYER_MENU;
+    this->prevPageId = prevPageId;
     this->titleBmg = UI::BMG_TIME_TRIALS;
 
     this->controlsManipulatorManager.Init(1, false);
@@ -65,53 +48,60 @@ SelectPage::SelectPage() {
     this->controlsManipulatorManager.SetGlobalHandler(BACK_PRESS, this->onBackPressHandler, false, false);
 }
 
-SelectPage::~SelectPage() {
+ChoicePage::~ChoicePage() {
 }
 
-void SelectPage::OnInit() {
+void ChoicePage::OnInit() {
     Pages::Menu::OnInit();
-    this->Pages::Menu::titleText = &this->title;
-    this->Pages::Menu::bottomText = &this->bottom;
+    this->titleText = &this->title;
+    this->bottomText = &this->bottom;
     this->AddControl(2, this->title, 0);
     this->AddControl(3, this->bottom, 0);
     this->title.Load(0);
     this->bottom.Load();
 }
 
-UIControl *SelectPage::CreateExternalControl(u32 controlId) {
+UIControl *ChoicePage::CreateExternalControl(u32 controlId) {
     if (controlId >= 2)
         return nullptr;
 
     PushButton &button = this->buttons[controlId];
     this->AddControl(this->controlCount++, button, 0);
-    const u32 layoutId = 1 - controlId;
-    button.Load(UI::buttonFolder, "GlobePadEasy", DRIFT_BUTTON_VARIANTS[layoutId], this->activePlayerBitfield, 0, false);
-    for (int i = 0; i < 4; ++i) {
-        button.positionAndscale[i].position.x += MODE_BUTTON_X_OFFSET;
-    }
+    button.Load(UI::buttonFolder, "GlobePadEasy", BUTTON_VARIANTS[controlId], this->activePlayerBitfield, 0, false);
+    for (int i = 0; i < 4; ++i) button.positionAndscale[i].position.x += BUTTON_X_OFFSET;
     button.SetPosition(0.0f);
     button.buttonId = controlId;
     button.SetOnClickHandler(this->onButtonClickHandler, 0);
     button.SetOnSelectHandler(this->onButtonSelectHandler);
-
-    button.SetMessage(controlId == 0 ? UI::BMG_TT_NORMAL_BUTTON : UI::BMG_TT_PRACTICE_BUTTON);
+    button.SetMessage(this->buttonBmgs[controlId]);
     return &button;
 }
 
-UIControl *SelectPage::CreateControl(u32 controlId) {
+UIControl *ChoicePage::CreateControl(u32 controlId) {
     return nullptr;
 }
 
-void SelectPage::OnActivate() {
+void ChoicePage::OnActivate() {
     Pages::Menu::OnActivate();
     this->title.SetMessage(this->titleBmg);
     this->SelectButton(this->buttons[0]);
     this->OnButtonSelect(this->buttons[0], 0);
 }
 
-void SelectPage::BeforeEntranceAnimations() {
+void ChoicePage::BeforeEntranceAnimations() {
     Pages::Menu::BeforeEntranceAnimations();
     this->OnButtonSelect(this->buttons[0], 0);
+}
+
+void ChoicePage::OnButtonSelect(PushButton &button, u32 hudSlotId) {
+    this->bottom.SetMessage(this->bottomBmgs[button.buttonId]);
+}
+
+void ChoicePage::OnBackPress(u32 hudSlotId) {
+    this->LoadPrevPageWithDelayById(this->prevPageId, 0.0f);
+}
+
+SelectPage::SelectPage() : ChoicePage(PAGE_SINGLE_PLAYER_MENU, SELECT_BUTTON_BMGS, SELECT_BOTTOM_BMGS) {
 }
 
 void SelectPage::OnButtonClick(PushButton &button, u32 hudSlotId) {
@@ -119,105 +109,32 @@ void SelectPage::OnButtonClick(PushButton &button, u32 hudSlotId) {
     this->LoadNextPageById(PAGE_CHARACTER_SELECT, button);
 }
 
-void SelectPage::OnButtonSelect(PushButton &button, u32 hudSlotId) {
-    this->bottom.SetMessage(button.buttonId == 0 ? UI::BMG_TT_NORMAL_BOTTOM : UI::BMG_TT_PRACTICE_BOTTOM);
-}
-
 void SelectPage::OnBackPress(u32 hudSlotId) {
     SetPracticeMode(false);
-    this->LoadPrevPageWithDelayById(PAGE_SINGLE_PLAYER_MENU, 0.0f);
+    ChoicePage::OnBackPress(hudSlotId);
 }
 
-ConfirmPage::ConfirmPage() {
-    this->onButtonClickHandler.subject = this;
-    this->onButtonClickHandler.ptmf = &ConfirmPage::OnButtonClick;
-    this->onButtonSelectHandler.subject = this;
-    this->onButtonSelectHandler.ptmf = &ConfirmPage::OnButtonSelect;
-    this->onBackPressHandler.subject = this;
-    this->onBackPressHandler.ptmf = &ConfirmPage::OnBackPress;
-
-    this->externControlCount = 2;
-    this->internControlCount = 0;
-    this->hasBackButton = true;
-    this->activePlayerBitfield = 1;
-    this->playerBitfield = 1;
-    this->controlSources = 2;
-    this->prevPageId = PAGE_COURSE_SELECT;
-    this->titleBmg = UI::BMG_TIME_TRIALS;
-
-    this->controlsManipulatorManager.Init(1, false);
-    this->SetManipulatorManager(this->controlsManipulatorManager);
-    this->controlsManipulatorManager.SetGlobalHandler(BACK_PRESS, this->onBackPressHandler, false, false);
-}
-
-ConfirmPage::~ConfirmPage() {
-}
-
-void ConfirmPage::OnInit() {
-    Pages::Menu::OnInit();
-    this->Pages::Menu::titleText = &this->title;
-    this->Pages::Menu::bottomText = &this->bottom;
-    this->AddControl(2, this->title, 0);
-    this->AddControl(3, this->bottom, 0);
-    this->title.Load(0);
-    this->bottom.Load();
-}
-
-UIControl *ConfirmPage::CreateExternalControl(u32 controlId) {
-    if (controlId >= 2)
-        return nullptr;
-
-    PushButton &button = this->buttons[controlId];
-    this->AddControl(this->controlCount++, button, 0);
-    const u32 layoutId = 1 - controlId;
-    button.Load(UI::buttonFolder, "GlobePadEasy", DRIFT_BUTTON_VARIANTS[layoutId], this->activePlayerBitfield, 0, false);
-    for (int i = 0; i < 4; ++i) {
-        button.positionAndscale[i].position.x += MODE_BUTTON_X_OFFSET;
-    }
-    button.SetPosition(0.0f);
-    button.buttonId = controlId;
-    button.SetOnClickHandler(this->onButtonClickHandler, 0);
-    button.SetOnSelectHandler(this->onButtonSelectHandler);
-    button.SetMessage(controlId == 0 ? UI::BMG_TT_START_RACE_BUTTON : UI::BMG_TT_PRACTICE_SETTINGS_BUTTON);
-    return &button;
-}
-
-UIControl *ConfirmPage::CreateControl(u32 controlId) {
-    return nullptr;
-}
-
-void ConfirmPage::OnActivate() {
-    Pages::Menu::OnActivate();
-    this->title.SetMessage(this->titleBmg);
-    this->SelectButton(this->buttons[0]);
-    this->OnButtonSelect(this->buttons[0], 0);
-}
-
-void ConfirmPage::BeforeEntranceAnimations() {
-    Pages::Menu::BeforeEntranceAnimations();
-    this->OnButtonSelect(this->buttons[0], 0);
+ConfirmPage::ConfirmPage() : ChoicePage(PAGE_COURSE_SELECT, CONFIRM_BUTTON_BMGS, CONFIRM_BOTTOM_BMGS) {
 }
 
 void ConfirmPage::OnButtonClick(PushButton &button, u32 hudSlotId) {
     if (button.buttonId == 0) {
-        StartPracticeRace(*this, button);
+        Racedata *racedata = Racedata::sInstance;
+        SectionParams *params = SectionMgr::sInstance->sectionParams;
+        const CourseId courseId = racedata->menusScenario.settings.courseId;
+        params->ghostType = BEST_TIME;
+        params->courseId = courseId;
+        params->licenseId = RKSYS::Mgr::sInstance->curLicenseId;
+        params->lastSelectedCourse = courseId;
+        for (int i = 1; i < 4; ++i) racedata->menusScenario.players[i].playerType = PLAYER_NONE;
+        this->ChangeSectionById(SECTION_TT, button);
         return;
     }
 
     UI::SettingsPanel *settingsPanel = UI::ExpSection::GetSection()->GetPulPage<UI::SettingsPanel>();
-    if (settingsPanel != nullptr) {
-        settingsPanel->SetPage(Settings::SETTINGS_PAGE_TTPRACTICE);
-        settingsPanel->prevPageId = static_cast<PageId>(ConfirmPage::id);
-    }
+    settingsPanel->SetPage(Settings::SETTINGS_PAGE_TTPRACTICE);
+    settingsPanel->prevPageId = static_cast<PageId>(ConfirmPage::id);
     this->LoadNextPageById(static_cast<PageId>(UI::SettingsPanel::id), button);
-}
-
-void ConfirmPage::OnButtonSelect(PushButton &button, u32 hudSlotId) {
-    this->bottom.SetMessage(button.buttonId == 0 ? UI::BMG_TT_START_RACE_BOTTOM : UI::BMG_TT_PRACTICE_SETTINGS_BOTTOM);
-}
-
-void ConfirmPage::OnBackPress(u32 hudSlotId) {
-    this->LoadPrevPageWithDelayById(PAGE_COURSE_SELECT, 0.0f);
 }
 
 }  // namespace TTPractice
