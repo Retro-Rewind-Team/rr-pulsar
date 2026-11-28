@@ -29,8 +29,7 @@ static u32 raceStartTime = 0;
 void EveryFrame(ElineMgr *_this) {
     _this->Update();
 
-    RKNet::Controller *controller = RKNet::Controller::sInstance;
-    if (!controller || Pulsar::IsOfflineRoom()) {
+    if (!Pulsar::IsOnlineMode(Racedata::sInstance->racesScenario.settings.gamemode)) {
         return;
     }
 
