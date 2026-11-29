@@ -52,6 +52,8 @@ size_assert(FriendReceiver, 0x80);
 class FriendListEntry {
     FriendListEntry();  // 805d1f38
     ~FriendListEntry();  // 805d1f80
+
+public:
     u64 friendCode;
     Friend friendInfo;  // 0x8
     u32 friendStatus;  // 0x1d0 bitfield 1 is friend, 2 = hosting a room, other values unknown (is in a WW etc...?)

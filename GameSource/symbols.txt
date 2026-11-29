@@ -948,6 +948,8 @@ __dt__Q25RKSYS15LicenseLdbEntryFv = 0x8054437c
 IsCompleted__Q25RKSYS17LicenseCompletionCFUi = 0x8054994c
 
 #LicenseManager
+ReadFriendData__Q25RKSYS10LicenseMgrFRCQ25RKSYS6BinaryRQ25RKSYS14LicenseFriendsUi = 0x80545830
+WriteFriendData__Q25RKSYS10LicenseMgrFRQ25RKSYS6BinaryRCQ25RKSYS14LicenseFriendsUi = 0x805470dc
 GetFavouriteCharacter__Q25RKSYS10LicenseMgrCFv = 0x805493b0
 GetFavouriteKart__Q25RKSYS10LicenseMgrCFv = 0x80549470
 GetVR__Q25RKSYS10LicenseMgrCFv = 0x80547480
@@ -962,6 +964,8 @@ GetDistancetravelledwhilein1stplace__Q25RKSYS10LicenseMgrCFv = 0x8054789c
 GetCup__Q25RKSYS10LicenseMgrCFUiUi = 0x80547128
 
 #RKSYSMgr
+LoadRKSYS__Q25RKSYS3MgrFv = 0x8054484c
+EraseLicense__Q25RKSYS3MgrFUi = 0x80547fbc
 SetCurLicense__Q25RKSYS3MgrFUi = 0x80544cd8
 CheckLicenseMagic__Q25RKSYS3MgrCFUc = 0x80544d10
 sInstance__Q25RKSYS3Mgr = 0x809bd748
@@ -1439,6 +1443,11 @@ SetOnClickHandler__10PushButtonFRC39PtmfHolder_2A<4Page,v,R10PushButton,Ui>Uc =0
 #FriendButton
 __ct__12FriendButtonFv = 0x805d380c
 __dt__12FriendButtonFv = 0x805d3850
+
+#Friend
+AddFriend__6FriendFUsPCUx = 0x80519704
+SetFriend__6FriendFRC10FriendData = 0x805196b0
+StoreFriendToDest__6FriendFR10FriendData = 0x805196f0
 
 #JoinFriendButton
 SetStatus__16JoinFriendButtonFUi = 0x805d56ac

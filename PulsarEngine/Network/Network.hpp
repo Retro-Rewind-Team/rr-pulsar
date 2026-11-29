@@ -2,6 +2,7 @@
 #define _PUL_NETWORK_
 
 #include <Config.hpp>
+#include <IO/RRFriend.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <Race/CustomItems.hpp>
 
@@ -50,7 +51,7 @@ public:
     DenyType denyType;
     u8 deniesCount;
     u8 ownStatusData;
-    u8 statusDatas[30];
+    u8 statusDatas[RRFriend::maxFriendRoster];
     u8 curBlockingArrayIdx;
     u8 racesPerGP;
     bool lastGroupedTrackPlayed;  // Whether the most recent blocked track was a grouped track
@@ -65,7 +66,7 @@ public:
     bool hasHostSettingsPreview;
     u8 padding2[2];  // Keep the following System members aligned under packet packing.
 };
-static_assert(sizeof(Mgr) == 0x6c, "Network manager layout must not depend on packet packing");
+static_assert(sizeof(Mgr) == 0xc8, "Network manager layout must not depend on packet packing");
 
 }  // namespace Network
 }  // namespace Pulsar

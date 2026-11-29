@@ -1,5 +1,6 @@
 #include <core/rvl/DWC/DWCAccount.hpp>
 #include <core/System/SystemManager.hpp>
+#include <IO/RRFriend.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/UI/Page/Other/FriendList.hpp>
 #include <MarioKartWii/UI/Page/Other/Globe.hpp>
@@ -51,7 +52,7 @@ u8 ReceiveMode(const DWC::AccFriendData *data, char *dest, int *size) {
     if (*size == 9) {
         *size = 8;
     }
-    if (idx < 30) {
+    if (idx < RRFriend::maxFriendRoster) {
         System::sInstance->netMgr.statusDatas[idx] = val;
     }
     return ret;
