@@ -2,6 +2,7 @@
 #include <Gamemodes/PracticeMode/TTPracticeInternal.hpp>
 #include <MarioKartWii/Input/ControllerHolder.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
+#include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <PulsarSystem.hpp>
 #include <Settings/Settings.hpp>
 
@@ -34,13 +35,22 @@ void SetPracticeMode(bool enabled) {
     }
 }
 
-bool IsPracticeMode() {
+bool IsPracticeSelected() {
     return isPracticeMode;
+}
+
+static bool IsTTSection() {
+    const SectionMgr *sectionMgr = SectionMgr::sInstance;
+    if (sectionMgr == nullptr)
+        return false;
+    const Section *section = sectionMgr->curSection;
+    const SectionId id = section != nullptr ? section->sectionId : sectionMgr->nextSectionId;
+    return id == SECTION_TT;
 }
 
 bool IsEnabled() {
     const Racedata *racedata = Racedata::sInstance;
-    return isPracticeMode && racedata != nullptr && racedata->racesScenario.settings.gamemode == MODE_TIME_TRIAL;
+    return isPracticeMode && IsTTSection() && racedata != nullptr && racedata->racesScenario.settings.gamemode == MODE_TIME_TRIAL;
 }
 
 bool IsPracticePlayer(const Item::Player &player) {

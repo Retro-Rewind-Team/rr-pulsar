@@ -226,7 +226,7 @@ void BeforeEntranceAnimations(Pages::TTSplits *page) {
     }
 
     // No saving and no new record in OTT or TT Practice.
-    if (System::sInstance->IsContext(PULSAR_MODE_OTT) || (TTPractice::IsPracticeMode() && gamemode == MODE_TIME_TRIAL))
+    if (System::sInstance->IsContext(PULSAR_MODE_OTT) || TTPractice::IsEnabled())
         return;
 
     // enhanced replay
