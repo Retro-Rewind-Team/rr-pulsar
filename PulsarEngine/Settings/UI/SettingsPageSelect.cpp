@@ -113,7 +113,7 @@ void SettingsPageSelect::OnActivate() {
         if (isPage)
             button.SetMessage(Settings::Params::GetPageDef(contextDef.pages[i]).nameBmg);
         else if (isBadge)
-            button.SetMessage(BMR_RANKING_BUTTON);
+            button.SetMessage(BMG_RANKING_BUTTON);
         else if (isRegion)
             button.SetMessage(BMG_REGION_BUTTON);
     }

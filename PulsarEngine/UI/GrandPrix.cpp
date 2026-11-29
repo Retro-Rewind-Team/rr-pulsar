@@ -1,6 +1,7 @@
 #include <kamek.hpp>
 #include <MarioKartWii/UI/Page/Menu/GPClassSelect.hpp>
 #include <RetroRewindChannel.hpp>
+#include <UI/UI.hpp>
 
 namespace Pulsar {
 
@@ -20,7 +21,7 @@ void InitializeReversedGPClassButtons(Pages::GPClassSelect *page) {
         PushButton &button = *page->externControls[i];
         const u32 visibleClassId = page->externControlCount == 4 ? 3 - i : 2 - i;
         button.buttonId = visibleClassId < 2 ? visibleClassId + 4 : visibleClassId;
-        button.SetMessage(button.buttonId + 0xBBE);
+        button.SetMessage(button.buttonId + UI::BMG_GP_CLASS_BUTTONS);
         if (button.IsSelected())
             static_cast<Pages::Menu *>(page)->OnExternalButtonSelect(button, 0);
     }
@@ -37,7 +38,7 @@ void ToggleGPVehicleClasses(Pages::GPClassSelect *page, u32 hudSlotId) {
     for (u32 i = 0; i < count; ++i) {
         PushButton &button = *page->externControls[i];
         button.buttonId = ids[start + i];
-        button.SetMessage(button.buttonId + 0xBBE);
+        button.SetMessage(button.buttonId + UI::BMG_GP_CLASS_BUTTONS);
         if (button.IsSelected())
             static_cast<Pages::Menu *>(page)->OnExternalButtonSelect(button, hudSlotId);
     }

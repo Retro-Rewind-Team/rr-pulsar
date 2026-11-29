@@ -40,7 +40,7 @@ void AutoVote::OnUpdate() {
     if (status == 6) {
         Pages::MessageBox *messageBox = sectionMgr->curSection->Get<Pages::MessageBox>();
         messageBox->Reset();
-        messageBox->SetMessageWindowText(0xfb2);
+        messageBox->SetMessageWindowText(BMG_DISCONNECTED_FROM_OTHER_PLAYERS);
         const PtmfHolder_1A<Page, void, Pages::Click &> &onMessageClickPtmf = this->onDisconnectHandler;
         messageBox->masterPageOnClickHandler = &onMessageClickPtmf;
         this->AddPageLayer(PAGE_MESSAGEBOX, 0);
