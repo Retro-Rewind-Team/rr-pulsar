@@ -27,7 +27,7 @@ public:
     u32 GetPropertiesBitfield() override;  // 0x2c 80807dac
     const char *GetSubFileName() const override;  // 0x38 80807d8c
     void vf_0xb4() override;  // 0xb4 80807d84
-    void SetYScale() override;  // 0x124 80807d88
+    void SetYScale(u32 timeOffset) override;  // 0x124 80807d88
     virtual void UpdateSpecific() = 0;  // 0x150
 
     u16 textureSetting;  // 0x104
@@ -65,7 +65,7 @@ class Kinoko_ud : public Kinoko {  // ObjectNum 0x1f5 = 501
     Kinoko_ud(const KMP::Holder<GOBJ> &gobjHolder);  // 80807950
     ~Kinoko_ud() override;  // 80807e1c vtable 808d5584
     const char *GetSubFileName() const override;  // 80807dfc
-    void SetYScale() override;  // 0x124 80807df8
+    void SetYScale(u32 timeOffset) override;  // 0x124 80807df8
     void UpdateSpecific();  // 0x150 80807a54
 
     u8 unknown_0x148[2];

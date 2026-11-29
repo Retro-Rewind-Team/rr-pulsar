@@ -27,6 +27,7 @@ public:
     void UpdateDuration();  // 8059cc60 this function controls don't drop, the bill's duration etc...
     void Init();  // 8059be8c
     void ToggleVisible(bool isVisible);  // 8059c0b8
+    void CancelBullet();  // 8059c118
 
     virtual ~Killer();  // 8059de9c vtable 808b687c at 0xC
     u8 nextITPT;

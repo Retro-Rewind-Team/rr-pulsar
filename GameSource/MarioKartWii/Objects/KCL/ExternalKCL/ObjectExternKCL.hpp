@@ -76,7 +76,7 @@ public:
     int vf_0x11c(CollisionInfo::ObjInfo *otherEntityObjInfo) override;  // 0x11c 807fea58
 
     virtual void UpdateCollisionPosition(u32 timeOffset = 0);  // 0x120 8081ad6c has check in place to only update once per frame
-    virtual void SetYScale();  // 0x124 8081af28 //something vertical scale
+    virtual void SetYScale(u32 timeOffset);  // 0x124 8081af28 //something vertical scale
     virtual void UpdateDiffPosVector(const Vec3 &src);  // 0x128 80681450
     virtual const Mtx34 &GetTransformationMatrix(u32 framesOffset);  // 0x12c 807feac0
     virtual float GetYScale() const;  // 0x130 80687db0

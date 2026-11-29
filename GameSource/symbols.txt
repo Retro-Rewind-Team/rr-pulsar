@@ -738,6 +738,7 @@ Normalize__Q23EGG8Vector3fFv = 0x80243b6c
 
 #Scn
 CreatePath__Q23EGG11ScnRendererFUiPQ23EGG9Allocator = 0x8023bd38
+cur__8Renderer = 0x809c1848
 
 #ScnMgr
 Reset__6ScnMgrFv = 0x80565030
@@ -745,6 +746,7 @@ AppendScreenSpecificModelDirector__6ScnMgrFP13ModelDirector = 0x805635cc
 RemoveModelDirector__6ScnMgrFP13ModelDirector = 0x805635c4
 CalcMain__6ScnMgrFv = 0x80564adc
 UpdateScnRoot__6ScnMgrFUi = 0x80562888
+DrawModelsImpl__6ScnMgrFP10GameScreen = 0x805625a8
 RemoveFromGroup__13ModelDirectorFv = 0x8055f2fc
 Update__13ModelDirectorFUi = 0x8055d23c
 
@@ -1081,6 +1083,9 @@ GetEngineSpeed__Q24Kart4LinkCFv = 0x80590cf8
 GetPosition__Q24Kart4LinkCFv = 0x8059020c
 GetMovement__Q24Kart4LinkFv = 0x8059077c
 IsLocal__Q24Kart4LinkCFv = 0x80590650
+SetKartPosition__Q24Kart4LinkFRC4Vec3 = 0x80590238
+SetKartRotation__Q24Kart4LinkFRCQ23EGG5Quatf = 0x80590288
+UpdateCameraOnRespawn__Q24Kart4LinkCFv = 0x80590e28
 
 #KartPlayer
 GetDriftState__Q24Kart6PlayerCFv = 0x805911d8
@@ -1602,6 +1607,9 @@ StartAction13__Q24Kart6ActionFUi = 0x80569818
 
 #KartMove
 StartBlinkLocal__Q24Kart8MovementFv = 0x805819a8
+
+#KartPhysics
+ResetSpeed__Q24Kart7PhysicsFv = 0x805b4d24
 
 #CtrlRaceRankNum
 IsInactive__15CtrlRaceRankNumFv = 0x807f4d40
@@ -2420,6 +2428,7 @@ GetClipInfo__6ObjectCFv = 0x8067da54
 DoCalcShadowMtx__6ObjectFv = 0x80680600
 vf_0xa8__6ObjectFv = 0x80680608
 IsLodDisbled__6ObjectFv = 0x80680610
+Update__Q27Objects7ItemboxFv = 0x80828860
 GetEntity__6ObjectCFv = 0x80680618
 vf_0x84__6ObjectFv = 0x80680620
 GetShadowListIdx__6ObjectFv = 0x80680628
@@ -2495,6 +2504,13 @@ UpdateOtherEntityPosWithRot__15ObjectExternKCLFPQ213CollisionInfo7ObjInfoR4Vec3R
 vf_0x108__15ObjectExternKCLFv = 0x80687d5c
 AreItemsAllowed__15ObjectExternKCLFv = 0x80687d68
 GetCollisionDiameter__15ObjectExternKCLCFv = 0x80687d70
+Update__Q27Objects12VolcanoPieceFv = 0x80819400
+UpdateKCL__Q27Objects12VolcanoPieceFRC4Vec311KCLBitfieldbf = 0x808044c0
+UpdateCollisionPosition__Q27Objects12VolcanoPieceFUi = 0x80818334
+SetYScale__Q27Objects12VolcanoPieceFUi = 0x80818674
+UpdateDiffPosVector__Q27Objects12VolcanoPieceFRC4Vec3 = 0x80805924
+IsCollidingNoTriangleCheckImpl__Q27Objects12VolcanoPieceFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x808199a8
+IsCollidingImpl__Q27Objects12VolcanoPieceFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x80819da0
 GetYScale__15ObjectExternKCLCFv = 0x80687db0
 vf_0x11c__15ObjectExternKCLFPQ213CollisionInfo7ObjInfo = 0x807fea58
 CalcOtherEntityDistance__15ObjectExternKCLFPQ213CollisionInfo7ObjInfoRC4Vec3 = 0x807fea60
@@ -2740,6 +2756,21 @@ Update__Q24Item5PointFRC4Vec3 = 0x807b8a9c
 Update2__Q24Item5PointFRC4Vec3 = 0x807b8f30
 CalcNextPoint__4ItemFRCQ24Item5PointRQ24Item5PointUcb = 0x807b91e4
 Update__Q24Kart6KillerFv = 0x8059bc44
+CancelBullet__Q24Kart6KillerFv = 0x8059c118
 
 AssignTeams__Q25Pages11VSTeamsViewFv = 0x8084ffc8
 IsMultiplayer__Q25Pages4MenuFv = 0x808388b4
+#PracticeMode
+LoadPrevPageWithDelayById__Q25Pages4MenuF6PageIdf = 0x80837830
+__dt__19CtrlMenuMovieButtonFv = 0x806280d4
+__vt__20CtrlMenuMovieHandler = 0x808d3608
+__vt__19CtrlMenuMovieButton = 0x808d3590
+CropMovie__15LayoutUIControlFPCcffff = 0x8063e5c0
+UnloadMovies__Q25Pages4MenuFv = 0x808388a0
+SetNumTexGens__2GXFUc = 0x8016e5a4
+SetNumChans__2GXFUc = 0x8017054c
+SetNumTevStages__2GXFUc = 0x801722a8
+LoadPosMtxImm__2GXFPA4_CfUi = 0x8017310c
+SetCurrentMtx__2GXFUi = 0x80173214
+IsRespawning__Q24Kart4LinkCFv = 0x80591314
+GetControllerHolderByIdx__10SectionPadFUi = 0x8061bdbc

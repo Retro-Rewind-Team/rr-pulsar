@@ -1,3 +1,30 @@
 #BMG
 2849  = \z{a02,2000000000}
-  
+6970  = Normal
+6971  = Practice
+6972  = Race against your ghosts in regular Time Trials.
+6973  = Practice with the item wheel and saved respawn points.
+6974  = Start Race
+6975  = Settings
+6976  = Start Practice on the selected course.
+6977  = Adjust Practice settings before starting.
+6980  = Replay Speed:
+62f0f = Practice
+62f2e = Practice Settings
+71000 = Item Boxes
+71010 = Enabled
+71011 = Disabled
+71100 = Item boxes will appear normally.
+71101 = Item boxes will be hidden and disabled.
+71001 = Freeze Track Objects
+71020 = Enabled
+71021 = Disabled
+71200 = Freeze supported moving track objects.
+71201 = Supported moving track objects update normally.
+71002 = Checkpoint Display
+71030 = Off
+71031 = Key Only
+71032 = All
+71300 = Hide checkpoint markers.
+71301 = Show key checkpoint markers.
+71302 = Show all checkpoint markers.

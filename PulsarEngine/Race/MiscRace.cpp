@@ -12,6 +12,7 @@
 #include <Settings/Settings.hpp>
 #include <RetroRewind.hpp>
 #include <GlobalFunction.hpp>
+#include <Gamemodes/PracticeMode/TTPractice.hpp>
 
 namespace Pulsar {
 namespace Race {
@@ -46,6 +47,8 @@ static void SetStartingItem(Item::PlayerInventory &inventory, ItemId id, bool is
             isFeather = system->IsContext(PULSAR_FEATHER);
         if (isFeather && !IsRegionalVSRoom())
             id = BLOOPER;
+        if (isTT && TTPractice::IsPracticeMode())
+            id = TTPractice::GetStartingItem(playerId);
         inventory.SetItem(id, isItemForcedDueToCapacity);
         if (isFeather)
             inventory.currentItemCount = 3;
