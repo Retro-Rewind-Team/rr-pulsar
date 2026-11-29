@@ -5,6 +5,7 @@
 #include <UI/PracticeMode/TTPractice.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <MarioKartWii/UI/Page/RaceMenu/TTEnd.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 
 namespace Pulsar {
@@ -25,6 +26,39 @@ static void LoadGhostSelectOrPracticeConfirm(Pages::Menu &page, PageId id, PushB
     page.LoadNextPageById(id, button);
 }
 kmCall(0x80840a00, LoadGhostSelectOrPracticeConfirm);
+
+static const s32 END_BUTTON_QUIT = 1;
+static const s32 END_BUTTON_REPLAY = 4;
+static const s32 END_BUTTON_RANKING = 8;
+static const u32 SCREEN_LAYOUT_COUNT = 4;
+
+static PushButton *FindEndButton(Pages::RaceMenu &page, s32 buttonId) {
+    for (u32 i = 0; i < page.buttonCount; ++i) {
+        if (page.buttons[i].buttonId == buttonId)
+            return &page.buttons[i];
+    }
+    return nullptr;
+}
+
+static void CopyButtonPosition(PushButton &button, const PushButton &from) {
+    for (u32 i = 0; i < SCREEN_LAYOUT_COUNT; ++i) button.positionAndscale[i].position = from.positionAndscale[i].position;
+}
+
+static void HideReplayButton(Pages::TTEnd &page) {
+    page.Pages::RaceMenu::OnInit();
+    if (!IsEnabled())
+        return;
+    PushButton *replay = FindEndButton(page, END_BUTTON_REPLAY);
+    PushButton *ranking = FindEndButton(page, END_BUTTON_RANKING);
+    PushButton *quit = FindEndButton(page, END_BUTTON_QUIT);
+    if (replay == nullptr || ranking == nullptr || quit == nullptr)
+        return;
+    CopyButtonPosition(*quit, *ranking);
+    CopyButtonPosition(*ranking, *replay);
+    replay->isHidden = true;
+    replay->manipulator.inaccessible = true;
+}
+kmWritePointer(0x808bd940, HideReplayButton);
 
 ChoicePage::ChoicePage(PageId prevPageId, const u32 *buttonBmgs, const u32 *bottomBmgs) : buttonBmgs(buttonBmgs), bottomBmgs(bottomBmgs) {
     this->onButtonClickHandler.subject = this;
