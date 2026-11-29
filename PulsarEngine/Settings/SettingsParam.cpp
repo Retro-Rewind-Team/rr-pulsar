@@ -82,7 +82,7 @@ const SettingsPageDef Params::pageDefs[SETTINGS_PAGE_COUNT] = {
     PAGE(UI::BMG_SETTINGS_PAGE_MISC, miscRadios, miscScrollers),
     {UI::BMG_SETTINGS_PAGE_ITEMS, 0, 0, 0, 0, true},
     PAGE(UI::BMG_SETTINGS_PAGE_RACE, raceRadios, raceScrollers),
-    RADIO_PAGE(0x62F0F, practiceRadios),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_TTPRACTICE, practiceRadios),
 };
 
 static const SettingsPageId offlinePages[] = {SETTINGS_PAGE_RACE_OFFLINE, SETTINGS_PAGE_MENU, SETTINGS_PAGE_SOUND, SETTINGS_PAGE_BATTLE, SETTINGS_PAGE_OTT_OFFLINE, SETTINGS_PAGE_KO,
