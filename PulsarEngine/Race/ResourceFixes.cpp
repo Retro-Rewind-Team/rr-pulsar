@@ -40,4 +40,21 @@ static void ResetAndDrainGpu(GameScene &scene) {
 }
 kmCall(0x8051b7cc, ResetAndDrainGpu);
 
+static u16 missingEmitterFlags = 0;
+
+static asmFunc SafeReadEmitterFlags() {
+    ASM(
+        nofralloc;
+        cmpwi r3, 0;
+        bne + found;
+        lis r3, missingEmitterFlags @ha;
+        addi r3, r3, missingEmitterFlags @l;
+        subi r3, r3, 0x96;
+    found:
+        lbz r0, 0x96(r3);
+        blr;
+    )
+}
+kmCall(0x802245e8, SafeReadEmitterFlags);
+
 }  // namespace Pulsar
