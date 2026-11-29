@@ -10,6 +10,8 @@ namespace TTPractice {
 static const u32 ITEM_COUNT = 7;
 static const float STICK_THRESHOLD = 0.5f;
 
+bool IsPracticeSelected();
+
 struct SavedRaceProgress {
     u16 checkpoint;
     float raceCompletion;

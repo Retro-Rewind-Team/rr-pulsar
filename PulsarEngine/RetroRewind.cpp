@@ -12,7 +12,6 @@
 #include <MarioKartWii/Scene/GameScene.hpp>
 #include <core/rvl/OS/OS.hpp>
 #include <GlobalFunction.hpp>
-#include <Gamemodes/PracticeMode/TTPractice.hpp>
 
 namespace RetroRewind {
 Pulsar::System *System::Create() {
@@ -68,12 +67,6 @@ static SectionLoadHook PatchFPS(FPSPatch);
 static RaceLoadHook PatchFPSOnRaceLoad(FPSPatch);
 
 void ItemBoxRespawn(Objects::Itembox *itembox) {
-    if (Pulsar::TTPractice::IsPracticeMode() && !Pulsar::TTPractice::AreItemBoxesEnabled()) {
-        itembox->respawnTime = 0x7fffffff;
-        itembox->isActive = 0;
-        return;
-    }
-
     const bool is200 = Pulsar::Race::Is200cc();
     bool isFastRespawn = Pulsar::ITEMBOX_DEFAULTRESPAWN;
     if (Pulsar::IsFriendRoomOrOffline()) {

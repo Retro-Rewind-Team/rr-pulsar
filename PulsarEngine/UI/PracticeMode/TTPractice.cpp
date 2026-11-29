@@ -1,5 +1,5 @@
 #include <kamek.hpp>
-#include <Gamemodes/PracticeMode/TTPractice.hpp>
+#include <Gamemodes/PracticeMode/TTPracticeInternal.hpp>
 #include <Settings/Settings.hpp>
 #include <Settings/UI/SettingsPanel.hpp>
 #include <UI/PracticeMode/TTPractice.hpp>
@@ -20,7 +20,7 @@ static const u32 CONFIRM_BOTTOM_BMGS[2] = {UI::BMG_TT_START_RACE_BOTTOM, UI::BMG
 
 // Practice mode skips ghost select and shows the confirm page instead
 static void LoadGhostSelectOrPracticeConfirm(Pages::Menu &page, PageId id, PushButton &button) {
-    if (IsPracticeMode() && Racedata::sInstance->menusScenario.settings.gamemode == MODE_TIME_TRIAL)
+    if (IsPracticeSelected() && Racedata::sInstance->menusScenario.settings.gamemode == MODE_TIME_TRIAL)
         id = static_cast<PageId>(ConfirmPage::id);
     page.LoadNextPageById(id, button);
 }
