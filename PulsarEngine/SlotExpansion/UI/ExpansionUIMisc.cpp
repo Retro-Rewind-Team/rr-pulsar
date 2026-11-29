@@ -403,7 +403,7 @@ kmWrite32(0x80644104, 0x3b5b0000);
 static void CourseVoteBMG(VoteControl *vote, bool isCourseIdInvalid, PulsarId courseVote, MiiGroup &miiGroup, u32 playerId, bool isLocalPlayer, u32 team) {
     u32 bmgId = courseVote;
 
-    if (bmgId != 0x1101 && bmgId < 0x2498) {
+    if (bmgId != BMG_RANDOM_VOTE && bmgId < BMG_BATTLE) {
         u8 variantIdx = 0;
         if (!CupsConfig::IsReg(courseVote)) {
             const CupsConfig *cupsConfig = CupsConfig::sInstance;

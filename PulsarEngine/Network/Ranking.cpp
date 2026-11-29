@@ -629,9 +629,8 @@ static void SetRaceNameBadgeMessage(LayoutUIControl *control, const char *paneNa
     if (control == nullptr)
         return;
 
-    static const u32 onlineRankBmgBase = 0x25ee;
-    if (bmgId >= onlineRankBmgBase + SPECIAL_BADGE_FIRST && bmgId <= onlineRankBmgBase + SPECIAL_BADGE_LAST) {
-        const u32 badge = bmgId - onlineRankBmgBase;
+    if (bmgId >= UI::BMG_ONLINE_RANK_START + SPECIAL_BADGE_FIRST && bmgId <= UI::BMG_ONLINE_RANK_START + SPECIAL_BADGE_LAST) {
+        const u32 badge = bmgId - UI::BMG_ONLINE_RANK_START;
         wchar_t badgeText[] = {static_cast<wchar_t>(0xF07C + badge), L'\0'};
         Text::Info badgeInfo;
         badgeInfo.strings[0] = badgeText;

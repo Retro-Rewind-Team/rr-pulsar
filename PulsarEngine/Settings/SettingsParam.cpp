@@ -1,4 +1,5 @@
 #include <Settings/SettingsParam.hpp>
+#include <UI/UI.hpp>
 
 namespace Pulsar {
 namespace Settings {
@@ -58,22 +59,6 @@ static const SettingId miscRadios[] = {SETTING_LOOSEARCHIVEOVERRIDES};
 
 static const SettingId miscScrollers[] = {SETTING_LANGUAGE};
 
-enum PageBmg {
-    PAGE_RACE_BMG = 0x62F01,
-    PAGE_MENU_BMG = 0x62F03,
-    PAGE_ONLINE_BMG = 0x62F04,
-    PAGE_SOUND_BMG = 0x62F05,
-    PAGE_BATTLE_BMG = 0x62F06,
-    PAGE_FROOM1_BMG = 0x62F07,
-    PAGE_FROOM2_BMG = 0x62F08,
-    PAGE_OTT_BMG = 0x62F09,
-    PAGE_KO_BMG = 0x62F0A,
-    PAGE_MISC_BMG = 0x62F0C,
-    PAGE_ITEMS_BMG = 0x62F0D,
-    PAGE_ROYALE_BMG = 0x62F0E,
-    PAGE_EXTENDED_TEAMS_BMG = 0x62F0B
-};
-
 static const SettingId practiceRadios[] = {SETTING_TTPRACTICE_ITEMBOXES, SETTING_TTPRACTICE_OBJECTFREEZE, SETTING_TTPRACTICE_CHECKPOINTDISPLAY};
 
 #define PAGE(bmg, radios, scrollers) {bmg, radios, ARRAY_COUNT(radios), scrollers, ARRAY_COUNT(scrollers), false}
@@ -81,22 +66,22 @@ static const SettingId practiceRadios[] = {SETTING_TTPRACTICE_ITEMBOXES, SETTING
 #define RADIO_PAGE_COUNT(bmg, radios, count) {bmg, radios, count, 0, 0, false}
 
 const SettingsPageDef Params::pageDefs[SETTINGS_PAGE_COUNT] = {
-    RADIO_PAGE_COUNT(PAGE_RACE_BMG, raceRadios, 12),
-    PAGE(PAGE_MENU_BMG, menuRadios, menuScrollers),
-    RADIO_PAGE(PAGE_SOUND_BMG, soundRadios),
-    RADIO_PAGE(PAGE_ONLINE_BMG, onlineRadios),
-    RADIO_PAGE(PAGE_BATTLE_BMG, battleRadios),
-    {PAGE_FROOM1_BMG, froomRadios, 5, froomScrollers, ARRAY_COUNT(froomScrollers), false},
-    RADIO_PAGE_COUNT(PAGE_FROOM2_BMG, froomRadios + 5, ARRAY_COUNT(froomRadios) - 5),
-    PAGE(PAGE_FROOM1_BMG, froomRadios, froomScrollers),
-    RADIO_PAGE(PAGE_OTT_BMG, ottOfflineRadios),
-    RADIO_PAGE(PAGE_OTT_BMG, ottOnlineRadios),
-    PAGE(PAGE_KO_BMG, koRadios, koScrollers),
-    PAGE(PAGE_ROYALE_BMG, royaleRadios, royaleScrollers),
-    PAGE(PAGE_EXTENDED_TEAMS_BMG, extendedTeamsRadios, extendedTeamsScrollers),
-    PAGE(PAGE_MISC_BMG, miscRadios, miscScrollers),
-    {PAGE_ITEMS_BMG, 0, 0, 0, 0, true},
-    PAGE(PAGE_RACE_BMG, raceRadios, raceScrollers),
+    RADIO_PAGE_COUNT(UI::BMG_SETTINGS_PAGE_RACE, raceRadios, 12),
+    PAGE(UI::BMG_SETTINGS_PAGE_MENU, menuRadios, menuScrollers),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_SOUND, soundRadios),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_ONLINE, onlineRadios),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_BATTLE, battleRadios),
+    {UI::BMG_SETTINGS_PAGE_FROOM1, froomRadios, 5, froomScrollers, ARRAY_COUNT(froomScrollers), false},
+    RADIO_PAGE_COUNT(UI::BMG_SETTINGS_PAGE_FROOM2, froomRadios + 5, ARRAY_COUNT(froomRadios) - 5),
+    PAGE(UI::BMG_SETTINGS_PAGE_FROOM1, froomRadios, froomScrollers),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_OTT, ottOfflineRadios),
+    RADIO_PAGE(UI::BMG_SETTINGS_PAGE_OTT, ottOnlineRadios),
+    PAGE(UI::BMG_SETTINGS_PAGE_KO, koRadios, koScrollers),
+    PAGE(UI::BMG_SETTINGS_PAGE_ROYALE, royaleRadios, royaleScrollers),
+    PAGE(UI::BMG_SETTINGS_PAGE_EXTENDED_TEAMS, extendedTeamsRadios, extendedTeamsScrollers),
+    PAGE(UI::BMG_SETTINGS_PAGE_MISC, miscRadios, miscScrollers),
+    {UI::BMG_SETTINGS_PAGE_ITEMS, 0, 0, 0, 0, true},
+    PAGE(UI::BMG_SETTINGS_PAGE_RACE, raceRadios, raceScrollers),
     RADIO_PAGE(0x62F0F, practiceRadios),
 };
 

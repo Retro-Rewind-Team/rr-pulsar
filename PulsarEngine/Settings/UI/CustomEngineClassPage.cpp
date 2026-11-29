@@ -37,7 +37,7 @@ void CustomEngineClassPage::OnInit() {
         numPad[i].Load("button", "RegisterFriendKeyboard", variant, 1, 0, false);
         Text::Info info;
         info.intToPass[0] = i;
-        numPad[i].SetMessage(0x13f1, &info);
+        numPad[i].SetMessage(BMG_PLAIN_NUMBER, &info);
         numPad[i].buttonId = i;
         numPad[i].SetOnClickHandler(onCustomDigitClickHandler, 0);
     }
