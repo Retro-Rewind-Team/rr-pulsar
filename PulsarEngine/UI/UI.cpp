@@ -154,8 +154,10 @@ void ExpSection::CreatePulPages() {
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, PULPAGE_BADGESELECT);
             this->CreateAndInitPage(*this, VRLeaderboardPage::id);
-            this->CreateAndInitPage(*this, TTPractice::SelectPage::id);
-            this->CreateAndInitPage(*this, TTPractice::ConfirmPage::id);
+            if (this->sectionId >= SECTION_SINGLE_P_FROM_MENU && this->sectionId <= SECTION_SINGLE_P_LIST_RACE_GHOST) {
+                this->CreateAndInitPage(*this, TTPractice::SelectPage::id);
+                this->CreateAndInitPage(*this, TTPractice::ConfirmPage::id);
+            }
             break;
         case SECTION_LOCAL_MULTIPLAYER:  // 0x54
             this->CreateAndInitPage(*this, SettingsPanel::id);
