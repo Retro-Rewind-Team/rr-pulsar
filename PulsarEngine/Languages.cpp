@@ -69,55 +69,6 @@ void RenameRace() {
 }
 BootHook RaceHook(RenameRace, 4);
 
-void RenameAward() {
-    AwardRename = 0x53;
-
-    Pulsar::Language currentLanguage = static_cast<Pulsar::Language>(Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_LANGUAGE));
-
-    switch (currentLanguage) {
-        case Pulsar::LANGUAGE_JAPANESE:
-            AwardRename = 0x4A;  // 'J'
-            break;
-        case Pulsar::LANGUAGE_FRENCH:
-            AwardRename = 0x46;  // 'F'
-            break;
-        case Pulsar::LANGUAGE_GERMAN:
-            AwardRename = 0x47;  // 'G'
-            break;
-        case Pulsar::LANGUAGE_DUTCH:
-            AwardRename = 0x44;  // 'D'
-            break;
-        case Pulsar::LANGUAGE_SPANISHUS:
-            AwardRename = 0x55;  // 'U'
-            break;
-        case Pulsar::LANGUAGE_SPANISHEU:
-            AwardRename = 0x45;  // 'E'
-            break;
-        case Pulsar::LANGUAGE_FINNISH:
-            AwardRename = 0x4E;  // 'N'
-            break;
-        case Pulsar::LANGUAGE_ITALIAN:
-            AwardRename = 0x49;  // 'I'
-            break;
-        case Pulsar::LANGUAGE_KOREAN:
-            AwardRename = 0x4B;  // 'K'
-            break;
-        case Pulsar::LANGUAGE_RUSSIAN:
-            AwardRename = 0x41;  // 'A'
-            break;
-        case Pulsar::LANGUAGE_TURKISH:
-            AwardRename = 0x54;  // 'T'
-            break;
-        case Pulsar::LANGUAGE_CZECH:
-            AwardRename = 0x43;  // 'C'
-            break;
-        default:
-            // Keep default value
-            break;
-    }
-}
-BootHook AwardHook(RenameAward, 4);
-
 // Rename the 'R' in Race/Common.szs
 void RenameCommon() {
     CommonRename = 0x52;
