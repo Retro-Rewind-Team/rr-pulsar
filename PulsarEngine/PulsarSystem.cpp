@@ -65,7 +65,7 @@ bool System::IsVanillaMode() const {
         return this->IsContext(PULSAR_VANILLAMODE);
 
     const bool isRegionalRoom = IsRegionalRoom();
-    return isRegionalRoom && (this->netMgr.region == 0x15);
+    return isRegionalRoom && (this->netMgr.region == Network::REGION_REGS);
 }
 
 static inline bool ShouldForceNandIoSaves() {
@@ -294,7 +294,7 @@ void System::UpdateContext() {
     bool isKOFinal = settings.GetSettingValue(Pulsar::Settings::SETTING_KOFINAL) == KOSETTING_FINAL_ALWAYS && !disableOfflineKO;
     bool isCharRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_CHARSELECT) == CHARACTER_RESTRICT_ENABLED && isFroom;
     bool isVehicleRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_KARTSELECT) == VEHICLE_RESTRICT_ENABLED && isFroom;
-    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && (isNotPublic || (isRegionalRoom && netMgr.region == 0x15));
+    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && (isNotPublic || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
     bool isItemModeRandom = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_RANDOM && isNotPublic;
     bool isItemModeNone = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_NONE;
     bool isItemModeRain = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_ITEMRAIN;
@@ -304,9 +304,12 @@ void System::UpdateContext() {
     bool isTrackSelectionCts = settings.GetSettingValue(Pulsar::Settings::SETTING_TRACKSELECTION) == TRACKSELECTION_CTS && mode != MODE_PUBLIC_VS;
     bool isChangeCombo = settings.GetSettingValue(Pulsar::Settings::SETTING_OTTALLOWCHANGECOMBO) == OTTSETTING_COMBO_ENABLED;
     bool isItemBoxRespawnFast = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMBOXRESPAWN) == ITEMBOX_FASTRESPAWN;
-    bool isTransmissionInside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE && (isFroom || (isRegionalRoom && netMgr.region == 0x15));
-    bool isTransmissionOutside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE && (isFroom || (isRegionalRoom && netMgr.region == 0x15));
-    bool isTransmissionVanilla = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA && (isFroom || (isRegionalRoom && netMgr.region == 0x15));
+    bool isTransmissionInside =
+      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isTransmissionOutside =
+      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isTransmissionVanilla =
+      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
     bool isAllItemsCanLand = settings.GetSettingValue(Pulsar::Settings::SETTING_ALLITEMSCANLAND) == ALLITEMSCANLAND_ENABLED;
     bool isVanillaMode = settings.GetSettingValue(Pulsar::Settings::SETTING_VANILLAMODE) == VANILLAMODE_ENABLED && isFroom;
     bool isMirrorMode = settings.GetSettingValue(Pulsar::Settings::SETTING_MIRROR) == MIRRORMODE_ENABLED && isFroom;
@@ -457,7 +460,7 @@ void System::UpdateContext() {
     const u32 region = this->netMgr.region;
     if (isRegionalRoom) {
         switch (region) {
-            case 0x0A:  // Regular retro tracks
+            case Network::REGION_RETROS:  // Regular retro tracks
                 this->context |= (1 << PULSAR_RETROS);
                 sInstance->context &= ~(1 << PULSAR_200_WW);
                 sInstance->context &= ~(1 << PULSAR_MODE_OTT);
@@ -467,7 +470,7 @@ void System::UpdateContext() {
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
                 break;
 
-            case 0x0B:  // OTT with retro tracks
+            case Network::REGION_OTT:  // OTT with retro tracks
                 this->context |= (1 << PULSAR_MODE_OTT);
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
                 sInstance->context2 &= ~(1 << PULSAR_FFA);
@@ -475,7 +478,7 @@ void System::UpdateContext() {
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
                 break;
 
-            case 0x0C:  // 200cc with retro tracks
+            case Network::REGION_200:  // 200cc with retro tracks
                 this->context |= (1 << PULSAR_RETROS);
                 this->context |= (1 << PULSAR_200_WW);
                 sInstance->context &= ~(1 << PULSAR_MODE_OTT);
@@ -485,7 +488,7 @@ void System::UpdateContext() {
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
                 break;
 
-            case 0x0D:  // Item Rain with retro tracks
+            case Network::REGION_ITEMRAIN:  // Item Rain with retro tracks
                 this->context |= (1 << PULSAR_RETROS);
                 this->context2 |= (1 << PULSAR_ITEMMODERAIN);
                 sInstance->context &= ~(1 << PULSAR_200_WW);
@@ -495,7 +498,7 @@ void System::UpdateContext() {
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
                 break;
 
-            case 0x14:  // CT (Custom Tracks)
+            case Network::REGION_CTS:  // CT (Custom Tracks)
                 this->context |= (1 << PULSAR_CTS);
                 sInstance->context &= ~(1 << PULSAR_200_WW);
                 sInstance->context &= ~(1 << PULSAR_MODE_OTT);
@@ -505,11 +508,11 @@ void System::UpdateContext() {
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
                 break;
 
-            case 0x15:  // RT (Regular Tracks)
+            case Network::REGION_REGS:  // RT (Regular Tracks)
                 ApplyVanillaModeRestrictions(this, true);
                 break;
 
-            case 0x0E:  // Battle
+            case Network::REGION_BATTLE:  // Battle
                 this->context |= (1 << PULSAR_FFA);
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
@@ -518,7 +521,7 @@ void System::UpdateContext() {
                 sInstance->context &= ~(1 << PULSAR_ELIMINATION);
                 break;
 
-            case 0x0F:  // Battle Elim
+            case Network::REGION_BATTLE_ELIM:  // Battle Elim
                 this->context |= (1 << PULSAR_FFA);
                 this->context |= (1 << PULSAR_ELIMINATION);
                 sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);

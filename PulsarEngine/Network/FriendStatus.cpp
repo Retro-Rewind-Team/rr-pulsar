@@ -102,17 +102,17 @@ void GlobeMsgColor(Pages::Globe::MessageWindow &msg, u32 bmgId, Text::Info *info
 kmCall(0x805e504c, GlobeMsgColor);
 
 void GlobeSearchTopMsg(CtrlMenuPageTitleText &title, u32 bmgId, Text::Info *info) {
-    if (System::sInstance->netMgr.region == 0x0A)
+    if (System::sInstance->netMgr.region == REGION_RETROS)
         bmgId = UI::BMG_TITLE_TEXT_RT;
-    else if (System::sInstance->netMgr.region == 0x0B)
+    else if (System::sInstance->netMgr.region == REGION_OTT)
         bmgId = UI::BMG_OTT_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == 0x0C)
+    else if (System::sInstance->netMgr.region == REGION_200)
         bmgId = UI::BMG_200_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == 0x0D)
+    else if (System::sInstance->netMgr.region == REGION_ITEMRAIN)
         bmgId = UI::BMG_ITEM_RAIN_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == 0x14)
+    else if (System::sInstance->netMgr.region == REGION_CTS)
         bmgId = UI::BMG_TITLE_TEXT_CT;
-    else if (System::sInstance->netMgr.region == 0x15)
+    else if (System::sInstance->netMgr.region == REGION_REGS)
         bmgId = UI::BMG_TITLE_TEXT_REGS;
     title.SetMessage(bmgId, info);
 }

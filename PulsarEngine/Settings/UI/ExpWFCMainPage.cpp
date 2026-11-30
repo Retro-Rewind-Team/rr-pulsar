@@ -291,23 +291,23 @@ void ExpWFCModeSel::OnModeButtonClick(PushButton &modeButton, u32 hudSlotId) {
     ClearModeContexts();
 
     if (id == ottButtonId) {
-        System::sInstance->netMgr.region = 0x0B;
+        System::sInstance->netMgr.region = Network::REGION_OTT;
     } else if (id == twoHundredButtonId) {
-        System::sInstance->netMgr.region = 0x0C;
+        System::sInstance->netMgr.region = Network::REGION_200;
     } else if (id == itemRainButtonId) {
-        System::sInstance->netMgr.region = 0x0D;
+        System::sInstance->netMgr.region = Network::REGION_ITEMRAIN;
     } else if (id == ctButtonId) {
-        System::sInstance->netMgr.region = 0x14;
+        System::sInstance->netMgr.region = Network::REGION_CTS;
     } else if (id == regButtonId) {
-        System::sInstance->netMgr.region = 0x15;
+        System::sInstance->netMgr.region = Network::REGION_REGS;
     } else if (id == RRbattleButtonId) {
-        System::sInstance->netMgr.region = 0x0E;
+        System::sInstance->netMgr.region = Network::REGION_BATTLE;
         WFCModeSelect::OnModeButtonClick(this->battleButton, hudSlotId);
     } else if (id == RRbattleButtonIdElim) {
-        System::sInstance->netMgr.region = 0x0F;
+        System::sInstance->netMgr.region = Network::REGION_BATTLE_ELIM;
         WFCModeSelect::OnModeButtonClick(this->battleButton, hudSlotId);
     } else {
-        System::sInstance->netMgr.region = 0x0A;
+        System::sInstance->netMgr.region = Network::REGION_RETROS;
     }
 
     // Update contexts based on the region number
@@ -326,7 +326,7 @@ void ExpWFCModeSel::OnActivatePatch() {
 
     if (isHidden) {
         ClearModeContexts();
-        System::sInstance->netMgr.region = 0x0A;
+        System::sInstance->netMgr.region = Network::REGION_RETROS;
         page->lastClickedButton = 0;
     }
 
@@ -404,11 +404,11 @@ void ExpWFCModeSel::OnActivatePatch() {
         page->lastClickedButton = regButtonId;
         button = &page->regButton;
         bmgId = UI::BMG_RACE_WITH11P;
-    } else if (System::sInstance->netMgr.region == 0x0E && gamemode == MODE_PUBLIC_BATTLE) {
+    } else if (System::sInstance->netMgr.region == Network::REGION_BATTLE && gamemode == MODE_PUBLIC_BATTLE) {
         page->lastClickedButton = RRbattleButtonId;
         button = &page->RRbattleButton;
         bmgId = UI::BMG_BATTLE_WW_BOTTOM;
-    } else if (System::sInstance->netMgr.region == 0x0F && System::sInstance->IsContext(PULSAR_ELIMINATION)) {
+    } else if (System::sInstance->netMgr.region == Network::REGION_BATTLE_ELIM && System::sInstance->IsContext(PULSAR_ELIMINATION)) {
         page->lastClickedButton = RRbattleButtonIdElim;
         button = &page->RRbattleButtonElim;
         bmgId = UI::BMG_BATTLE_WW_BOTTOM_ELIM;
