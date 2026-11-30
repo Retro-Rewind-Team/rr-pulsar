@@ -243,7 +243,8 @@ public:
     PulSELECT toSendPacket;  // 0x8
     PulSELECT *receivedPackets;  // sizeof(PulSELECT) + 0x8
 
-    u8 padding[0x2e0 - (sizeof(PulSELECT) + 0x8 + 4)];
+    static const u32 receivedPacketsOffset = (0x8 + sizeof(PulSELECT) + 3) & ~3;
+    u8 padding[0x2e0 - (receivedPacketsOffset + sizeof(PulSELECT *))];
 
     u8 lastSentToAid;  // 0x2e0
     u8 unknown_0x2e4[7];
