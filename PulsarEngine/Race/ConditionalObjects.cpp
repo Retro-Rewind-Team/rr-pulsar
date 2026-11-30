@@ -15,6 +15,7 @@
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <Race/ConditionalTrackState.hpp>
+#include <Gamemodes/PracticeMode/TTPractice.hpp>
 #include <GlobalFunction.hpp>
 
 namespace Pulsar {
@@ -691,6 +692,8 @@ static void ConditionalObjectUpdate(Object *object) {
     ConditionalState state;
     EvaluateConditionalState(*object, state);
     ApplyConditionalState(*object, state);
+    if (!state.isConditional && TTPractice::IsObjectFrozen(*object))
+        return;
     if (state.isActive || state.isCollisionActive)
         object->Update();
 }
@@ -737,6 +740,8 @@ static void ConditionalKCLObjectUpdate(Object *object) {
     ConditionalState state;
     EvaluateConditionalState(*object, state);
     ApplyKCLConditionalState(*object, state);
+    if (!state.isConditional && TTPractice::IsObjectFrozen(*object))
+        return;
     if (state.isActive || state.isCollisionActive)
         object->Update();
 }

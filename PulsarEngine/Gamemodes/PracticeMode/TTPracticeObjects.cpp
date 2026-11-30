@@ -1,9 +1,12 @@
 #include <kamek.hpp>
 #include <include/c_string.h>
-#include <Gamemodes/PracticeMode/TTPractice.hpp>
+#include <Gamemodes/PracticeMode/TTPracticeInternal.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Objects/Collidable/Itembox/Itembox.hpp>
-#include <MarioKartWii/Objects/KCL/ExternalKCL/VolcanoPiece.hpp>
+#include <MarioKartWii/Objects/ObjectsMgr.hpp>
+#include <MarioKartWii/Input/ControllerHolder.hpp>
+#include <MarioKartWii/Audio/RSARPlayer.hpp>
+#include <PulsarSystem.hpp>
 
 namespace Pulsar {
 namespace TTPractice {
@@ -32,56 +35,86 @@ kmCall(0x808275f4, CompareHiddenItembox);
 kmCall(0x80827644, CompareHiddenItembox);
 kmCall(0x8082766c, CompareHiddenItembox);
 
-// Volcano pieces never move while frozen: their animation is computed relative to the current race frame
-static bool IsFrozen() {
-    return IsEnabled() && IsObjectFreezeEnabled();
+extern "C" Raceinfo *sInstance__8Raceinfo;
+extern "C" bool areObjectsFrozen = false;
+static bool isFreezeToggledOff = false;
+
+static void ResetObjectFreezeToggle() {
+    isFreezeToggledOff = false;
+}
+static SectionLoadHook ResetObjectFreezeToggleOnSectionLoad(ResetObjectFreezeToggle);
+
+// Wii Wheel/Nunchuck: hold minus. Classic/GCN: hold D-pad down
+void UpdateObjectFreezeToggle(Item::Player &player) {
+    Input::ControllerHolder &holder = player.GetControllerHolder();
+    if (holder.curController == nullptr)
+        return;
+
+    u16 toggleInput = PAD::PAD_BUTTON_DOWN;
+    switch (holder.curController->GetType()) {
+        case WHEEL:
+        case NUNCHUCK:
+            toggleInput = WPAD::WPAD_BUTTON_MINUS;
+            break;
+        case CLASSIC:
+            toggleInput = WPAD::WPAD_CL_BUTTON_DOWN;
+            break;
+    }
+    const bool isHeld = (holder.inputStates[0].buttonRaw & toggleInput) != 0;
+    if (UpdateHoldTimer(playerStates[player.hudSlotId].freezeTimer, isHeld)) {
+        isFreezeToggledOff = !isFreezeToggledOff;
+        Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_NEW_RECORD, 0);
+    }
 }
 
-static u32 GetTimeOffset(u32 timeOffset) {
-    return IsFrozen() ? Raceinfo::sInstance->raceFrames : timeOffset;
+// Objects still run their first updates so models, visibility and collision are set up, then stay in that frame 0 state
+static void FreezeObjects(ObjectsMgr &objectsMgr) {
+    areObjectsFrozen = IsEnabled() && IsObjectFreezeEnabled() && !isFreezeToggledOff && Raceinfo::sInstance->introTimer > 10;
+    objectsMgr.Update();
+}
+kmCall(0x80554bb8, FreezeObjects);
+
+// Item boxes (0x65) keep updating so they can still respawn
+bool IsObjectFrozen(const Object &object) {
+    return areObjectsFrozen && object.objId != 0x65;
 }
 
-static void UpdateVolcanoPiece(Objects::VolcanoPiece &piece) {
-    if (!IsFrozen())
-        piece.VolcanoPiece::Update();
+// KCL objects compute their collision state from raceFrames - timeOffset, so a timeOffset of raceFrames keeps them at frame 0
+asm static void FreezeObjectCollisionR27() {
+    ASM(
+        nofralloc;
+        mr r27, r9;
+        lis r12, areObjectsFrozen@ha;
+        lbz r12, areObjectsFrozen@l(r12);
+        cmpwi r12, 0;
+        beqlr;
+        lis r12, sInstance__8Raceinfo@ha;
+        lwz r12, sInstance__8Raceinfo@l(r12);
+        lwz r27, 0x20(r12);
+        blr;)
 }
-kmWritePointer(0x808d6720, UpdateVolcanoPiece);
+kmCall(0x8081be74, FreezeObjectCollisionR27);
+kmCall(0x8081bfcc, FreezeObjectCollisionR27);
+kmCall(0x8081c7f8, FreezeObjectCollisionR27);
+kmCall(0x8081c988, FreezeObjectCollisionR27);
 
-static void UpdateVolcanoPieceKCL(Objects::VolcanoPiece &piece, const Vec3 &position, KCLBitfield accepted, bool isBiggerThanDefaultScale, float radius) {
-    if (IsFrozen())
-        piece.ObjectExternKCL::UpdateKCL(position, accepted, isBiggerThanDefaultScale, radius);
-    else
-        piece.VolcanoPiece::UpdateKCL(position, accepted, isBiggerThanDefaultScale, radius);
+asm static void FreezeObjectCollisionR28() {
+    ASM(
+        nofralloc;
+        mr r28, r9;
+        lis r12, areObjectsFrozen@ha;
+        lbz r12, areObjectsFrozen@l(r12);
+        cmpwi r12, 0;
+        beqlr;
+        lis r12, sInstance__8Raceinfo@ha;
+        lwz r12, sInstance__8Raceinfo@l(r12);
+        lwz r28, 0x20(r12);
+        blr;)
 }
-kmWritePointer(0x808d67ec, UpdateVolcanoPieceKCL);
-
-static void UpdateVolcanoPieceCollisionPosition(Objects::VolcanoPiece &piece, u32 timeOffset) {
-    piece.VolcanoPiece::UpdateCollisionPosition(GetTimeOffset(timeOffset));
-}
-kmWritePointer(0x808d682c, UpdateVolcanoPieceCollisionPosition);
-
-static void SetVolcanoPieceYScale(Objects::VolcanoPiece &piece, u32 timeOffset) {
-    piece.VolcanoPiece::SetYScale(GetTimeOffset(timeOffset));
-}
-kmWritePointer(0x808d6830, SetVolcanoPieceYScale);
-
-static void UpdateVolcanoPieceDiffPosVector(Objects::VolcanoPiece &piece, const Vec3 &src) {
-    const Vec3 zero(0.0f, 0.0f, 0.0f);
-    piece.VolcanoPiece::UpdateDiffPosVector(IsFrozen() ? zero : src);
-}
-kmWritePointer(0x808d6834, UpdateVolcanoPieceDiffPosVector);
-
-static bool IsVolcanoPieceCollidingNoTriangleCheckImpl(
-  Objects::VolcanoPiece &piece, const Vec3 &pos, const Vec3 &prevPos, KCLBitfield accepted, CollisionInfo *info, KCLTypeHolder *ret, u32 timeOffset, float radius) {
-    return piece.VolcanoPiece::IsCollidingNoTriangleCheckImpl(pos, prevPos, accepted, info, ret, GetTimeOffset(timeOffset), radius);
-}
-kmWritePointer(0x808d6854, IsVolcanoPieceCollidingNoTriangleCheckImpl);
-
-static bool IsVolcanoPieceCollidingImpl(
-  Objects::VolcanoPiece &piece, const Vec3 &pos, const Vec3 &prevPos, KCLBitfield accepted, CollisionInfo *info, KCLTypeHolder *ret, u32 timeOffset, float radius) {
-    return piece.VolcanoPiece::IsCollidingImpl(pos, prevPos, accepted, info, ret, GetTimeOffset(timeOffset), radius);
-}
-kmWritePointer(0x808d6858, IsVolcanoPieceCollidingImpl);
+kmCall(0x8081bcc4, FreezeObjectCollisionR28);
+kmCall(0x8081bd9c, FreezeObjectCollisionR28);
+kmCall(0x8081c5d0, FreezeObjectCollisionR28);
+kmCall(0x8081c6e4, FreezeObjectCollisionR28);
 
 }  // namespace TTPractice
 }  // namespace Pulsar

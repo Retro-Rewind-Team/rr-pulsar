@@ -33,6 +33,7 @@ struct PlayerState {
     bool hasSavedRespawn;
     u16 saveTimer;
     u16 loadTimer;
+    u16 freezeTimer;
     Vec3 savedPosition;
     Quat savedRotation;
     SavedRaceProgress savedProgress;
@@ -45,6 +46,8 @@ bool IsPracticePlayer(const Item::Player &player);
 bool GetRightStick(Item::Player &player, float &x, float &y);
 bool IsRespawnStickHeld(float x, float y);
 void UpdateRespawn(Item::Player &player);
+bool UpdateHoldTimer(u16 &timer, bool isHeld);
+void UpdateObjectFreezeToggle(Item::Player &player);
 
 }  // namespace TTPractice
 }  // namespace Pulsar

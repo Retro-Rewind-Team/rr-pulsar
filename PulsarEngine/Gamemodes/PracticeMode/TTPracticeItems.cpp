@@ -111,6 +111,7 @@ static void UpdateItemPlayer(Item::Player &player) {
     }
     UpdateRespawn(player);
     UpdateItemWheel(player);
+    UpdateObjectFreezeToggle(player);
 }
 kmCall(0x8079994c, UpdateItemPlayer);
 

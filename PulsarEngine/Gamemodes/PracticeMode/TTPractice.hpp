@@ -4,6 +4,8 @@
 #include <kamek.hpp>
 #include <MarioKartWii/System/Identifiers.hpp>
 
+class Object;
+
 namespace Pulsar {
 namespace TTPractice {
 
@@ -12,6 +14,7 @@ ItemId GetStartingItem(u32 hudSlotId);
 bool IsEnabled();
 bool AreItemBoxesEnabled();
 bool IsObjectFreezeEnabled();
+bool IsObjectFrozen(const Object &object);
 
 }  // namespace TTPractice
 }  // namespace Pulsar

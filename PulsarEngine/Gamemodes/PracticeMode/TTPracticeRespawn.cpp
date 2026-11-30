@@ -49,7 +49,7 @@ static RespawnInput GetRespawnInput(Item::Player &player) {
 }
 
 // Returns true on the frame the input has been held long enough
-static bool UpdateHoldTimer(u16 &timer, bool isHeld) {
+bool UpdateHoldTimer(u16 &timer, bool isHeld) {
     if (!isHeld) {
         timer = 0;
         return false;

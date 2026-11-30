@@ -19,6 +19,7 @@ static void ClearSavedRespawns() {
         state.hasSavedRespawn = false;
         state.saveTimer = 0;
         state.loadTimer = 0;
+        state.freezeTimer = 0;
     }
 }
 static SectionLoadHook ClearSavedRespawnsOnSectionLoad(ClearSavedRespawns);
