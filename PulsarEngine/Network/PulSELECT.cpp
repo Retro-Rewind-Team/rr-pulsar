@@ -302,7 +302,7 @@ void ExpSELECTHandler::DecideTrack(ExpSELECTHandler &self) {
     if (isFriendRoomVS && system->IsContext(PULSAR_HAW)) {
         self.toSendPacket.winningVoterAid = hostAid;
         u16 hostVote = self.toSendPacket.pulVote;
-        const bool hostVotedRandom = hostVote == 0xFF || !cupsConfig->IsValidTrack(static_cast<PulsarId>(hostVote));
+        const bool hostVotedRandom = hostVote == RANDOM || !cupsConfig->IsValidTrack(static_cast<PulsarId>(hostVote));
         if (hostVotedRandom)
             hostVote = RandomizeHAWTrack(*system, *cupsConfig);
         self.toSendPacket.pulWinningTrack = hostVote;  // If host voted random, also randomize the variant
@@ -329,7 +329,7 @@ void ExpSELECTHandler::DecideTrack(ExpSELECTHandler &self) {
             ++playerCount;
 
             PulsarId aidVote = static_cast<PulsarId>(aid == sub.localAid ? self.toSendPacket.pulVote : self.receivedPackets[aid].pulVote);
-            votedRandom[aid] = aidVote == 0xFF || !cupsConfig->IsValidTrack(aidVote);
+            votedRandom[aid] = aidVote == static_cast<PulsarId>(RANDOM) || !cupsConfig->IsValidTrack(aidVote);
             if (votedRandom[aid]) {
                 if (isCT)
                     aidVote = cupsConfig->RandomizeTrack();
@@ -514,7 +514,7 @@ kmCall(0x80661ef0, PatchDecide);
 void InitPatch() {
     register ExpSELECTHandler *select;
     asm(mr select, r31;);
-    select->toSendPacket.pulVote = 0x43;
+    select->toSendPacket.pulVote = NO_TRACK_SELECTED;
     select->toSendPacket.pulWinningTrack = 0xff;
     select->toSendPacket.acVerifyTag = 0;
     memset(UI::remoteTransmission, 0, sizeof(UI::remoteTransmission));
@@ -534,7 +534,7 @@ void InitPatch() {
     select->toSendPacket.elimChangeCount = settings.GetSettingValue(Pulsar::Settings::SETTING_KOELIMCHANGE) + 1;
     for (int aid = 0; aid < 12; ++aid) {
         PulSELECT &cur = select->receivedPackets[aid];
-        cur.pulVote = 0x43;
+        cur.pulVote = NO_TRACK_SELECTED;
         cur.pulWinningTrack = 0xff;
         cur.vr = 0;
         cur.br = 0;
@@ -676,7 +676,7 @@ void ProcessNewPacketVoting() {
             } else if (myPhase == 1) {
                 u32 accField = handler->aidsThatHaveVoted;
                 if (accField != 0) {
-                    if (send.pulVote != 0x43)
+                    if (send.pulVote != NO_TRACK_SELECTED)
                         accField |= localAidBit;
                     if ((availableAids & accField) == availableAids) {
                         const u8 winningAid = curRecv.winningVoterAid;
@@ -714,7 +714,7 @@ void ProcessNewPacketVoting() {
             if ((availableAids & accField) != availableAids)
                 isConnectedToAnyone = false;
         }
-        if (isConnectedToAnyone && curRecv.pulVote != 0x43)
+        if (isConnectedToAnyone && curRecv.pulVote != NO_TRACK_SELECTED)
             handler->aidsThatHaveVoted |= aidBit;
         if (handler->hasNewRACEHEADER_1 != 0 && send.phase >= 1)
             send.phase = 2;  // people have already progressed?

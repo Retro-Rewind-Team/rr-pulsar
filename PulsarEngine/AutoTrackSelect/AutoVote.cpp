@@ -37,7 +37,7 @@ void AutoVote::OnUpdate() {
     CupsConfig *cupsConfig = CupsConfig::sInstance;
 
     const SectionMgr *sectionMgr = SectionMgr::sInstance;
-    if (status == 6) {
+    if (status == STATUS_DISCONNECTED) {
         Pages::MessageBox *messageBox = sectionMgr->curSection->Get<Pages::MessageBox>();
         messageBox->Reset();
         messageBox->SetMessageWindowText(BMG_DISCONNECTED_FROM_OTHER_PLAYERS);
@@ -46,7 +46,7 @@ void AutoVote::OnUpdate() {
         this->AddPageLayer(PAGE_MESSAGEBOX, 0);
         this->status = STATUS_DISCONNECT_MSG;
     }
-    if (reinterpret_cast<RKNet::SELECTHandler &>(select).IsPrepared() && status == 2) {
+    if (reinterpret_cast<RKNet::SELECTHandler &>(select).IsPrepared() && status == STATUS_WAITING) {
         const RKNet::Controller *controller = RKNet::Controller::sInstance;
         const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
         const u8 hostAid = sub.hostAid;

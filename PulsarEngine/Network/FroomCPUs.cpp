@@ -46,19 +46,19 @@ void GenerateRoster(u32 humanCount) {
 
     // CPUs never use Mii slots; fall back to every character if the restriction only allows Miis.
     u32 characters = 0;
-    for (u32 character = 0; character < 24; ++character) {
+    for (u32 character = 0; character < Driver::CHARACTER_COUNT; ++character) {
         if (Restrictions::IsCharacterEnabled(static_cast<CharacterId>(character)))
             ++characters;
     }
     const bool restrictCharacters = characters != 0;
     if (!restrictCharacters)
-        characters = 24;
+        characters = Driver::CHARACTER_COUNT;
 
     roster.count = 12 - humanCount;
     for (u32 i = 0; i < roster.count; ++i) {
         Entry &entry = roster.entries[i];
         u32 selectedCharacter = random.NextLimited(characters);
-        for (u32 character = 0; character < 24; ++character) {
+        for (u32 character = 0; character < Driver::CHARACTER_COUNT; ++character) {
             if (!restrictCharacters || Restrictions::IsCharacterEnabled(static_cast<CharacterId>(character))) {
                 if (selectedCharacter == 0) {
                     entry.character = character;
@@ -135,7 +135,7 @@ void ReadSELECT(const Roster &src, u32 aid) {
     if (aid != sub.hostAid || sub.localAid == sub.hostAid || src.count > 11)
         return;
     for (u32 i = 0; i < src.count; ++i) {
-        if (src.entries[i].character >= 24 || src.entries[i].kart > PHANTOM || src.entries[i].characterSlot > Driver::MAX_CUSTOM_CHARACTER_SLOTS
+        if (src.entries[i].character >= Driver::CHARACTER_COUNT || src.entries[i].kart > PHANTOM || src.entries[i].characterSlot > Driver::MAX_CUSTOM_CHARACTER_SLOTS
           || GetCharacterWeightClass(static_cast<CharacterId>(src.entries[i].character)) != GetKartWeightClass(static_cast<KartId>(src.entries[i].kart)) || src.entries[i].team >= UI::TEAM_COUNT
           || src.entries[i].status > KO::DISCONNECTED || src.entries[i].previousPosition > 12)
             return;
