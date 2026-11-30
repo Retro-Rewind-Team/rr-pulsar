@@ -2,7 +2,7 @@
 #define _PUL_SELECT_
 
 #include <kamek.hpp>
-#include <MarioKartWii/RKNet/Select.hpp>
+#include <MarioKartWii/RKNet/SELECT.hpp>
 #include <Network/Network.hpp>
 namespace Pulsar {
 class CupsConfig;
@@ -23,8 +23,8 @@ void StoreBlockedTrack(System &system, PulsarId trackId);
             blr;                                              \
         ); \
     };                                                                                                              \
-    kmBranch(##addr, GetRecvPulSELECTPacket##addr);                                                                 \
-    kmPatchExitPoint(GetRecvPulSELECTPacket##addr, ##addr + 4);
+    kmBranch(addr, GetRecvPulSELECTPacket##addr);                                                                   \
+    kmPatchExitPoint(GetRecvPulSELECTPacket##addr, addr + 4);
 
 }  // namespace Network
 }  // namespace Pulsar
