@@ -83,13 +83,26 @@ kmCall(0x805d3400, SaveFriendEntry);
 kmWrite32(0x805d3728, 0x7f84e378);
 kmCall(0x805d372c, SaveFriendEntry);
 
-static void InitFriendPage(MiiGroup &miis, u32, u32 presets, EGG::Heap *, Pages::FriendList &page) {
+static void InitFriendPage(MiiGroup &miis, u32, u32 presets, EGG::Heap *heap, Pages::FriendList &page) {
     u32 *indexes = reinterpret_cast<u32 *>(reinterpret_cast<u8 *>(&page) + pageIndexesOffset);
     for (u32 i = 0; i < maxFriendRoster; ++i) indexes[i] = i;
-    miis.Init(maxFriendRoster, presets, nullptr);
+    miis.Init(maxFriendRoster, presets, heap);
 }
 kmWrite32(0x805d47f4, 0x7fc7f378);  // mr r7, r30
+kmWrite32(0x805d47f8, 0x38a00004);  // Enable only the 48x48 front-facing preset.
 kmCall(0x805d47fc, InitFriendPage);
+
+// Bind the allocated preset both when assigning a friend and when its status changes.
+kmWrite32(0x805d39e8, 0x38e00002);
+kmWrite32(0x805d3a04, 0x38e00002);
+kmWrite32(0x805d3a1c, 0x38e00002);
+kmWrite32(0x805d3a34, 0x38e00002);
+kmWrite32(0x805d3a4c, 0x38e00002);
+kmWrite32(0x805d3eb0, 0x38e00002);
+kmWrite32(0x805d3ec8, 0x38e00002);
+kmWrite32(0x805d3ee0, 0x38e00002);
+kmWrite32(0x805d3ef8, 0x38e00002);
+kmWrite32(0x805d3f10, 0x38e00002);
 
 // Native entry counts and checks.
 kmWrite32(0x805d1eac, 0x38e00000 | maxFriendRoster);
