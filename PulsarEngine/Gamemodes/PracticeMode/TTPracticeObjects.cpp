@@ -1,4 +1,5 @@
 #include <kamek.hpp>
+#include <include/c_string.h>
 #include <Gamemodes/PracticeMode/TTPractice.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Objects/Collidable/Itembox/Itembox.hpp>
@@ -19,6 +20,17 @@ static void UpdateItembox(Objects::Itembox &itembox) {
     itembox.Itembox::Update();
 }
 kmWritePointer(0x808d7bd4, UpdateItembox);
+
+static int CompareHiddenItembox(const char *objectName, const char *hiddenName) {
+    if (IsEnabled() && AreItemBoxesEnabled())
+        return 1;
+    return strcmp(objectName, hiddenName);
+}
+kmCall(0x808275a4, CompareHiddenItembox);
+kmCall(0x808275cc, CompareHiddenItembox);
+kmCall(0x808275f4, CompareHiddenItembox);
+kmCall(0x80827644, CompareHiddenItembox);
+kmCall(0x8082766c, CompareHiddenItembox);
 
 // Volcano pieces never move while frozen: their animation is computed relative to the current race frame
 static bool IsFrozen() {
