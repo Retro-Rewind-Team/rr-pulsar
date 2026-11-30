@@ -19,13 +19,24 @@ enum DenyType {
     DENY_TYPE_KICK,
 };
 
+enum MatchmakingRegion {
+    REGION_RETROS = 0x0A,
+    REGION_OTT = 0x0B,
+    REGION_200 = 0x0C,
+    REGION_ITEMRAIN = 0x0D,
+    REGION_BATTLE = 0x0E,
+    REGION_BATTLE_ELIM = 0x0F,
+    REGION_CTS = 0x14,
+    REGION_REGS = 0x15
+};
+
 class Mgr {  // Manages network related stuff within Pulsar
 public:
     Mgr()
         : racesPerGP(3),
           curBlockingArrayIdx(0),
           lastGroupedTrackPlayed(false),
-          region(0x0A),
+          region(REGION_RETROS),
           customItemsBitfield(Race::ALL_CUSTOM_ITEMS),
           customEngineClass(150),
           hostCustomEngineClass(0),

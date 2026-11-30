@@ -118,7 +118,7 @@ Kart::Stats *ApplyStatChanges(KartId kartId, CharacterId characterId, KartType k
         speedModConv.speedMod = 1.0f;
     float factor = 1.0f;
     if (gameType == GAMETYPE_ONLINE_SPECTATOR && !isFroom) {
-        factor = system->netMgr.region == 0x0C ? Race::speedFactor : 1.0f;
+        factor = system->netMgr.region == Network::REGION_200 ? Race::speedFactor : 1.0f;
     } else if (customEngineClass >= 100) {
         const float x = static_cast<float>(customEngineClass);
         const float t = x > 500.0f ? x - 500.0f : 0.0f;

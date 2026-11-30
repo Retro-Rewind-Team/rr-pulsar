@@ -2,6 +2,7 @@
 #include <MarioKartWii/UI/Page/Other/FriendList.hpp>
 #include <MarioKartWii/UI/Page/Other/WFCMenu.hpp>
 #include <Network/FriendStatusColors.hpp>
+#include <Network/Network.hpp>
 #include <UI/UI.hpp>
 
 namespace Pulsar {
@@ -20,15 +21,15 @@ ut::Color GetFriendColor(u32 friendIdx) {
             return 0x00ffffff;
         case RKNet::SEARCH_TYPE_VS_REGIONAL:
             switch (friendRegion) {
-                case 0x0B:  // Online TT
+                case REGION_OTT:  // Online TT
                     return 0xffa000ff;
-                case 0x0C:  // 200cc
+                case REGION_200:  // 200cc
                     return 0x8000ffff;
-                case 0x0D:  // Item Rain
+                case REGION_ITEMRAIN:  // Item Rain
                     return 0xff0000ff;
-                case 0x14:  // Custom tracks
+                case REGION_CTS:  // Custom tracks
                     return 0x0050ffff;
-                case 0x15:  // Regular tracks
+                case REGION_REGS:  // Regular tracks
                     return 0xffff00ff;
                 default:  // Retro tracks and other regionals
                     return 0x00ff00ff;

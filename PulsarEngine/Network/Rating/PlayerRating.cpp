@@ -175,7 +175,7 @@ static s16 ClampVRGains(const Rating &player, const Rating &opponent) {
         gain *= 1.0f - 0.9f * ((player.points - 150000) / 700000.0f);
 
     // Only regular retro worldwides use the low-rated room penalty.
-    if (System::sInstance->netMgr.region == 0x0A && player.points > 75000) {
+    if (System::sInstance->netMgr.region == REGION_RETROS && player.points > 75000) {
         const u32 count = racedata.racesScenario.playerCount;
         u32 opponentTotal = 0;
         for (u32 i = 0; i < count; ++i) {

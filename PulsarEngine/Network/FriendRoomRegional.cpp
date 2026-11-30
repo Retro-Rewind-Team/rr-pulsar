@@ -15,21 +15,21 @@
 namespace Pulsar {
 namespace Network {
 
-static u8 REGIONID = 0x0A;
+static u8 REGIONID = REGION_RETROS;
 
 static void SetRegionId(u8 regionId) {
     if (Pulsar::System::sInstance->IsContext(PULSAR_STARTRETROS))
-        REGIONID = 0x0A;
+        REGIONID = REGION_RETROS;
     else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTCTS))
-        REGIONID = 0x14;
+        REGIONID = REGION_CTS;
     else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTREGS))
-        REGIONID = 0x15;
+        REGIONID = REGION_REGS;
     else if (Pulsar::System::sInstance->IsContext(PULSAR_START200))
-        REGIONID = 0x0C;
+        REGIONID = REGION_200;
     else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTOTT))
-        REGIONID = 0x0B;
+        REGIONID = REGION_OTT;
     else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTITEMRAIN))
-        REGIONID = 0x0D;
+        REGIONID = REGION_ITEMRAIN;
     else
         REGIONID = regionId;
 }
