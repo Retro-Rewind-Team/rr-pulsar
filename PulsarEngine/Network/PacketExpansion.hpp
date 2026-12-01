@@ -206,7 +206,7 @@ public:
     // END
 
     RKNet::StatusData localStatusData;  // 0x25e4 8 bytes, see http://wiki.tockdom.com/wiki/MKWii_Network_Protocol/Server/gpcm.gs.nintendowifi.net#locstring
-    RKNet::Friend friends[30];  // 0x25ec
+    u8 originalFriendStorage[0x2754 - 0x25ec];  // 0x25ec
     bool friendsListIsChanged;  // 0x2754 true if unprocessed changes have happeend
     bool shutdownScheduled;  // 0x2755 will cause shutdown of wifi connection on next run of the main loop if true
     bool friendStatusUpdateScheduled;  // 0x2756 if true, the main loop will update all friend statuses on the next iteration
@@ -224,6 +224,7 @@ public:
     u32 disconnectedAids;  // 0x292c 1 if disconnected, index 1 << aid
     u32 disconnectedPlayerIds;  // 0x2930 index 1 << playerId
     u8 unknown_0x2934[0x29c8 - 0x2934];
+    RKNet::Friend friends[120];  // 0x29c8
 };
 size_assert(CustomRKNetController, sizeof(RKNet::Controller));
 static_assert(sizeof(_AssertEq<u32, offsetof(CustomRKNetController, localStatusData), offsetof(RKNet::Controller, localStatusData)>), "CustomRKNetController");
