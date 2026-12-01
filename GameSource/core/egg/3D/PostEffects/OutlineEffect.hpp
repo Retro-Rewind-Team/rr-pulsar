@@ -18,6 +18,7 @@ public:
     u8 unknown_0x8[2];
     u8 padding2[2];
     u32 unknown_0xC;
+    u32 unknown_0x10;
     float unknown_0x14[6];
     u8 unknown_0x2c[4];
     PostEffectOutline *outline;  // 0x30
