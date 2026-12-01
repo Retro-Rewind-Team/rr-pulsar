@@ -24,6 +24,8 @@ kmWrite32(0x808584d4, 0x60000000);  // nop load of usual ghostdiff
 
 static CustomCtrlBuilder GhostDiff(MultiGhostDiff::Count, MultiGhostDiff::Create);
 
+static const u16 OTT_TIME_DIFF_LENGTH = 16;
+
 MultiGhostDiff::MultiGhostDiff() {
     u32 count = 0;
     if (System::sInstance->IsContext(PULSAR_MODE_OTT))
@@ -54,8 +56,13 @@ void MultiGhostDiff::Load() {
             this->diffTimes[i].Load(variantName);
             if (!System::sInstance->IsContext(PULSAR_MODE_OTT))
                 this->diffTimes[i].ghostData.Init(Racedata::sInstance->ghosts[i + this->isGhostReplay]);
-            else
+            else {
                 reinterpret_cast<OTTGhostDiff &>(this->diffTimes[i]).SetIdx(i);
+                Text::PaneHandler *number = this->diffTimes[i].layout.GetTextPaneHandlerByName("number");
+                number->pane->AllocStringBuffer(OTT_TIME_DIFF_LENGTH);
+                number->~PaneHandler();
+                number->Init(number->pane);
+            }
         }
     }
 }
