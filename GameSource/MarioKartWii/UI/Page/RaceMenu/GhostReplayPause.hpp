@@ -22,6 +22,6 @@ public:
     bool IsPausePage() const override;  // 0x74 80632f4c
     const char *GetButtonsBRCTRName() const override;  // 0x78 80632f54
 };  // total size 0x344
-// size_assert(GhostReplayPause, 0x344);
+size_assert(GhostReplayPause, 0x344);
 }  // namespace Pages
 #endif

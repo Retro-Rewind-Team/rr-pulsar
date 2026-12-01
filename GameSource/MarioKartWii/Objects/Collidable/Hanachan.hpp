@@ -139,9 +139,9 @@ public:
     u8 unknown_0xf8;
     Vec3 *vecs;  // 0xfc d4 vectors
     float *float_0x100;  // 4xd4
-    u8 unknown_0xd8[0x13c - 0x100];
+    u8 unknown_0x104[0x13c - 0x104];
 };  // 0x13c
-// size_assert(Hanachan, 0x13c);
+size_assert(Hanachan, 0x13c);
 
 }  // namespace Objects
 #endif

@@ -52,12 +52,12 @@ public:
     const ut::detail::RuntimeTypeInfo *GetRuntimeTypeInfo() const override;  // 0x60 805bd304
     void HandleClick(u32 hudSlotId);  // 805bb678
 
-    Ptmf_1A<AwardFade, void, u32> onClickHandler;  // 0x54 805bb678
+    PtmfHolder_1A<AwardFade, void, u32> onClickHandler;  // 0x44 805bb678
     PageManipulatorManager manipulatorManager;  // 0x58
     u8 unknown_0x19c[4];
     LayoutUIControl winningRunFade;  // 0x1a0
 };
-// size_assert(AwardFade, 0x314);
+size_assert(AwardFade, 0x314);
 
 class AwardResults : public Page {
 public:
@@ -79,7 +79,7 @@ public:
     void PrepareCup();  // 805bcf30
     void InitRank();  // 805bd050
 
-    Ptmf_1A<AwardResults, void, u32> onClickHandler;  // 0x44 805bc73c
+    PtmfHolder_1A<AwardResults, void, u32> onClickHandler;  // 0x44 805bc73c
     AwardCupModel *awardCupModel;  // 0x58
     PageManipulatorManager manipulatorManager;  // 0x5c
     LayoutUIControl awardTypeWin;  // 0x1a0
@@ -89,7 +89,7 @@ public:
     bool isTeams;  // 0x176c
     u8 unknown_0x176d[3];
 };
-// size_assert(AwardResults, 0x1770);
+size_assert(AwardResults, 0x1770);
 
 }  // namespace Pages
 

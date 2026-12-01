@@ -36,7 +36,7 @@ public:
     u16 totalSpawnedCount;  // 0x20 counter used for eventBitfield generation, wraps at 0x80
     u8 unknown_0x22[0x24 - 0x22];
 };  // Total Size 0x24
-// size_assert(ObjHolder, 0x24);
+size_assert(ObjHolder, 0x24);
 
 }  // namespace Item
 #endif

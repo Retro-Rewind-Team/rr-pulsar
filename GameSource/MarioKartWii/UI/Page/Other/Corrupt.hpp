@@ -25,10 +25,9 @@ public:
     void InitYesNoValues();  // 8061fd9c sets bmgs, initial button etc...
     PtmfHolder_2A<Page, void, u32, PushButton &> onReturnToWiiMenuClickHandler;  // 0x44 8062004c used by YesNoFull 0x53
     ManipulatorManager manipulatorManager;
-    u8 unknown_0x68[4];
     CorruptSaveMgrState state;
 };
-// size_assert(CorruptSaveMgr, 0x6c);
+size_assert(CorruptSaveMgr, 0x6c);
 
 class CannotSave : public Page {  // ID 0x04
 public:
@@ -42,11 +41,11 @@ public:
 
     void OnYesNoClick(PushButton &button, u32 buttonId);  // 806203a0
 
-    Ptmf_2A<CannotSave, void, PushButton &, u32> onYesNoClickHandler;  // 0x44 806203a0
+    PtmfHolder_2A<CannotSave, void, PushButton &, u32> onYesNoClickHandler;  // 0x44 806203a0
     ManipulatorManager manipulatorManager;  // 0x58
 
 };  // total size 0x68
-// size_assert(CannotSave, 0x68);
+size_assert(CannotSave, 0x68);
 
 class CorruptMemory : public Page {  // ID 0x5
 public:
@@ -61,7 +60,7 @@ public:
     ManipulatorManager manipulatorManager;  // 0x44
     MessageWindowControl messageWindow;  // 0x54
 };  // 0x1c8
-// size_assert(CorruptMemory, 0x1c8);
+size_assert(CorruptMemory, 0x1c8);
 
 class CorruptMiiData : public Page {  // ID 0x6 background page that manages the section of the same name
 public:
@@ -80,6 +79,6 @@ public:
     PushButton pushButton;  // 0x27c
     MessageWindowControl messageWindow;  // 0x4d0
 };  // 0x644
-// size_assert(CorruptMiiData, 0x644);
+size_assert(CorruptMiiData, 0x644);
 }  // namespace Pages
 #endif

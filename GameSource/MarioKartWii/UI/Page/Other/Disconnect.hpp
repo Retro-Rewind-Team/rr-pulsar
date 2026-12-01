@@ -18,7 +18,7 @@ public:
     u8 status;  // 0x54
     u8 padding[3];
 };  // total size 0x58
-// size_assert(DisconnectMgr, 0x58);
+size_assert(DisconnectMgr, 0x58);
 
 class DisconnectError : public Page {  // ID 0x89 error on disconnection "86420" for example
 public:
@@ -42,6 +42,6 @@ public:
     LayoutUIControl aButtonTPL;  // 0x304
     PtmfHolder_1A<DisconnectError, void, u32> onClickHandler;  // 0x478 80649fd8
 };
-// size_assert(DisconnectError, 0x48c);
+size_assert(DisconnectError, 0x48c);
 }  // namespace Pages
 #endif

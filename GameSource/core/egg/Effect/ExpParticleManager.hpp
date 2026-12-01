@@ -25,6 +25,6 @@ public:
     Vector3f rotation;  // 0xd0
 
 };  // total size 0xdc
-// size_assert(ExpParticleManager, 0x30);
+size_assert(ExpParticleManager, 0xdc);
 }  // namespace EGG
 #endif

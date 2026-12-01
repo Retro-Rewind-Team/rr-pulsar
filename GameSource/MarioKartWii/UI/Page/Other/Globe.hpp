@@ -45,7 +45,7 @@ public:
 
     Mii mii2;  // 0x410
 };
-// size_assert(Globe, 0x4c8);
+size_assert(Globe, 0x4c8);
 
 }  // namespace Pages
 #endif

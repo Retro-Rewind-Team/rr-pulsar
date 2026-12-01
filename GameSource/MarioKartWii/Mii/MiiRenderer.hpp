@@ -57,7 +57,7 @@ public:
         nw4r::ut::Link link;
     };  // 0x24
 
-    MiiRenderMgr *sInstance;  // 809c2df0
+    static MiiRenderMgr *sInstance;  // 809c2df0
     MiiRenderMgr *CreateInstance();  // 8077ef84
     void DestroyInstance();  // 8077f010
     MiiRenderMgr();  // 8077f0c8
@@ -78,13 +78,13 @@ public:
 
     EGG::TDisposer<MiiRenderMgr> disposer;  // 8077ee80 vtable 808d1630
     EGG::Heap *heap;  // 0x10 gets destroyed by ObjectsMgr (so after miis have been created)
-    u8 unknown_0x14[0x20 - 0x14];
+    u8 unknown_0x14[0x18 - 0x14];
 
     EGG::CapTexture *textures[16];  // 0x18
     void *texBuffers[16];  // 0x58
     EGG::CapTexture *textures2[4];  // 0x98
     void *texBuffers2[4];  // 0xa8
-    u8 unknown_0xb8[0xd8 - 0x98];
+    u8 unknown_0xb8[0xd8 - 0xb8];
     MiiDriverModel *ma_mii_fCopy;  // 0xd8
     MiiDriverModel *ma_mii_f;  // 0xdc used for CtrlRaceNameBalloon
     ModelDirector *icon_mii;  // 0xe0
@@ -99,15 +99,15 @@ public:
     u32 unknown_0x130;
     u8 unknown_0x134[0x148 - 0x134];
     EGG::LightMgr *lightMgr;  // 0x148
-    u8 unknown_0x14c[0x14c - 0x134];
+    u8 unknown_0x14c[0x15c - 0x14c];
     CalcWorldCB *calcWorld;  // 0x15c
     u16
       xPercentage;  // 0x160 100% = one mii per position, 25% = 4 miis per position, for example CarA creates/draws all positions are once, with 3 miis and 3pos, and it uses a % of 100 so that one mii is used per pos
-    u16 xPercentage;
+    u16 yPercentage;
     EGG::OutlineEffect outlineEffect;  // 0x164
     u8 unknown_0x1a0[0x1bc - 0x1a0];
 };  // Total Size 0x1bc
-// size_assert(MiiRenderMgr, 0x1bc);
+size_assert(MiiRenderMgr, 0x1bc);
 
 // 809c1848
 #endif

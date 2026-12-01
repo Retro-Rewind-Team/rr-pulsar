@@ -53,7 +53,7 @@ public:
         StartOffsetType type;  // copied from 0x168 of the strm player
         s32 startOffset;
     };  // total size 0x20
-    // size_assert(StrmHeaderLoadTask, 0x20);
+    size_assert(StrmHeaderLoadTask, 0x20);
 
     class StrmDataLoadTask : public Task {
     public:
@@ -172,7 +172,7 @@ public:
 
 };  // total size 0xd34
 
-// size_assert(StrmPlayer, 0xd34);
+size_assert(StrmPlayer, 0xd34);
 
 }  // namespace detail
 }  // namespace snd
