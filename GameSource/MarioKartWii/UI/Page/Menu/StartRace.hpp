@@ -33,10 +33,10 @@ class StartRace : public MenuInteractable {  // ID 0x4B //tied to one OK button 
 
     bool hasButtonBeenPressed;  // 0x6c4 used to select which sound to play
     u8 padding[3];
-    CtrlMenuObiTop ctrlMenuObiTop;  // 0x6c8
+    CtrlMenuObiTop *ctrlMenuObiTop;  // 0x6c8
 
 };  // total size 0x6cc
-// size_assert(StartRace, 0x6cc);
+size_assert(StartRace, 0x6cc);
 }  // namespace Pages
 
 #endif
