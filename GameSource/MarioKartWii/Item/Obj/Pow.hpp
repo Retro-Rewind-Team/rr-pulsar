@@ -43,10 +43,9 @@ public:
     u8 powUserPlayerId;  // 0x8
     bool shouldBeAffectedByPOW[12];  // 0x9 everyone in front of userId, or everyone on the other team (battle)
     u8 padding[3];  // 0x11
-    u8 unknown_0x14[4];
     PowScreen *powScreens[4];  // 0x18
 };  // Total Size 0x54
-// size_assert(PowMgr, 0x28);
+size_assert(PowMgr, 0x28);
 }  // namespace Item
 
 #endif
