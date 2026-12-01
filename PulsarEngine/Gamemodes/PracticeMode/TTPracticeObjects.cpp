@@ -4,6 +4,7 @@
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Objects/Collidable/Itembox/Itembox.hpp>
 #include <MarioKartWii/Objects/ObjectsMgr.hpp>
+#include <MarioKartWii/KCL/KCLController.hpp>
 #include <MarioKartWii/Input/ControllerHolder.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <PulsarSystem.hpp>
@@ -35,14 +36,15 @@ kmCall(0x808275f4, CompareHiddenItembox);
 kmCall(0x80827644, CompareHiddenItembox);
 kmCall(0x8082766c, CompareHiddenItembox);
 
-extern "C" Raceinfo *sInstance__8Raceinfo;
-extern "C" bool areObjectsFrozen = false;
+static bool areObjectsFrozen = false;
 static bool isFreezeToggledOff = false;
+extern "C" u32 frozenFrames = 0;
 
-static void ResetObjectFreezeToggle() {
+static void ResetObjectFreeze() {
     isFreezeToggledOff = false;
+    frozenFrames = 0;
 }
-static SectionLoadHook ResetObjectFreezeToggleOnSectionLoad(ResetObjectFreezeToggle);
+static SectionLoadHook ResetObjectFreezeOnSectionLoad(ResetObjectFreeze);
 
 // Wii Wheel/Nunchuck: hold minus. Classic/GCN: hold D-pad down
 void UpdateObjectFreezeToggle(Item::Player &player) {
@@ -67,30 +69,44 @@ void UpdateObjectFreezeToggle(Item::Player &player) {
     }
 }
 
-// Objects still run their first updates so models, visibility and collision are set up, then stay in that frame 0 state
 static void FreezeObjects(ObjectsMgr &objectsMgr) {
     areObjectsFrozen = IsEnabled() && IsObjectFreezeEnabled() && !isFreezeToggledOff && Raceinfo::sInstance->introTimer > 10;
+    if (areObjectsFrozen && Raceinfo::sInstance->raceFrames > 0)
+        ++frozenFrames;
     objectsMgr.Update();
 }
 kmCall(0x80554bb8, FreezeObjects);
 
-// Item boxes (0x65) keep updating so they can still respawn
-bool IsObjectFrozen(const Object &object) {
-    return areObjectsFrozen && object.objId != 0x65;
+// Item boxes and their variants (f_itembox, w_itembox...) keep updating, they only place their model in Update
+void UpdateObject(Object &object) {
+    if (areObjectsFrozen && strstr(object.GetName(), "itembox") == nullptr)
+        return;
+    Raceinfo::sInstance->raceFrames -= frozenFrames;
+    object.Update();
+    Raceinfo::sInstance->raceFrames += frozenFrames;
 }
 
-// KCL objects compute their collision state from raceFrames - timeOffset, so a timeOffset of raceFrames keeps them at frame 0
+// Frozen moving KCL objects keep their last road velocity, which would keep pushing karts on them
+static void FreezeRoadVelocity(CollisionInfo &info, CollisionInfo &rhs, const Mtx34 &mtx, const Vec3 &roadVelocity) {
+    const Vec3 zero(0.0f, 0.0f, 0.0f);
+    info.TransformInfo(rhs, mtx, areObjectsFrozen ? zero : roadVelocity);
+}
+kmCall(0x807c5350, FreezeRoadVelocity);
+kmCall(0x807c54c8, FreezeRoadVelocity);
+kmCall(0x807c5a08, FreezeRoadVelocity);
+kmCall(0x807c5b9c, FreezeRoadVelocity);
+kmCall(0x807c60e8, FreezeRoadVelocity);
+kmCall(0x807c6278, FreezeRoadVelocity);
+kmCall(0x807c6800, FreezeRoadVelocity);
+kmCall(0x807c69ac, FreezeRoadVelocity);
+
+// KCL collision uses raceFrames - timeOffset, so adding frozenFrames puts it on the same clock as the object updates
 static asmFunc FreezeObjectCollisionR27() {
     ASM(
         nofralloc;
-        mr r27, r9;
-        lis r12, areObjectsFrozen@ha;
-        lbz r12, areObjectsFrozen@l(r12);
-        cmpwi r12, 0;
-        beqlr;
-        lis r12, sInstance__8Raceinfo@ha;
-        lwz r12, sInstance__8Raceinfo@l(r12);
-        lwz r27, 0x20(r12);
+        lis r12, frozenFrames@ha;
+        lwz r12, frozenFrames@l(r12);
+        add r27, r9, r12;
         blr;)
 }
 kmCall(0x8081be74, FreezeObjectCollisionR27);
@@ -101,14 +117,9 @@ kmCall(0x8081c988, FreezeObjectCollisionR27);
 static asmFunc FreezeObjectCollisionR28() {
     ASM(
         nofralloc;
-        mr r28, r9;
-        lis r12, areObjectsFrozen@ha;
-        lbz r12, areObjectsFrozen@l(r12);
-        cmpwi r12, 0;
-        beqlr;
-        lis r12, sInstance__8Raceinfo@ha;
-        lwz r12, sInstance__8Raceinfo@l(r12);
-        lwz r28, 0x20(r12);
+        lis r12, frozenFrames@ha;
+        lwz r12, frozenFrames@l(r12);
+        add r28, r9, r12;
         blr;)
 }
 kmCall(0x8081bcc4, FreezeObjectCollisionR28);

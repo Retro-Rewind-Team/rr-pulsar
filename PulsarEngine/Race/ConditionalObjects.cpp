@@ -692,9 +692,9 @@ static void ConditionalObjectUpdate(Object *object) {
     ConditionalState state;
     EvaluateConditionalState(*object, state);
     ApplyConditionalState(*object, state);
-    if (!state.isConditional && TTPractice::IsObjectFrozen(*object))
-        return;
-    if (state.isActive || state.isCollisionActive)
+    if (!state.isConditional)
+        TTPractice::UpdateObject(*object);
+    else if (state.isActive || state.isCollisionActive)
         object->Update();
 }
 kmCall(0x8082a9e0, ConditionalObjectUpdate);  // Object::Update call in ObjectsMgr::Update
@@ -740,9 +740,9 @@ static void ConditionalKCLObjectUpdate(Object *object) {
     ConditionalState state;
     EvaluateConditionalState(*object, state);
     ApplyKCLConditionalState(*object, state);
-    if (!state.isConditional && TTPractice::IsObjectFrozen(*object))
-        return;
-    if (state.isActive || state.isCollisionActive)
+    if (!state.isConditional)
+        TTPractice::UpdateObject(*object);
+    else if (state.isActive || state.isCollisionActive)
         object->Update();
 }
 kmCall(0x8081b658, ConditionalKCLObjectUpdate);  // ObjectKCL::Update call in ObjectDriveableDirector::calc

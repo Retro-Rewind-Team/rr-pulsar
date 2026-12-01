@@ -14,7 +14,7 @@ ItemId GetStartingItem(u32 hudSlotId);
 bool IsEnabled();
 bool AreItemBoxesEnabled();
 bool IsObjectFreezeEnabled();
-bool IsObjectFrozen(const Object &object);
+void UpdateObject(Object &object);
 
 }  // namespace TTPractice
 }  // namespace Pulsar

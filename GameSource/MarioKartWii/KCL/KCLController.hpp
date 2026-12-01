@@ -21,6 +21,7 @@ struct CollisionInfo {  // match = matches the "accepted" kcl types bitfield
         Vec3 distance;  // 0x8 once calc'd this is a constant so that the entity always stays at the same distance
     };
     void Init();  // 807c2660
+    void TransformInfo(CollisionInfo &rhs, const Mtx34 &mtx, const Vec3 &roadVelocity);  // 807c26ac
     Vec3 minDistInAllDir;  // 0x0 minimize(dir of all matches), ie furthest potential dist into -x -y -z
     Vec3 maxDistInAllDir;  // 0xc maximize(dir of all matches)
     Vec3 dirToClosestTri;  // 0x18 normal of closest match
