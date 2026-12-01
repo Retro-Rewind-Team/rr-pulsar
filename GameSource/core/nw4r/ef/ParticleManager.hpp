@@ -21,6 +21,7 @@ public:
         NW4R_EF_PMF_INHERITPIVOT = 1 << 2
     };
     struct ParticleModifier {
+#pragma pack(push, 1)
         struct SimpleLight {
             u8 type;  // 0x6c
             GX::Color ambient;  // 0x6d
@@ -29,6 +30,7 @@ public:
             float radius;  // 0x78
             math::VEC3 position;  // 0x7c
         };
+#pragma pack(pop)
         math::VEC2 scale;  // 0x58
         math::VEC3 rotate;  // 0x60
         SimpleLight light;  // 0x6c
