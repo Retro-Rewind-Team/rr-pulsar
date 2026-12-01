@@ -18,7 +18,7 @@ public:
     u8 unknown_0x2a[0x30 - 0x2a];  // 0x2a
     u64 friendCode;  // 0x30
 
-    wchar_t message[0x7fe];  // 0x38
+    wchar_t message[0x3ff];  // 0x38
     u8 padding[2];
 };  // 0x838
 
@@ -129,7 +129,7 @@ class CreditsCongrats : public Page {  // ID 0x3F
     void OnClick(u32 hudSlotId);  // 805cd1ac
     void HandlePublishError();  // 805cd5e8
 
-    Ptmf_1A<CreditsCongrats, void, u32> onClickHandler;  // 0x44 805cd1ac
+    PtmfHolder_1A<CreditsCongrats, void, u32> onClickHandler;  // 0x44 805cd1ac
     PageManipulatorManager manipulatorManager;  // 0x58
     LayoutUIControl endingCloseBG;  // 0x19c menuother/ending/ctrl/endingclosebg.brctr, tt_ending_bg.tpl
 
@@ -146,6 +146,6 @@ class CreditsCongrats : public Page {  // ID 0x3F
     u8 unknown_0x4b4[4];
     MiiNameMsgPrinter miiNameMsgPrinter;  // 0x4b8
 };  // total size 0xcf0
-// size_assert(CreditsCongrats, 0xcf0);
+size_assert(CreditsCongrats, 0xcf0);
 }  // namespace Pages
 #endif
