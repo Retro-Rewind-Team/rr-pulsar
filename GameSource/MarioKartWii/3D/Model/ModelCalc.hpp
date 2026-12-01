@@ -1,6 +1,9 @@
 #ifndef _MODEL_CALC_
 #define _MODEL_CALC_
 #include <kamek.hpp>
+#include <core/nw4r/g3d/ScnObj.hpp>
+
+using namespace nw4r;
 
 class ModelDirector;
 // mdlDirector will trigger a CB, other is used if calculations are also needed on it
@@ -35,7 +38,7 @@ public:
     Timing execTiming;  // 0x10
     u32 someParam;  // 0x14 playerId for player callbacks?
 };
-// size_assert(ModelCalcCallback, 0x18);
+size_assert(ModelCalcCallback, 0x18);
 
 // Uses other to find a bone using boneName
 // Then uses that bone's id to get a world transform mtx which is then applied to main
