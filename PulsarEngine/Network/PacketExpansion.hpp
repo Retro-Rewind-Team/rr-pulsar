@@ -226,7 +226,7 @@ public:
     u8 unknown_0x2934[0x29c8 - 0x2934];
 };
 size_assert(CustomRKNetController, sizeof(RKNet::Controller));
-static_assert(offsetof(CustomRKNetController, localStatusData) == offsetof(RKNet::Controller, localStatusData), "CustomRKNetController");
+static_assert(sizeof(_AssertEq<u32, offsetof(CustomRKNetController, localStatusData), offsetof(RKNet::Controller, localStatusData)>), "CustomRKNetController");
 
 static_assert(sizeof(PulROOM) < sizeof(PulSELECT), "ROOM SELECT");
 
@@ -262,7 +262,7 @@ public:
     u8 unknown_0x3F4[4];
 };
 size_assert(ExpSELECTHandler, sizeof(RKNet::SELECTHandler));
-static_assert(offsetof(ExpSELECTHandler, lastSentToAid) == offsetof(RKNet::SELECTHandler, lastSentToAid), "ExpSELECTHandler");
+static_assert(sizeof(_AssertEq<u32, offsetof(ExpSELECTHandler, lastSentToAid), offsetof(RKNet::SELECTHandler, lastSentToAid)>), "ExpSELECTHandler");
 
 u8 GetLastRecvSECTIONSize(u8 aid, u8 sectionIdx);
 void ImportSpectatorCharacterSlots(const RacedataScenario &scenario);
