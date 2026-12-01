@@ -25,10 +25,9 @@ public:
     void InitYesNoValues();  // 8061fd9c sets bmgs, initial button etc...
     PtmfHolder_2A<Page, void, u32, PushButton &> onReturnToWiiMenuClickHandler;  // 0x44 8062004c used by YesNoFull 0x53
     ManipulatorManager manipulatorManager;
-    u8 unknown_0x68[4];
     CorruptSaveMgrState state;
 };
-// size_assert(CorruptSaveMgr, 0x6c);
+size_assert(CorruptSaveMgr, 0x6c);
 
 class CannotSave : public Page {  // ID 0x04
 public:
