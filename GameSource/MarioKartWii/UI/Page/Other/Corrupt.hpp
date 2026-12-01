@@ -42,11 +42,11 @@ public:
 
     void OnYesNoClick(PushButton &button, u32 buttonId);  // 806203a0
 
-    Ptmf_2A<CannotSave, void, PushButton &, u32> onYesNoClickHandler;  // 0x44 806203a0
+    PtmfHolder_2A<CannotSave, void, PushButton &, u32> onYesNoClickHandler;  // 0x44 806203a0
     ManipulatorManager manipulatorManager;  // 0x58
 
 };  // total size 0x68
-// size_assert(CannotSave, 0x68);
+size_assert(CannotSave, 0x68);
 
 class CorruptMemory : public Page {  // ID 0x5
 public:
