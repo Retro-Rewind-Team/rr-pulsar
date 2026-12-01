@@ -118,6 +118,6 @@ public:
         this->pages[id] = t;
     }
 };  // Total Size 0x408
-// size_assert(Section, 0x408);
+size_assert(Section, 0x408);
 
 #endif

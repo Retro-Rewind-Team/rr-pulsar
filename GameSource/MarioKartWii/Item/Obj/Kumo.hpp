@@ -21,7 +21,7 @@ public:
     s32 strikeTimer;  // 0x1d8 strikes the player at 600
     u8 unknown_0x1dc[0x200 - 0x1dc];
 };
-// size_assert(ObjKumo, 0x200);
+size_assert(ObjKumo, 0x200);
 }  // namespace Item
 
 #endif

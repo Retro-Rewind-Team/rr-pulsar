@@ -52,7 +52,7 @@ public:
     MessageWindowControl *messageWindow;  // type SimpleMessageWindowControl if 0x50
     u32 unknown_0x344;  // set to -1 by OnInit
 };  // total size 0x348
-// size_assert(AutoEnding, 0x348);
+size_assert(AutoEnding, 0x348);
 
 }  // namespace Pages
 

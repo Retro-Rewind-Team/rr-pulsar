@@ -16,7 +16,7 @@ public:
     bool IsPausePage() const override;  // 0x74 80632574
     const char *GetButtonsBRCTRName() const override;  // 0x78 8063257c
 };  // 0x344
-static_assert(sizeof(CheckRankings) = 0x344, "CheckRankings");
+static_assert(sizeof(CheckRankings) == 0x344, "CheckRankings");
 }  // namespace Pages
 
 #endif

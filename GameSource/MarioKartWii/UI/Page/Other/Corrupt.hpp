@@ -61,7 +61,7 @@ public:
     ManipulatorManager manipulatorManager;  // 0x44
     MessageWindowControl messageWindow;  // 0x54
 };  // 0x1c8
-// size_assert(CorruptMemory, 0x1c8);
+size_assert(CorruptMemory, 0x1c8);
 
 class CorruptMiiData : public Page {  // ID 0x6 background page that manages the section of the same name
 public:
@@ -80,6 +80,6 @@ public:
     PushButton pushButton;  // 0x27c
     MessageWindowControl messageWindow;  // 0x4d0
 };  // 0x644
-// size_assert(CorruptMiiData, 0x644);
+size_assert(CorruptMiiData, 0x644);
 }  // namespace Pages
 #endif
