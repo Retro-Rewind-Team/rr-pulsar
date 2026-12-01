@@ -18,17 +18,17 @@ class MKChannelExplanation : public Page {  // ID 0xca
     const ut::detail::RuntimeTypeInfo *GetRuntimeTypeInfo() const override;  // 0x60 805bf2dc
     void OnButtonClick(CtrlMenuBackButton &button, u32 hudSlotId);  // 805bf1e4
     void OnBackPress(u32 hudSlotId);  // 805bf290
-    static void TriggerButtonPtmf(PtmfHolder_2A<AddMKChannel, void, PushButton &, u32> &, u32);  // 805bf2f4
-    static void TriggerBackPtmf(PtmfHolder_1A<AddMKChannel, void, u32> &, u32);  // 805bf354
-    PtmfHolder_2A<AddMKChannel, void, PushButton &, u32> onbuttonClickHandler;  // 0x44 805bf1e4
-    PtmfHolder_1A<AddMKChannel, void, u32> onBackPressHandler;  // 0x58 805bf290
+    static void TriggerButtonPtmf(PtmfHolder_2A<MKChannelExplanation, void, PushButton &, u32> &, u32);  // 805bf2f4
+    static void TriggerBackPtmf(PtmfHolder_1A<MKChannelExplanation, void, u32> &, u32);  // 805bf354
+    PtmfHolder_2A<MKChannelExplanation, void, PushButton &, u32> onbuttonClickHandler;  // 0x44 805bf1e4
+    PtmfHolder_1A<MKChannelExplanation, void, u32> onBackPressHandler;  // 0x58 805bf290
     ControlsManipulatorManager manipulatorManager;  // 0x6c
     CtrlMenuPageTitleText titleText;  // 0x290
     MessageWindowControl messageWindow;  // 0x404
     PushButton nextButton;  // 0x578
     CtrlMenuBackButton backButton;  // 0x7cc
 };  // total size 0xa30
-// size_assert(MKChannelExplanation, 0xa30);
+size_assert(MKChannelExplanation, 0xa30);
 
 class AddMKChannel : public Page {  // ID 0xcb
     static const PageId id = PAGE_ADD_MKCHANNEL_PROMPT;
@@ -60,6 +60,6 @@ class AddMKChannel : public Page {  // ID 0xcb
     PushButton cancelButton;  // 0x7f4
     CtrlMenuBackButton backButton;  // 0xa48
 };  // total size 0xcac
-// size_assert(AddMKChannel, 0xCAC);
+size_assert(AddMKChannel, 0xCAC);
 }  // namespace Pages
 #endif
