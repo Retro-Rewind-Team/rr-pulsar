@@ -80,7 +80,7 @@ bool IsObjectFrozen(const Object &object) {
 }
 
 // KCL objects compute their collision state from raceFrames - timeOffset, so a timeOffset of raceFrames keeps them at frame 0
-asm static void FreezeObjectCollisionR27() {
+static asmFunc FreezeObjectCollisionR27() {
     ASM(
         nofralloc;
         mr r27, r9;
@@ -98,7 +98,7 @@ kmCall(0x8081bfcc, FreezeObjectCollisionR27);
 kmCall(0x8081c7f8, FreezeObjectCollisionR27);
 kmCall(0x8081c988, FreezeObjectCollisionR27);
 
-asm static void FreezeObjectCollisionR28() {
+static asmFunc FreezeObjectCollisionR28() {
     ASM(
         nofralloc;
         mr r28, r9;
