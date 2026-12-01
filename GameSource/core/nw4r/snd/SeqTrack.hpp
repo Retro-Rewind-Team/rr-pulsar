@@ -12,7 +12,7 @@ class SeqPlayer;
 class SeqTrack {
 public:
     struct ParserTrackParam {
-        u8 _[0x40];
+        u8 _[0x7c];
     };
     void SeqTrack::SetPlayerTrackNo(int playerTrackNo);  // 8009ae00
     SeqTrack::SeqTrack();  // 8009ae10
@@ -48,7 +48,7 @@ public:
     SeqPlayer *seqPlayer;  // 0xec
     Channel *channelList;  // 0xf0
 };
-// size_assert(SeqPlayer, 0x178);
+size_assert(SeqTrack, 0xf4);
 }  // namespace detail
 }  // namespace snd
 }  // namespace nw4r
