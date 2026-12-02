@@ -165,9 +165,13 @@ void PrepareRace(RacedataScenario &scenario) {
     memset(racePackets, 0, sizeof(racePackets));
     memset(progress, 0, sizeof(progress));
     memset(packetFrames, 0, sizeof(packetFrames));
+    bool hasGhost = false;
     for (u32 playerId = 0; playerId < 12; ++playerId) {
-        if (scenario.players[playerId].playerType == PLAYER_CPU)
-            scenario.players[playerId].playerType = PLAYER_NONE;
+        PlayerType &type = scenario.players[playerId].playerType;
+        if (type == PLAYER_GHOST)
+            hasGhost = true;
+        if (type == PLAYER_CPU || type == PLAYER_GHOST)
+            type = PLAYER_NONE;
     }
     const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
     u32 playerId = 0;
@@ -201,6 +205,9 @@ void PrepareRace(RacedataScenario &scenario) {
         }
         ++playerId;
     }
+    // Online TT excludes the last slot from race updates when a ghost is present.
+    if (hasGhost && playerId < 12)
+        scenario.players[playerId].playerType = PLAYER_GHOST;
     scenario.settings.cpuMode = CPU_HARD;
     if (playerId != 0) {
         controller->subs[0].availableAids |= 1 << sub.hostAid;
