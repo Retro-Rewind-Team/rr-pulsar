@@ -50,7 +50,7 @@ static void SetupCheckpointGX(const EGG::Matrix34f &viewMtx) {
     GX::SetCurrentMtx(0);
 }
 
-// Draws a translucent wall between the checkpoint's two points, centered on its respawn point's height, plus an opaque outline
+// Draws a translucent wall between the checkpoint's two points, centered on its respawn point's height
 static void DrawCheckpoint(const KMP::Manager &kmp, const CKPT &checkpoint, u8 r, u8 g, u8 b) {
     if (checkpoint.respawn >= kmp.jgptSection->pointCount)
         return;
@@ -71,14 +71,6 @@ static void DrawCheckpoint(const KMP::Manager &kmp, const CKPT &checkpoint, u8 r
     for (u32 i = 0; i < 4; ++i) {
         GX_Position3f32(corners[i].x, corners[i].y, corners[i].z);
         GX_Color4u8(r, g, b, CHECKPOINT_ALPHA);
-    }
-    GXEnd();
-
-    GX::SetLineWidth(8, GX::GX_TO_ZERO);
-    GX::Begin(GX::GX_LINESTRIP, GX::GX_VTXFMT0, 5);
-    for (u32 i = 0; i < 5; ++i) {
-        GX_Position3f32(corners[i % 4].x, corners[i % 4].y, corners[i % 4].z);
-        GX_Color4u8(r, g, b, 0xff);
     }
     GXEnd();
 }
