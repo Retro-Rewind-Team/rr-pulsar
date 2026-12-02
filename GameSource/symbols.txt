@@ -1934,6 +1934,9 @@ SetButtonHandlers__Q25Pages15CharacterSelectFR10PushButton = 0x8083f270
 __dt__Q25Pages15CharacterSelectFv = 0x8083f2cc
 GetRuntimeTypeInfo__Q25Pages15CharacterSelectCFv = 0x8083f35c
 
+#GPClassSelect
+OnActivate__Q25Pages13GPClassSelectFv = 0x8083f838
+
 #CourseSelect
 __ct__Q25Pages12CourseSelectFv = 0x80627bd8
 __dt__Q25Pages12CourseSelectFv = 0x80840ce0
