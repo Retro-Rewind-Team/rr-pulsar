@@ -40,6 +40,6 @@ static void HideClassSwitch(Pages::GPClassSelect *page) {
 }
 kmWritePointer(0x808D93C8, HideClassSwitch);
 
-kmWrite32(0x808D9414, 0x80625D9C);
+kmWritePointer(0x808D9414, 0x80625D9C);
 
 }  // namespace Pulsar
