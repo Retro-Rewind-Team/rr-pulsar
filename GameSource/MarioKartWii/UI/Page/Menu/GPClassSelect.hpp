@@ -6,6 +6,7 @@
 //_sinit_ at 808401d0
 namespace Pages {
 class GPClassSelect : public MenuInteractable {  // ID 0x6a
+public:
     static const PageId id = PAGE_GP_CLASS_SELECT;
     GPClassSelect();  // 80626950
     ~GPClassSelect() override;  // 80840138 vtable 808d9398

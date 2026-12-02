@@ -34,9 +34,12 @@ void InitializeReversedGPClassButtons(Pages::GPClassSelect *page) {
 }
 kmWritePointer(0x808D9418, InitializeReversedGPClassButtons);
 
-void ToggleGPVehicleClasses(Pages::GPClassSelect *page, u32 hudSlotId) {
-    SetClassButtons(page, hudSlotId);
+static void HideClassSwitch(Pages::GPClassSelect *page) {
+    page->Pages::GPClassSelect::OnActivate();
+    page->switchImage.isHidden = true;
 }
-kmWritePointer(0x808D9414, ToggleGPVehicleClasses);
+kmWritePointer(0x808D93C8, HideClassSwitch);
+
+kmWrite32(0x808D9414, 0x80625D9C);
 
 }  // namespace Pulsar
