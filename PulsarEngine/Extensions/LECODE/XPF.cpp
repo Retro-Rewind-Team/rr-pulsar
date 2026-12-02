@@ -1,7 +1,5 @@
 
 #include <MarioKartWii/GlobalFunctions.hpp>
-#include <MarioKartWii/RKNet/RKNetController.hpp>
-#include <MarioKartWii/RKNet/RH1.hpp>
 #include <PulsarSystem.hpp>
 #include <Race/200ccParams.hpp>
 #include <Race/CustomItems.hpp>
@@ -31,16 +29,9 @@ void XPFMgr::EvaluateConditions() {
         this->randScenario = 0;
     else {
         s32 seed;
-        if (Pulsar::IsOnlineMode(mode)) {
-            const RKNet::Controller *controller = RKNet::Controller::sInstance;
-            const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
-            u32 seed;
-            const u8 hostAid = sub.hostAid;
-            if (sub.localAid == hostAid)
-                seed = scenario.settings.selectId;
-            else
-                seed = controller->GetReceivedPacketHolder<RKNet::RACEHEADER1Packet>(hostAid)->packet->selectId;
-        } else {
+        if (Pulsar::IsOnlineMode(mode))
+            seed = scenario.settings.selectId;
+        else {
             u32 tick = OS::GetTick();
             seed = (tick & 0xfff) << 16 | tick >> 16;
         }
