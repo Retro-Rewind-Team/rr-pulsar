@@ -4,13 +4,6 @@
 namespace Pulsar {
 namespace RRFriend {
 
-static void LoadFriendFile(RKSYS::Mgr &save) {
-    save.LoadRKSYS();
-    if (save.hasRKSYSLoaded[0])
-        CreateFriendFile(*save.rawRKSYS);
-}
-kmBranch(0x80544848, LoadFriendFile);
-
 static void ReadLicenseRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licenseId) {
     if (!ReadRoster(raw, dest, licenseId))
         RKSYS::LicenseMgr::ReadFriendData(raw, dest, licenseId);

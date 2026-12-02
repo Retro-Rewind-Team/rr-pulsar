@@ -1,5 +1,6 @@
 #include <IO/RRFriend.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <core/nw4r/ut/Misc.hpp>
 
 namespace Pulsar {
 namespace RRFriend {
@@ -17,6 +18,7 @@ kmCall(0x805d2084, FreeFriendList);
 
 static bool IsFriendRosterFull(const FriendList &list) {
     const u32 licenseId = RKSYS::Mgr::sInstance->curLicenseId;
+    nw4r::ut::AutoMutexLock lock(friendMutex);
     const u32 capacity = GetLoadedRoster(licenseId) != nullptr ? maxFriendRoster : legacyFriendCount;
     const FriendListEntry *entries = reinterpret_cast<const FriendListEntry *>(&list);
     for (u32 i = 0; i < capacity; ++i) {
@@ -29,6 +31,7 @@ kmBranch(0x805d22c8, IsFriendRosterFull);
 
 static s32 AddFriendToRoster(FriendList &list, const u64 &code) {
     const u32 licenseId = RKSYS::Mgr::sInstance->curLicenseId;
+    nw4r::ut::AutoMutexLock lock(friendMutex);
     const u32 capacity = GetLoadedRoster(licenseId) != nullptr ? maxFriendRoster : legacyFriendCount;
     FriendListEntry *entries = reinterpret_cast<FriendListEntry *>(&list);
     for (u32 i = 0; i < capacity; ++i) {
@@ -49,8 +52,14 @@ static bool LoadFriendEntry(Friend &entry, u32 index) {
     const u32 licenseId = save.curLicenseId;
     if (index < legacyFriendCount)
         return entry.SetFriend(save.licenses[licenseId].friends.friends[index]);
+
+    nw4r::ut::AutoMutexLock lock(friendMutex);
     const Roster *roster = GetLoadedRoster(licenseId);
-    return roster != nullptr && entry.SetFriend(roster->friends[index]);
+    if (roster == nullptr)
+        return false;
+    FriendData data = {};
+    memcpy(&data, roster->friends[index], friendDataSize);
+    return entry.SetFriend(data);
 }
 kmWrite32(0x805d2110, 0x7fa4eb78);  // mr r4, r29
 kmCall(0x805d2114, LoadFriendEntry);
@@ -70,8 +79,13 @@ static void SaveFriendEntry(Friend &entry, u32 index) {
     const u32 licenseId = save.curLicenseId;
     if (index < legacyFriendCount) {
         entry.StoreFriendToDest(save.licenses[licenseId].friends.friends[index]);
-    } else if (Roster *roster = GetLoadedRoster(licenseId)) {
-        entry.StoreFriendToDest(roster->friends[index]);
+    } else {
+        nw4r::ut::AutoMutexLock lock(friendMutex);
+        if (Roster *roster = GetLoadedRoster(licenseId)) {
+            FriendData data;
+            entry.StoreFriendToDest(data);
+            memcpy(roster->friends[index], &data, friendDataSize);
+        }
     }
 }
 kmWrite32(0x805d221c, 0x7f84e378);  // mr r4, r28

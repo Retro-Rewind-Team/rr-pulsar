@@ -1,30 +1,26 @@
 #include <IO/IO.hpp>
 #include <IO/RRFriend.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
-#include <core/rvl/OS/OSMutex.hpp>
 #include <core/nw4r/ut/Misc.hpp>
 
 namespace Pulsar {
 namespace RRFriend {
 
 static IO *friendIO;
-static OS::Mutex friendMutex;
+OS::Mutex friendMutex;
 static Roster *rosterBuffer;
 static Roster *licenseRosters[licenseCount];
 static bool loaded[licenseCount];
 
 void Init(IO &io) {
+    OS::InitMutex(&friendMutex);
     if (io.type == IOType_ISO)
         return;
-    OS::InitMutex(&friendMutex);
     rosterBuffer = io.Alloc<Roster>(sizeof(Roster));
     friendIO = &io;
 }
 
-void CreateFriendFile(const RKSYS::Binary &raw) {
-    if (friendIO == nullptr)
-        return;
-    nw4r::ut::AutoMutexLock lock(friendMutex);
+static void CreateFriendFile(const RKSYS::Binary &raw) {
     if (friendIO->OpenFile(path, FILE_MODE_READ)) {
         friendIO->Close();
         return;
@@ -39,7 +35,7 @@ void CreateFriendFile(const RKSYS::Binary &raw) {
         memset(rosterBuffer, 0, sizeof(Roster));
         const RKSYS::RKPD &license = raw.core.licenses[i];
         if (license.magic == 0x524B5044) {
-            memcpy(rosterBuffer->friends, license.friends, sizeof(license.friends));
+            for (u32 idx = 0; idx < legacyFriendCount; ++idx) memcpy(rosterBuffer->friends[idx], &license.friends[idx], friendDataSize);
             memcpy(rosterBuffer->dwcFriends, license.dwcFriends, sizeof(license.dwcFriends));
         }
         if (friendIO->Write(sizeof(Roster), rosterBuffer) != sizeof(Roster))
@@ -51,8 +47,8 @@ void CreateFriendFile(const RKSYS::Binary &raw) {
 bool ReadRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licenseId) {
     if (friendIO == nullptr)
         return false;
-    CreateFriendFile(raw);
     nw4r::ut::AutoMutexLock lock(friendMutex);
+    CreateFriendFile(raw);
     loaded[licenseId] = false;
     if (!friendIO->OpenFile(path, FILE_MODE_READ))
         return false;
@@ -68,7 +64,8 @@ bool ReadRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licen
     if (!loaded[licenseId])
         return false;
 
-    memcpy(dest.friends, saved->friends, sizeof(dest.friends));
+    memset(dest.friends, 0, sizeof(dest.friends));
+    for (u32 idx = 0; idx < legacyFriendCount; ++idx) memcpy(&dest.friends[idx], saved->friends[idx], friendDataSize);
     memcpy(dest.dwcFriends, saved->dwcFriends, sizeof(dest.dwcFriends));
     return true;
 }
@@ -76,9 +73,9 @@ bool ReadRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licen
 bool WriteRoster(const RKSYS::Binary &raw, const RKSYS::LicenseFriends *src, u32 licenseId) {
     if (friendIO == nullptr)
         return false;
+    nw4r::ut::AutoMutexLock lock(friendMutex);
     if (src == nullptr)
         CreateFriendFile(raw);
-    nw4r::ut::AutoMutexLock lock(friendMutex);
     if (src != nullptr && !loaded[licenseId])
         return false;
     if (!friendIO->OpenFile(path, FILE_MODE_READ_WRITE))
@@ -91,7 +88,7 @@ bool WriteRoster(const RKSYS::Binary &raw, const RKSYS::LicenseFriends *src, u32
             saved = rosterBuffer;
             memset(saved, 0, sizeof(Roster));
         } else {
-            memcpy(saved->friends, src->friends, sizeof(src->friends));
+            for (u32 idx = 0; idx < legacyFriendCount; ++idx) memcpy(saved->friends[idx], &src->friends[idx], friendDataSize);
             memcpy(saved->dwcFriends, src->dwcFriends, sizeof(src->dwcFriends));
         }
 
@@ -112,7 +109,7 @@ Roster *GetLoadedRoster(u32 licenseId) {
     return licenseRosters[licenseId];
 }
 
-void LoadFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
+static void LoadFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
     const u32 licenseId = RKSYS::Mgr::sInstance->curLicenseId;
     memcpy(dest, src, size);
     const u32 legacyCount = size / sizeof(*src);
@@ -129,7 +126,7 @@ void LoadFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u
 kmCall(0x806633e4, LoadFriendTokens);
 kmCall(0x8066342c, LoadFriendTokens);
 
-void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
+static void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
     memcpy(dest, src, size);
     const u32 licenseId = RKSYS::Mgr::sInstance->curLicenseId;
     if (friendIO != nullptr) {

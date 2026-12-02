@@ -2,6 +2,7 @@
 #define _PULSAR_RR_FRIEND_
 
 #include <core/rvl/DWC/DWCAccount.hpp>
+#include <core/rvl/OS/OSMutex.hpp>
 #include <MarioKartWii/RKNet/FriendMgr.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/System/Friend.hpp>
@@ -44,21 +45,20 @@ const u32 codesOffset = 0x10000 - listPrefix;
 const u32 receiverOffset = 0x10000 - sizeof(FriendReceiver);
 const u32 pageIndexesOffset = sizeof(Pages::FriendList);
 
+// Keep the friend identity, stats and Mii. The rest of the stock entry is for Time Trial records.
+const u32 friendDataSize = offsetof(FriendData, unknown_0x70);
 struct Roster {
-    FriendData friends[maxFriendRoster];
+    u8 friends[maxFriendRoster][friendDataSize];
     DWC::AccFriendData dwcFriends[maxFriendRoster];
 };
-static_assert(sizeof(FriendData) == 0x1c0, "RRFriend.pul friend entry size");
-static_assert(sizeof(DWC::AccFriendData) == 0xc, "RRFriend.pul token size");
-static_assert(sizeof(Roster) == 0xd7a0, "RRFriend.pul roster size");
+static_assert(sizeof(Roster) == 0x3a20, "RRFriend.pul roster size");
+
+extern OS::Mutex friendMutex;
 
 void Init(IO &io);
-void CreateFriendFile(const RKSYS::Binary &raw);
 bool ReadRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licenseId);
 bool WriteRoster(const RKSYS::Binary &raw, const RKSYS::LicenseFriends *src, u32 licenseId);
 Roster *GetLoadedRoster(u32 licenseId);
-void LoadFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size);
-void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size);
 
 }  // namespace RRFriend
 }  // namespace Pulsar
