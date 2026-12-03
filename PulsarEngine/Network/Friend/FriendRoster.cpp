@@ -11,14 +11,8 @@ static void ReadLicenseRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &d
 kmCall(0x80544dd8, ReadLicenseRoster);
 
 static void WriteLicenseRoster(RKSYS::Binary &raw, const RKSYS::LicenseFriends &src, u32 licenseId) {
-    if (!WriteRoster(raw, &src, licenseId)) {
-        RKSYS::LicenseMgr::WriteFriendData(raw, src, licenseId);
-        return;
-    }
-
-    RKSYS::RKPD &license = raw.core.licenses[licenseId];
-    memset(license.friends, 0, sizeof(license.friends));
-    memset(license.dwcFriends, 0, sizeof(license.dwcFriends));
+    WriteRoster(raw, &src, licenseId);
+    RKSYS::LicenseMgr::WriteFriendData(raw, src, licenseId);
 }
 kmCall(0x80546858, WriteLicenseRoster);
 
