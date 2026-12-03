@@ -105,7 +105,8 @@ void Mgr::Init(const u16 *totalTrophyCount, const char *settingsPath, const char
     }
     io->Close();
 
-    if (buffer->GetSection<SettingsHolder>().header.size < sizeof(SettingsHolder)) {
+    const u32 loadedSettingsSize = buffer->GetSection<SettingsHolder>().header.size;
+    if (loadedSettingsSize < sizeof(SettingsHolder)) {
         const u32 oldSettingsEnd = buffer->header.offsets[SettingsHolder::index] + buffer->GetSection<SettingsHolder>().header.size;
         const u32 extraSize = sizeof(SettingsHolder) - buffer->GetSection<SettingsHolder>().header.size;
         Binary *expanded = io->Alloc<Binary>(buffer->header.fileSize + extraSize);
@@ -155,6 +156,13 @@ void Mgr::Init(const u16 *totalTrophyCount, const char *settingsPath, const char
     }
 
     SettingsHolder &values = this->rawBin->GetSection<SettingsHolder>();
+    if (loadedSettingsSize <= sizeof(SectionHeader) + Params::GetSettingIndex(SETTING_MENUMUSICVOLUME)) {
+        u8 &raceMusic = values.values[Params::GetSettingIndex(SETTING_RACEMUSICVOLUME)];
+        if (raceMusic == MUSIC_DISABLE_ALL)
+            values.values[Params::GetSettingIndex(SETTING_MENUMUSICVOLUME)] = VOLUME_STEP_COUNT;
+        if (raceMusic != MUSIC_DEFAULT)
+            raceMusic = VOLUME_STEP_COUNT;
+    }
     for (u32 i = 0; i < SETTING_COUNT; ++i) {
         const bool isCustomEngineClass = Params::settingDefs[i].id == SETTING_FROOMCC && values.values[i] == HOSTCC_CUSTOM;
         if (values.values[i] >= Params::settingDefs[i].optionCount && !isCustomEngineClass) {

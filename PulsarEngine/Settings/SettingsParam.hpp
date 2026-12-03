@@ -30,9 +30,12 @@ enum SettingId {
     SETTING_INFINITEMATCHMAKINGTIMEOUT = 0x66003,
     SETTING_DISPLAYCUSTOMSKINS = 0x66004,
     SETTING_CTMUSIC = 0x67000,
-    SETTING_MUSIC = 0x67001,
+    SETTING_RACEMUSICVOLUME = 0x67001,
     SETTING_MUSICSPEEDUP = 0x67002,
     SETTING_SPECIALITEMRECEIVE = 0x67003,
+    SETTING_ENGINEVOLUME = 0x67004,
+    SETTING_VOICEVOLUME = 0x67005,
+    SETTING_MENUMUSICVOLUME = 0x67006,
     SETTING_BATTLETEAMS = 0x68000,
     SETTING_BATTLEELIMINATION = 0x68001,
     SETTING_FROOMCC = 0x69000,
@@ -79,7 +82,7 @@ enum SettingId {
     SETTING_TTPRACTICE_ITEMBOXES = 0x71000,
     SETTING_TTPRACTICE_OBJECTFREEZE = 0x71001,
     SETTING_TTPRACTICE_CHECKPOINTDISPLAY = 0x71002,
-    SETTING_COUNT = 70
+    SETTING_COUNT = 73
 };
 
 enum SettingsPageId {
@@ -132,7 +135,7 @@ struct SettingsContextDef {
 class Params {
 public:
     static const int maxRadioCount = 6;
-    static const int maxScrollerCount = 2;
+    static const int maxScrollerCount = 4;
     static const int maxContextPageCount = 13;
 
     static const SettingDef settingDefs[SETTING_COUNT];
@@ -331,6 +334,10 @@ enum RaceSettingSPEEDUP {
 enum SpecialItemReceive {
     SPECIALITEMRECEIVE_ENABLED = 0x0,
     SPECIALITEMRECEIVE_DISABLED = 0x1
+};
+
+enum Volume {
+    VOLUME_STEP_COUNT = 10
 };
 
 // 6) Battle values
