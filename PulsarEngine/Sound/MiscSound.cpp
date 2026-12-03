@@ -19,6 +19,14 @@ namespace Pulsar {
 namespace Sound {
 using namespace nw4r;
 
+static float GetVolumeScale(Pulsar::Settings::SettingId id) {
+    return 1.0f - Settings::Mgr::Get().GetSettingValue(id) / static_cast<float>(VOLUME_STEP_COUNT);
+}
+
+static bool IsMuted(Pulsar::Settings::SettingId id) {
+    return Settings::Mgr::Get().GetSettingValue(id) == VOLUME_STEP_COUNT;
+}
+
 static bool IsOnlineRaceSection(SectionId sectionId) {
     switch (sectionId) {
         case SECTION_P1_WIFI_VS:
@@ -47,8 +55,7 @@ static bool ShouldRefreshWifiMenuMusic(u32 soundId) {
     if (soundId != SOUND_ID_WIFI_MUSIC)
         return false;
 
-    const u8 musicSetting = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC);
-    if (musicSetting != MUSIC_DISABLE_RACE)
+    if (!IsMuted(Pulsar::Settings::SETTING_RACEMUSICVOLUME))
         return false;
 
     const SectionMgr *sectionMgr = SectionMgr::sInstance;
@@ -60,7 +67,7 @@ static bool ShouldRefreshWifiMenuMusic(u32 soundId) {
 
 // RaceAudioMgr SetRaceState patch that skips the entire func, effectively disabling the mgr
 static void DisableRaceMusic(Audio::SinglePlayer &singlePlayer, u32 soundId, s16 delay) {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) == MUSIC_DEFAULT;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_RACEMUSICVOLUME);
     if (isEnabled)
         singlePlayer.PlaySound(soundId, delay);
 }
@@ -72,21 +79,21 @@ kmCall(0x8064a398, DisableRaceMusic);  // wifi waiting, hook at Page::LiveViewWa
 kmCall(0x8064a340, DisableRaceMusic);  // wifi waiting
 
 static void PreventPrepareRaceMusic(u32 unused, Audio::Handle *handle, u32 soundId) {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) == MUSIC_DEFAULT;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_RACEMUSICVOLUME);
     if (isEnabled)
         Audio::Manager::sInstance->PrepareSound(handle, soundId);
 }
 kmCall(0x806f8eb4, PreventPrepareRaceMusic);
 
 static void DisableMenuMusic(Audio::SinglePlayer &singlePlayer, u32 soundId, s16 delay) {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) != MUSIC_DISABLE_ALL;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_MENUMUSICVOLUME);
     if (isEnabled)
         singlePlayer.PlaySound(soundId, delay);
 }
 kmCall(0x806fa64c, DisableMenuMusic);
 
 static void DisableAndChangeBGMusic(Audio::SinglePlayer &singlePlayer, u32 soundId) {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) != MUSIC_DISABLE_ALL;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_MENUMUSICVOLUME);
     if (isEnabled) {
         const bool shouldRefreshWifiMusic = ShouldRefreshWifiMenuMusic(soundId);
         const char *customBGPath = nullptr;
@@ -148,7 +155,7 @@ static snd::SoundArchive::SoundType PatchPrepareStreamsBG(snd::SoundArchive &arc
 kmCall(0x806fa2fc, PatchPrepareStreamsBG);
 
 static void ToggleMenuMusic() {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) != MUSIC_DISABLE_ALL;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_MENUMUSICVOLUME);
     Audio::SinglePlayer *singlePlayer = Audio::SinglePlayer::sInstance;
     if (isEnabled)
         singlePlayer->PlayBGSound(2);
@@ -158,7 +165,7 @@ static void ToggleMenuMusic() {
 Settings::Hook ToggleMenuMusicHook(ToggleMenuMusic);
 
 static float CheckFanfare(const Audio::SinglePlayer &singlePlayer) {
-    const bool isEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) == MUSIC_DEFAULT;
+    const bool isEnabled = !IsMuted(Pulsar::Settings::SETTING_RACEMUSICVOLUME);
     if (isEnabled)
         return singlePlayer.GetFanfareLength();
     else
@@ -166,15 +173,23 @@ static float CheckFanfare(const Audio::SinglePlayer &singlePlayer) {
 }
 kmCall(0x80857860, CheckFanfare);
 
+static void SetPlayerVolume(snd::SoundPlayer &player, float volume) {
+    const snd::SoundPlayer &musicPlayer = Audio::Manager::sInstance->soundArchivePlayer->soundPlayerArray[Audio::AUDIO_TRACK_BRSTM];
+    if (&player == &musicPlayer) {
+        const bool isRace = GameScene::GetCurrent()->id == SCENE_ID_RACE;
+        volume *= GetVolumeScale(isRace ? Pulsar::Settings::SETTING_RACEMUSICVOLUME : Pulsar::Settings::SETTING_MENUMUSICVOLUME);
+    }
+    player.SetVolume(volume);
+}
+kmCall(0x8070f438, SetPlayerVolume);
+
 static void PlayEngineSound(Audio::KartActor &kartActor, u32 engineSoundId, float pitch, float volume) {
-    if (Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ENGINESOUNDS) == ENGINESOUNDS_ENABLED)
-        kartActor.PlayEngineSound(engineSoundId, pitch, volume);
+    kartActor.PlayEngineSound(engineSoundId, pitch, volume * GetVolumeScale(Pulsar::Settings::SETTING_ENGINEVOLUME));
 }
 kmCall(0x806fb2d4, PlayEngineSound);
 
 static void SetVoiceVolume(snd::detail::BasicSound &sound, int frames, float volume) {
-    static const float voiceVolumeScales[] = {1.0f, 0.5f, 0.0f};
-    sound.SetVolume(frames, volume * voiceVolumeScales[Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_VOICEVOLUME)]);
+    sound.SetVolume(frames, volume * GetVolumeScale(Pulsar::Settings::SETTING_VOICEVOLUME));
 }
 kmCall(0x8086587c, SetVoiceVolume);
 kmCall(0x80868bcc, SetVoiceVolume);
