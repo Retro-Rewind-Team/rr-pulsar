@@ -2275,6 +2275,7 @@ Init__Q25Audio9EngineMgrFPQ25Audio9KartActor = 0x806fae60
 
 #KartActor
 HoldSound__Q25Audio9KartActorFUiPQ25Audio6Handle = 0x80709338
+PlayEngineSound__Q25Audio9KartActorFUiff = 0x8070c564
 
 #RaceAudioManager
 SetRaceState__Q25Audio7RaceMgrFQ25Audio9RaceState = 0x80711ac4

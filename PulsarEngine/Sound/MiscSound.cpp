@@ -2,6 +2,7 @@
 #include <MarioKartWii/Audio/AudioManager.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <MarioKartWii/Audio/SinglePlayer.hpp>
+#include <MarioKartWii/Audio/Actors/KartActor.hpp>
 #include <MarioKartWii/Audio/Other/AudioStreamsMgr.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <MarioKartWii/Scene/GameScene.hpp>
@@ -164,6 +165,19 @@ static float CheckFanfare(const Audio::SinglePlayer &singlePlayer) {
         return -1.0f;
 }
 kmCall(0x80857860, CheckFanfare);
+
+static void PlayEngineSound(Audio::KartActor &kartActor, u32 engineSoundId, float pitch, float volume) {
+    if (Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ENGINESOUNDS) == ENGINESOUNDS_ENABLED)
+        kartActor.PlayEngineSound(engineSoundId, pitch, volume);
+}
+kmCall(0x806fb2d4, PlayEngineSound);
+
+static void SetVoiceVolume(snd::detail::BasicSound &sound, int frames, float volume) {
+    static const float voiceVolumeScales[] = {1.0f, 0.5f, 0.0f};
+    sound.SetVolume(frames, volume * voiceVolumeScales[Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_VOICEVOLUME)]);
+}
+kmCall(0x8086587c, SetVoiceVolume);
+kmCall(0x80868bcc, SetVoiceVolume);
 
 static u8 specialItemReceiveSoundEnabled = 1;
 static u8 megaThunderCloudEnabled = 1;
