@@ -12,6 +12,8 @@
 namespace Pulsar {
 namespace Network {
 
+static const char vrLeaderboardTopUrl[] = "http://rwfc.net/api/leaderboard/in-game?page=1";
+
 volatile s32 topLeaderboardVR = 0;
 
 static u32 ParseTopVR(char *body, int length) {

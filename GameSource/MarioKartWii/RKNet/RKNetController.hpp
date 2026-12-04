@@ -138,9 +138,9 @@ this class is used to generate a DWC matchKey,
 by first making an evaluation string ev >= (rating - 2936[group]) and ev <= (rating + 2934[group])
 and a string rk = 'mode' and evaluationString and p = int
 */
-static char mode[0x7e];  // 809c1fd8 'vs' for example, used as keyValue
-static char evaluationString[0x7e];  // 809c2058
-static char matchmakingFilter[0x7e];  // 809c1f58 the full string
+extern char mode[0x7e];  // 809c1fd8 'vs' for example, used as keyValue
+extern char evaluationString[0x7e];  // 809c2058
+extern char matchmakingFilter[0x7e];  // 809c1f58 the full string
 void GPReverseBuddiesListCallback(GP::Connection *connection, GP::GetReverseBuddiesListResponseArg *arg, Controller *self);  // 8065a8d4
 void SetGPError(GP::Result badResult);  // 8065a974
 struct RatingRangeMaker {
