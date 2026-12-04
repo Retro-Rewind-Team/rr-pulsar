@@ -59,6 +59,8 @@ void Init(IO &io);
 bool ReadRoster(const RKSYS::Binary &raw, RKSYS::LicenseFriends &dest, u32 licenseId);
 bool WriteRoster(const RKSYS::Binary &raw, const RKSYS::LicenseFriends *src, u32 licenseId);
 Roster *GetLoadedRoster(u32 licenseId);
+// Copies the first size bytes of src into a license and the rest into its loaded roster.
+void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size);
 
 }  // namespace RRFriend
 }  // namespace Pulsar

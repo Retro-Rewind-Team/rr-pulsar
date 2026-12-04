@@ -17,6 +17,9 @@ enum DolphinIOCTL {
     IOCTL_DOLPHIN_DISCORD_SET_PRESENCE = 0x08,
     IOCTL_DOLPHIN_DISCORD_RESET = 0x09,
     IOCTL_DOLPHIN_GET_SYSTEM_TIME = 0x0A,
+    // WiiCompiled-only Discord invite extensions; only sent once IsWiiCompiled() is true
+    IOCTL_WIICOMPILED_DISCORD_SET_JOIN = 0x100,
+    IOCTL_WIICOMPILED_DISCORD_TAKE_JOIN = 0x101,
 };
 
 /**
@@ -98,6 +101,29 @@ bool SetDiscordPresence(
  * @return Indicates success or failure
  */
 bool ResetDiscord();
+
+/**
+ * @brief Check if the /dev/dolphin device is WiiCompiled's, which supports Discord invites
+ * @return Indicates if the game is running on WiiCompiled
+ */
+bool IsWiiCompiled();
+
+/**
+ * @brief Offer (or with an empty secret, withdraw) a Discord invite to the current room (WiiCompiled only)
+ * @param partyId The Discord party id
+ * @param secret The join secret handed to whoever accepts the invite
+ * @return Indicates success or failure
+ */
+bool SetDiscordJoin(const char *partyId, const char *secret);
+
+/**
+ * @brief Take the secret of a Discord invite the local user accepted (WiiCompiled only)
+ * @param secret Output buffer, empty string if there is none
+ * @param length Length of the output buffer
+ * @param waitMilliseconds How long to wait for it when the game was launched to accept an invite
+ * @return Indicates success or failure
+ */
+bool TakeDiscordJoin(char *secret, u32 length, u32 waitMilliseconds);
 
 /**
  * @brief Get the system time
