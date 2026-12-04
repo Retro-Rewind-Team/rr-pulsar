@@ -124,7 +124,10 @@ public:
     MatchingMessageWindow messageWindow;  // 0x54
     CountDownTimerControl countdownControl;  // 0x1c8
     CountDown countdown;  // 0x344
-    u8 unknown_0x350[0x360 - 0x350];
+    u32 joinMode;  // 0x350 0 hosts a new room, 1 joins friendIdx's room (set by FriendInfo/WFCFriendsMenu through 805de088)
+    u32 friendIdx;  // 0x354 roster index of the room host to join
+    u32 localPlayerCount;  // 0x358 set in OnInit from the section
+    u8 unknown_0x35c[0x360 - 0x35c];
     PageId nextPageId;
 };
 size_assert(FriendRoomWaiting, 0x364);

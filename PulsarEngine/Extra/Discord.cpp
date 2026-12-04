@@ -1,4 +1,5 @@
 #include <Dolphin/DolphinIOS.hpp>
+#include <Extra/DiscordInvite.hpp>
 #include <IO/Patches.hpp>
 #include <UI/UI.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
@@ -12,6 +13,8 @@
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 
 namespace Discord {
+
+char clientId[] = "1471316950004006963";
 
 static bool hasWrittenClientID = false;
 static int frameCount = 0;
@@ -358,12 +361,14 @@ void DiscordRichPresence(Section *_this) {
         return;
     }
 
+    Invite::Update(_this->sectionId);
+
     if (_this->sectionId == prevSectionId && ((frameCount++ % 900) != 0)) {
         return;
     }
 
     if (!hasWrittenClientID) {
-        Dolphin::SetDiscordClient("1471316950004006963");
+        Dolphin::SetDiscordClient(clientId);
         hasWrittenClientID = true;
     }
 
