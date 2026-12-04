@@ -19,8 +19,6 @@ class IO;
 
 namespace RRFriend {
 
-const char folder[] = "/RRFriend";
-const char path[] = "/RRFriend/RRFriend.pul";
 const u32 maxFriendRoster = 120;
 const u32 legacyFriendCount = 30;
 const u32 licenseCount = 4;

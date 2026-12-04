@@ -12,6 +12,12 @@
 namespace Pulsar {
 namespace Network {
 
+#ifdef BETA
+static const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=beta";
+#else
+static const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=stable";
+#endif
+
 float ratingMultiplier = 1.0f;
 u32 loginGeneration;
 DWC::LoginCallback originalLoginCallback;

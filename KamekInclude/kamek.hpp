@@ -223,9 +223,7 @@ protected:
         *prev = self;
     }
 
-    static void Invoke0(void *f, void *, void *, void *) {
-        reinterpret_cast<void (*)()>(f)();
-    }
+    static void Invoke0(void *f, void *, void *, void *);
 
     template <typename A1>
     struct CastArg {

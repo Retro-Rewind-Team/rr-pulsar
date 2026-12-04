@@ -6,7 +6,6 @@
 namespace Pulsar {
 namespace Network {
 
-const char vrLeaderboardTopUrl[] = "http://rwfc.net/api/leaderboard/in-game?page=1";
 const s32 VR_MODIFICATION_ERROR_CODE = 42069;
 const u32 vrModificationMargin = 2000;
 const u32 vrModificationTimeoutMs = 10000;
