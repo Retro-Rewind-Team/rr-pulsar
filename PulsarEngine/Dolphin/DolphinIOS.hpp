@@ -17,7 +17,7 @@ enum DolphinIOCTL {
     IOCTL_DOLPHIN_DISCORD_SET_PRESENCE = 0x08,
     IOCTL_DOLPHIN_DISCORD_RESET = 0x09,
     IOCTL_DOLPHIN_GET_SYSTEM_TIME = 0x0A,
-    // WiiCompiled-only Discord invite extensions; only sent once IsWiiCompiled() is true
+    // WiiCompiled-only Discord invite
     IOCTL_WIICOMPILED_DISCORD_SET_JOIN = 0x100,
     IOCTL_WIICOMPILED_DISCORD_TAKE_JOIN = 0x101,
 };
