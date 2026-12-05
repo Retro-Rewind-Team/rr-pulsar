@@ -896,6 +896,7 @@ __vt__5Timer = 0x808b2d44
 ##RACEDATA
 #Racedata
 InitRace__8RacedataFv = 0x805302c4
+InitAwards__8RacedataFv = 0x80530864
 GetHudSlotId__8RacedataCFUc = 0x80531f18
 GetPlayerIdOfLocalPlayer__8RacedataFUc = 0x80531f70
 SetGhost__8RacedataFRC3RKG = 0x80531f2c
@@ -1722,6 +1723,10 @@ transitionDelay__4Page = 0x80896830
 SetMessageBoxMsg__Q25Pages5YesNoFUiPQ24Text4Info = 0x806525fc
 PrepareButton__Q25Pages5YesNoFUiUiPQ24Text4InfoUi39PtmfHolder_2A<4Page,v,Ui,R10PushButton> = 0x80652604
 
+#AwardResults
+PrepareCongratulations__Q25Pages12AwardResultsFv = 0x805bcc24
+PrepareResultItems__Q25Pages12AwardResultsFv = 0x805bcdc4
+
 #FriendRoomPage
 __ct__Q25Pages10FriendRoomFv = 0x805d7f78
 __dt__Q25Pages10FriendRoomFv = 0x805d8160
@@ -2547,6 +2552,7 @@ IsBattle__Fv = 0x80860a8c
 GetItemIconPaneName__F6ItemIdUi = 0x80860af0
 TimerToTextInfo__FRC5TimerRQ24Text4Info = 0x808608e4
 GetCharacterBMGId__F11CharacterIdb = 0x80833774
+GetPositionBMGId__FUi = 0x80833764
 
 
 GetMiiCharacterId__FRC3Mii = 0x80831af4
