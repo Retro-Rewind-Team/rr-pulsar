@@ -1,6 +1,9 @@
 #include <UI/ExtendedTeamSelect/ExtendedTeamSelect.hpp>
 #include <UI/CustomItems/CustomItemPage.hpp>
 #include <Race/CustomItems.hpp>
+#include <MarioKartWii/UI/Page/Other/Award.hpp>
+#include <MarioKartWii/3D/Model/Awards.hpp>
+#include <SlotExpansion/CupsConfig.hpp>
 #include <MarioKartWii/UI/Page/Other/FriendRoom.hpp>
 #include <RetroRewind.hpp>
 #include <core/nw4r/lyt/ArcResourceAccessor.hpp>
@@ -71,15 +74,235 @@ static bool IsExtendedTeamVSSelected() {
     return settings.gamemode == MODE_VS_RACE && (settings.modeFlags & ExtendedTeamManager::TEAM_MODE_FLAG);
 }
 
-u32 RaceMenuPage_GetSectionSoundId(SectionId sectionId) {
-    const RacedataSettings &settings = Racedata::sInstance->menusScenario.settings;
-    if (sectionId == SECTION_VS_RACE_AWARD && IsOfflineRoom() && (settings.modeFlags & ExtendedTeamManager::TEAM_MODE_FLAG)) {
-        sectionId = SECTION_MAIN_MENU_FROM_MENU;
-        SectionMgr::sInstance->nextSectionId = sectionId;
-    }
-    return Section::GetSoundId(sectionId);
+static const u8 PLAYER_SLOTS = 12;
+
+static ExtendedTeamID GetTeam(u8 player) {
+    return ExtendedTeamManager::sInstance->GetPlayerTeam(player);
 }
-kmCall(0x8085b00c, RaceMenuPage_GetSectionSoundId);
+
+static bool IsRacer(const RacedataScenario &scenario, u8 player) {
+    return scenario.players[player].playerType != PLAYER_NONE;
+}
+
+static u32 GetTeamScore(const RacedataScenario &scenario, ExtendedTeamID team) {
+    u32 score = 0;
+    for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+        if (IsRacer(scenario, player) && GetTeam(player) == team) {
+            score += scenario.players[player].score;
+        }
+    }
+    return score;
+}
+
+static u8 GetTeamPlace(const RacedataScenario &scenario, ExtendedTeamID team) {
+    const u32 score = GetTeamScore(scenario, team);
+    u8 place = 1;
+    for (u8 other = 0; other < TEAM_COUNT; ++other) {
+        if (GetTeamScore(scenario, static_cast<ExtendedTeamID>(other)) > score) {
+            ++place;
+        }
+    }
+    return place;
+}
+
+static bool IsRankedAhead(const RacedataScenario &scenario, u8 player, u8 other) {
+    const ExtendedTeamID team = GetTeam(player);
+    const ExtendedTeamID otherTeam = GetTeam(other);
+    if (team != otherTeam) {
+        const u32 teamScore = GetTeamScore(scenario, team);
+        const u32 otherTeamScore = GetTeamScore(scenario, otherTeam);
+        return teamScore > otherTeamScore || (teamScore == otherTeamScore && team < otherTeam);
+    }
+    const u16 score = scenario.players[player].score;
+    const u16 otherScore = scenario.players[other].score;
+    return score > otherScore || (score == otherScore && player < other);
+}
+
+static void RankPlayersByTeam(RacedataScenario &scenario) {
+    for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+        if (!IsRacer(scenario, player)) {
+            continue;
+        }
+        u8 rank = 1;
+        for (u8 other = 0; other < PLAYER_SLOTS; ++other) {
+            if (IsRacer(scenario, other) && IsRankedAhead(scenario, other, player)) {
+                ++rank;
+            }
+        }
+        scenario.players[player].gpRank = rank;
+    }
+}
+
+static bool IsAtRank(const RacedataScenario &scenario, u8 player, u8 rank) {
+    return IsRacer(scenario, player) && scenario.players[player].gpRank == rank;
+}
+
+static ExtendedTeamID GetBestLocalTeam(const RacedataScenario &scenario) {
+    for (u8 rank = 1; rank <= PLAYER_SLOTS; ++rank) {
+        for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+            if (IsAtRank(scenario, player, rank) && scenario.players[player].playerType == PLAYER_REAL_LOCAL) {
+                return GetTeam(player);
+            }
+        }
+    }
+    return TEAM_COUNT;
+}
+
+static ExtendedTeamID GetWinningTeam(const RacedataScenario &scenario) {
+    for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+        if (IsAtRank(scenario, player, 1)) {
+            return GetTeam(player);
+        }
+    }
+    return TEAM_COUNT;
+}
+
+static bool IsOnlyWinner(const RacedataScenario &scenario, ExtendedTeamID team) {
+    const u32 score = GetTeamScore(scenario, team);
+    for (u8 other = 0; other < TEAM_COUNT; ++other) {
+        if (other != team && GetTeamScore(scenario, static_cast<ExtendedTeamID>(other)) >= score) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void SetAwardCourse(RacedataSettings &settings, bool isWin) {
+    settings.courseId = isWin ? WINNING_DEMO : LOSING_DEMO;
+    settings.gametype = isWin ? GAMETYPE_VS_WIN : GAMETYPE_LOSS;
+    CupsConfig::sInstance->SetWinning(static_cast<PulsarId>(settings.courseId));
+}
+
+static void AddCeremonyDrivers(Racedata *racedata, ExtendedTeamID team, bool isLocal, u8 &driver) {
+    const RacedataScenario &results = racedata->awardScenario;
+    for (u8 rank = 1; rank <= PLAYER_SLOTS; ++rank) {
+        for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+            const RacedataPlayer &result = results.players[player];
+            if (!IsAtRank(results, player, rank) || GetTeam(player) != team || (result.playerType == PLAYER_REAL_LOCAL) != isLocal) {
+                continue;
+            }
+            RacedataPlayer &ceremonyDriver = racedata->menusScenario.players[driver];
+            ++driver;
+            ceremonyDriver.characterId = result.characterId;
+            ceremonyDriver.kartId = result.kartId;
+            ceremonyDriver.playerType = PLAYER_CPU;
+            ceremonyDriver.prevFinishPos = driver;
+            ceremonyDriver.gpRank = driver;
+            ceremonyDriver.mii = result.mii;
+        }
+    }
+}
+
+static void SetCeremonyDrivers(Racedata *racedata) {
+    const ExtendedTeamID shownTeam = GetBestLocalTeam(racedata->awardScenario);
+    u8 driver = 0;
+    AddCeremonyDrivers(racedata, shownTeam, true, driver);
+    AddCeremonyDrivers(racedata, shownTeam, false, driver);
+    for (; driver < PLAYER_SLOTS; ++driver) {
+        racedata->menusScenario.players[driver].playerType = PLAYER_NONE;
+    }
+}
+
+void Racedata_InitAwards(Racedata *racedata) {
+    RacedataSettings &settings = racedata->menusScenario.settings;
+    const bool isTeamVS = racedata->racesScenario.settings.gamemode == MODE_VS_RACE && (settings.modeFlags & ExtendedTeamManager::TEAM_MODE_FLAG);
+    if (!isTeamVS) {
+        racedata->InitAwards();
+        return;
+    }
+    RankPlayersByTeam(racedata->menusScenario);
+    SetAwardCourse(settings, IsOnlyWinner(racedata->menusScenario, GetBestLocalTeam(racedata->menusScenario)));
+    settings.modeFlags &= ~ExtendedTeamManager::TEAM_MODE_FLAG;
+    racedata->InitAwards();
+    SetCeremonyDrivers(racedata);
+    Racedata_InitRace(racedata);
+    settings.modeFlags |= ExtendedTeamManager::TEAM_MODE_FLAG;
+}
+kmCall(0x80553c78, Racedata_InitAwards);
+
+static bool IsTeamVSAward() {
+    return SectionMgr::sInstance->curSection->sectionId == SECTION_VS_RACE_AWARD && (Racedata::sInstance->menusScenario.settings.modeFlags & ExtendedTeamManager::TEAM_MODE_FLAG);
+}
+
+static void SetMaterialTeamColor(nw4r::lyt::Material *mat, ExtendedTeamID team) {
+    u8 r, g, b;
+    ExtendedTeamSelect::GetTeamColor(team, r, g, b);
+    for (int i = 0; i < 2; i++) {
+        mat->tevColours[i].r = r;
+        mat->tevColours[i].g = g;
+        mat->tevColours[i].b = b;
+        mat->tevColours[i].a = 255;
+    }
+}
+
+enum AwardResultItemAnimation {
+    AWARD_ANIM_PLAYER_COLOR = 3,
+    AWARD_ANIM_TEAM_COLOR = 4
+};
+static const u32 AWARD_PLAYER_COLOR_RED = 4;
+static const u32 AWARD_TEAM_COLOR_RED = 1;
+
+static void SetAwardItemTeamColor(Pages::AwardDemoResultItem &item, bool isLocalPlayer, ExtendedTeamID team) {
+    if (isLocalPlayer) {
+        item.animator.GetAnimationGroupById(AWARD_ANIM_PLAYER_COLOR).PlayAnimationAtFrame(AWARD_PLAYER_COLOR_RED, 0.0f);
+    } else {
+        item.animator.GetAnimationGroupById(AWARD_ANIM_TEAM_COLOR).PlayAnimationAtFrame(AWARD_TEAM_COLOR_RED, 0.0f);
+    }
+    nw4r::lyt::Material *mat = item.layout.GetPaneByName(isLocalPlayer ? "p_color_r" : "team_color_c")->GetMaterial();
+    SetMaterialTeamColor(mat, team);
+    UnbindRLMC(mat);
+}
+
+void AwardResults_PrepareResultItems(Pages::AwardResults *_this) {
+    _this->PrepareResultItems();
+    if (!IsTeamVSAward()) {
+        return;
+    }
+    const RacedataScenario &scenario = Racedata::sInstance->awardScenario;
+    for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+        if (!IsRacer(scenario, player)) {
+            continue;
+        }
+        const RacedataPlayer &result = scenario.players[player];
+        Pages::AwardDemoResultItem &item = _this->demoResultItems[result.gpRank - 1];
+        item.SetTextBoxMessage("position", GetPositionBMGId(GetTeamPlace(scenario, GetTeam(player))));
+        SetAwardItemTeamColor(item, result.playerType == PLAYER_REAL_LOCAL, GetTeam(player));
+    }
+}
+kmCall(0x805bc5f4, AwardResults_PrepareResultItems);
+
+void AwardResults_PrepareCongratulations(Pages::AwardResults *_this) {
+    _this->PrepareCongratulations();
+    if (!IsTeamVSAward()) {
+        return;
+    }
+    const RacedataScenario &scenario = Racedata::sInstance->awardScenario;
+    const ExtendedTeamID winner = GetWinningTeam(scenario);
+    Text::Info info;
+    info.bmgToPass[0] = BMG_EXTENDEDTEAMS_TEAM_NAME + ExtendedTeamSelect::GetTeamColorId(winner);
+    _this->congratulations.SetMessage(BMG_EXTENDEDTEAMS_WINNER + !IsOnlyWinner(scenario, winner), &info);
+}
+kmCall(0x805bc5ec, AwardResults_PrepareCongratulations);
+
+void AwardsMgr_Init(AwardsMgr *awardsMgr) {
+    if (!IsTeamVSAward()) {
+        awardsMgr->Init();
+        return;
+    }
+    RacedataScenario &results = Racedata::sInstance->awardScenario;
+    const ExtendedTeamID winner = GetWinningTeam(results);
+    for (u8 player = 0; player < PLAYER_SLOTS; ++player) {
+        results.players[player].team = GetTeam(player) == winner ? ::TEAM_RED : ::TEAM_BLUE;
+    }
+    SectionParams *params = SectionMgr::sInstance->sectionParams;
+    const Team lastWinningTeam = params->lastBattleWinningTeam;
+    params->lastBattleWinningTeam = ::TEAM_RED;
+    results.settings.modeFlags |= ExtendedTeamManager::TEAM_MODE_FLAG;
+    awardsMgr->Init();
+    results.settings.modeFlags &= ~ExtendedTeamManager::TEAM_MODE_FLAG;
+    params->lastBattleWinningTeam = lastWinningTeam;
+}
+kmBranch(0x8078d81c, AwardsMgr_Init);
 
 kmRuntimeUse(0x8084ffc8);
 void VSTeamsView_AssignTeams(Pages::Menu *_this) {
