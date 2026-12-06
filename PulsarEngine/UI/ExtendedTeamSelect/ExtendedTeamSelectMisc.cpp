@@ -738,7 +738,11 @@ void WiFiVSResults_setCongratulationText(Pages::WiFiVSResults *_this) {
                 scores[team].present = true;
             }
 
-            scores[team].score += scenario.players[i].score;
+            scores[team].score += scenario.players[i].score + Comp::GetDisconnectPoints(RKNet::Controller::sInstance->aidsBelongingToPlayerIds[i]);
+        }
+        for (int i = 0; i < TEAM_COUNT; i++) {
+            if (scores[i].present)
+                scores[i].score += Comp::GetMissingTeamScore(i);
         }
 
         qsort(scores, TEAM_COUNT, sizeof(TeamScore), sort_by_score);
