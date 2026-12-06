@@ -15,6 +15,8 @@ static const u8 SPECIAL_BADGE_LAST = 17;
 static const u8 EVENT_BADGE_FIRST = SPECIAL_BADGE_LAST + 1;
 static const u8 EVENT_BADGE_LAST = EVENT_BADGE_FIRST + 5;
 static const u32 SPECIAL_BADGE_COUNT = SPECIAL_BADGE_LAST - SPECIAL_BADGE_FIRST + 1;
+static const u8 COMP_BADGE_FIRST = 18;
+static const u8 COMP_BADGE_LAST = 25;
 
 u32 GetCurrentLicensePID();
 int GetCurrentLicenseRankVS();

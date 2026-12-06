@@ -7,6 +7,7 @@
 #include <Settings/Settings.hpp>
 #include <UI/PlayerCount.hpp>
 #include <GlobalFunction.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -42,7 +43,7 @@ static bool IsInfiniteMatchmakingEnabled() {
 }
 
 static void ApplyMatchmakingTimeoutPatch() {
-    sMatchmakingTimeoutMs = IsInfiniteMatchmakingEnabled() ? 0x7fff : 0x4e20;
+    sMatchmakingTimeoutMs = IsInfiniteMatchmakingEnabled() || Comp::IsCompModeActive() ? 0x7fff : 0x4e20;
 }
 
 asmFunc LoadMatchmakingTimeout() {
@@ -106,14 +107,17 @@ void CustomRandomizeServers() {
     if (count <= 0)
         return;
 
-    const bool isInfiniteMatchmakingEnabled = IsInfiniteMatchmakingEnabled();
+    // Competitive rooms must stay joinable while small since every competitive player searches the same way,
+    // so they only sort by CR and skip the infinite matchmaking filters and VR limit.
+    const bool isComp = Comp::IsCompModeActive();
+    const bool isInfiniteMatchmakingEnabled = IsInfiniteMatchmakingEnabled() && !isComp;
     const bool isBattle = IsPublicBattleRoom();
     const RKSYS::LicenseMgr &license = RKSYS::Mgr::sInstance->licenses[RKSYS::Mgr::sInstance->curLicenseId];
-    const int playerRating = isBattle ? license.br.points : license.vr.points;
-    const char *const ratingKey = isBattle ? "eb" : "ev";
+    const int playerRating = isComp ? CompRating::GetRating(Comp::GetCompMode()) : isBattle ? license.br.points : license.vr.points;
+    const char *const ratingKey = isComp ? Comp::matchKeys[Comp::GetCompMode()] : isBattle ? "eb" : "ev";
     const int maximumRoomVR = playerRating + 40000;  // 40,000 VR
     // Preserve the high-VR rooms only when no otherwise eligible room exists.
-    bool hasRoomWithinVRLimit = isBattle;
+    bool hasRoomWithinVRLimit = isBattle || isComp;
 
     for (int i = 0; i < count && !hasRoomWithinVRLimit; ++i) {
         void *const server = ServerBrowserGetServerAtIndexA(sb, i);
@@ -139,7 +143,7 @@ void CustomRandomizeServers() {
         // than a new-room attempt.
         const int roomRating = SBServerGetIntValueA(server, ratingKey, 0);
         if (roomPlayerCount >= 12 || (sPreviousRoomGroupId != 0 && SBServerGetIntValueA(server, "dwc_groupid", 0) == (int)sPreviousRoomGroupId)
-          || (!isBattle && hasRoomWithinVRLimit && roomRating > maximumRoomVR) || (isInfiniteMatchmakingEnabled && roomPlayerCount < 6)) {
+          || (!isBattle && !isComp && hasRoomWithinVRLimit && roomRating > maximumRoomVR) || (isInfiniteMatchmakingEnabled && roomPlayerCount < 6)) {
             ServerBrowserRemoveServerA(sb, server);
         }
     }
@@ -185,6 +189,19 @@ static void UpdateMatchmakingInfos(RKNet::Controller *self) {
     RememberPreviousPublicRoomGroupId(self);
 }
 kmCall(0x80657990, UpdateMatchmakingInfos);
+
+static int sCompMatchRatings[CompRating::MODE_COUNT];
+
+// Adds the competitive rating keys after the native "p" key
+static u8 AddMatchKeys(u8 keyId, const char *keyString, const int *valueSrc) {
+    u8 ret = DWC::AddMatchKeyInt(keyId, keyString, valueSrc);
+    for (u32 mode = 0; mode < CompRating::MODE_COUNT; ++mode) {
+        sCompMatchRatings[mode] = CompRating::GetRating(static_cast<CompRating::Mode>(mode));
+        ret = DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &sCompMatchRatings[mode]);
+    }
+    return ret;
+}
+kmCall(0x80659544, AddMatchKeys);
 
 static int FormatRatingSearch(char *dest, u32 size, const char *format, const char *key) {
     return snprintf(dest, size, format, key, 1, key, static_cast<int>(RRRating::maxRating));

@@ -4,6 +4,8 @@
 #include <MarioKartWii/3D/GlobeMgr.hpp>
 #include <MarioKartWii/UI/Layout/ControlLoader.hpp>
 #include <MarioKartWii/UI/Page/Menu/Menu.hpp>
+#include <Network/Comp/CompMode.hpp>
+#include <Network/UI/OnlineModeSelect.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -11,6 +13,17 @@ static_assert(sizeof(GlobeMgr) == 0x40, "GlobeMgr ABI changed");
 static_assert(sizeof(EarthModel) == 0x110, "EarthModel ABI changed");
 static_assert(sizeof(GlobeMii) == 0x1a8, "GlobeMii ABI changed");
 RegionPage *RegionPage::active;
+
+static void AddInitialLayers(ExpSection &section, SectionId sectionId) {
+    section.AddInitialLayers(sectionId);
+    // A finished competitive GP returns straight to the online mode select page instead of the WFC connect page
+    if (sectionId == SECTION_P1_WIFI && Comp::HasFinalRatings() && OnlineModeSelect::IsAvailable()) {
+        section.RemoveTopLayerPage();
+        ExpSection::AddPageLayer(section, OnlineModeSelect::id);
+        return;
+    }
+}
+kmCall(0x8062213c, AddInitialLayers);
 
 RegionPage::RegionPage() : firstRow(0), frames(0), previewCountry(0), previewSubregion(0), subregionPage(false), miiDisplayed(false), ready(false), leaving(false) {
     onPrevious.subject = this;
