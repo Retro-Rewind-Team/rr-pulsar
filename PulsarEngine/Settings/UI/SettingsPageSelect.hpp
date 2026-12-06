@@ -35,7 +35,7 @@ public:
     void OnBackPress(u32 hudSlotId);
     void OnBackButtonClick(PushButton &button, u32 hudSlotId);
 
-private:
+protected:
     void UpdateBadgeButtons();
     void SetBadgeButtonMessage(PushButton &button);
     void OnButtonClick(PushButton &button, u32 hudSlotId);

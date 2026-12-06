@@ -30,6 +30,10 @@ kmCall(0x80659788, PatchRegion);
 static int GetFriendsSearchType(int curType, u32 regionId) {
     register u8 friendRegionId;
     asm(mr friendRegionId, r0;);
+    // Competitive rooms can't be joined through friends; curType is the unjoinable regional type
+    const u32 region = System::sInstance->netMgr.region;
+    if ((region >= REGION_COMP_RETRO && region <= REGION_COMP_VANILLA) || (friendRegionId >= REGION_COMP_RETRO && friendRegionId <= REGION_COMP_VANILLA))
+        return curType;
     if ((System::sInstance->netMgr.region == REGION_RETROS || System::sInstance->netMgr.region == REGION_OTT || System::sInstance->netMgr.region == REGION_200
           || System::sInstance->netMgr.region == REGION_ITEMRAIN || System::sInstance->netMgr.region == REGION_BATTLE || System::sInstance->netMgr.region == REGION_BATTLE_ELIM
           || System::sInstance->netMgr.region == REGION_CTS || System::sInstance->netMgr.region == REGION_REGS)

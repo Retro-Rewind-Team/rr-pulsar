@@ -29,17 +29,22 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
             this->players[playerCount].playerIdx = i;
             PageId pageId = this->parentGroup->parentPage->pageId;
             if (pageId == (PageId)PULPAGE_EXTENDEDTEAMS_RESULT_TOTAL) {
-                this->players[playerCount].battleScore = scenario.players[i].score;
+                // Competitive disconnect points count for the player and the team
+                const u16 disconnectPoints = Comp::GetDisconnectPoints(RKNet::Controller::sInstance->aidsBelongingToPlayerIds[i]);
+                this->players[playerCount].battleScore = scenario.players[i].score + disconnectPoints;
                 this->players[playerCount].prevBattleScore = scenario.players[i].previousScore;
                 this->players[playerCount].prevBattleScoreFloat = scenario.players[i].previousScore;
 
                 this->currentScore += scenario.players[i].previousScore;
-                this->teamScore += scenario.players[i].score;
+                this->teamScore += scenario.players[i].score + disconnectPoints;
             }
 
             playerCount++;
         }
     }
+
+    this->teamScore += Comp::GetMissingTeamScore(this->teamId);
+    this->currentScore += Comp::GetMissingTeamScore(this->teamId);
 
     qsort(this->players, playerCount, sizeof(CtrlRaceResultTeam::Player), (int (*)(const void *, const void *))CtrlRaceResultTeam::ComparePlayers);
     for (int i = playerCount; i < 6; i++) {

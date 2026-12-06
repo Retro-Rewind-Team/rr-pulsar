@@ -57,6 +57,10 @@ static int RR_numPlayersIR = 0;
 static int BT_numPlayersRegular = 0;
 static int BT_numPlayersELIM = 0;
 
+static int COMP_numPlayersRetro = 0;
+static int COMP_numPlayersCT = 0;
+static int COMP_numPlayersRT = 0;
+
 static int RR_numPlayersRegular = 0;
 static int RR_numPlayersOthers = 0;
 static int RR_numPlayersTotal = 0;
@@ -76,6 +80,12 @@ void PlayerCount::GetNumbersOther(int &n200, int &nOtt, int &nIR) {
 void PlayerCount::GetNumbersBT(int &nBattle, int &nBattleELIM) {
     nBattle = BT_numPlayersRegular;
     nBattleELIM = BT_numPlayersELIM;
+}
+
+void PlayerCount::GetNumbersComp(int &nRetro, int &nCT, int &nRT) {
+    nRetro = COMP_numPlayersRetro;
+    nCT = COMP_numPlayersCT;
+    nRT = COMP_numPlayersRT;
 }
 
 void PlayerCount::GetNumbersRegular(int &nRegular) {
@@ -124,6 +134,9 @@ static bool ParsePlayerCountResponse(const char *json) {
     RR_numPlayersRegular = GetRegionOnlineCount(regions, "vs");
     BT_numPlayersRegular = GetRegionOnlineCount(regions, "bt_14");
     BT_numPlayersELIM = GetRegionOnlineCount(regions, "bt_15");
+    COMP_numPlayersRetro = GetRegionOnlineCount(regions, "vs_22");
+    COMP_numPlayersCT = GetRegionOnlineCount(regions, "vs_23");
+    COMP_numPlayersRT = GetRegionOnlineCount(regions, "vs_24");
     RR_numPlayersOthers = GetRegionOnlineCount(regions, "unknown");
     RR_numPlayersTotal = static_cast<int>(totalPlayers);
     return true;
@@ -205,6 +218,9 @@ int hook_QR2Startup(u32 id) {
     qr2_register_keyA(0x65, "ev");
     qr2_register_keyA(0x66, "eb");
     qr2_register_keyA(0x67, "p");
+    qr2_register_keyA(0x68, "em_retro");
+    qr2_register_keyA(0x69, "em_custom");
+    qr2_register_keyA(0x6a, "em_vanilla");
 
     hasQR2Initialized = true;
 
@@ -219,8 +235,8 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
 
     if (basicFields && numBasicFields > 0) {
         newNumFields = numBasicFields;
-        if (newNumFields > 60)
-            newNumFields = 60;
+        if (newNumFields > 59)
+            newNumFields = 59;
         for (int i = 0; i < newNumFields; i++) {
             newFields[i] = basicFields[i];
         }
@@ -228,17 +244,24 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
 
     bool hasEV = false;
     bool hasEB = false;
+    bool hasEM[3] = {false, false, false};
     for (int i = 0; i < newNumFields; i++) {
         if (newFields[i] == 0x65)
             hasEV = true;
         if (newFields[i] == 0x66)
             hasEB = true;
+        if (newFields[i] >= 0x68 && newFields[i] <= 0x6a)
+            hasEM[newFields[i] - 0x68] = true;
     }
 
     if (!hasEV)
         newFields[newNumFields++] = 0x65;
     if (!hasEB)
         newFields[newNumFields++] = 0x66;
+    for (int i = 0; i < 3; i++) {
+        if (!hasEM[i])
+            newFields[newNumFields++] = 0x68 + i;
+    }
 
     char expandedFilter[0x100];
     const char *updatedServerFilter = GetCompetitiveServerFilter(serverFilter, expandedFilter, sizeof(expandedFilter));

@@ -7,6 +7,7 @@
 #include <Network/GPReport.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/Comp/CompMode.hpp>
 #include <Network/PulSELECT.hpp>
 #include <Settings/Settings.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -71,6 +72,7 @@ void BeforeSELECTSend(RKNet::PacketHolder<PulSELECT> *packetHolder, PulSELECT *s
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     src->vr = license.vr.points;
     src->br = license.br.points;
+    Comp::FillSELECT(*src);
     packetHolder->Copy(src, len);
 }
 kmCall(0x80661040, BeforeSELECTSend);
@@ -87,6 +89,9 @@ static void AfterSELECTReception(PulSELECT *unused, PulSELECT *src, u32 len) {
     if (holder == nullptr || holder->packetSize != sizeof(PulSELECT)) {
         src->vr = 0;
         src->br = 0;
+        src->compRating = 0;
+        src->compVote = 0;
+        src->compFormat = Comp::FORMAT_NONE;
     }
     if (holder != nullptr && holder->packetSize == sizeof(RKNet::SELECTPacket)) {
         const u16 pulWinning = CupsConfig::ConvertTrack_RealIdToPulsarId(static_cast<CourseId>(src->winningCourse));
@@ -182,6 +187,7 @@ static void AfterSELECTReception(PulSELECT *unused, PulSELECT *src, u32 len) {
     if (holder != nullptr && holder->packetSize >= sizeof(PulSELECT))
         FroomCPUs::ReadSELECT(src->cpuRoster, aid);
     memcpy(&dest, src, sizeof(PulSELECT));
+    Comp::ReceiveSELECT(aid, dest);
     memcpy(UI::remoteTransmission[aid], src->transmission, sizeof(src->transmission));
 }
 kmCall(0x80661130, AfterSELECTReception);
@@ -538,6 +544,9 @@ void InitPatch() {
         cur.pulWinningTrack = 0xff;
         cur.vr = 0;
         cur.br = 0;
+        cur.compRating = 0;
+        cur.compVote = 0;
+        cur.compFormat = Comp::FORMAT_NONE;
         cur.acVerifyTag = 0;
         reinterpret_cast<RKNet::SELECTHandler *>(select)->ResetPacket(select->receivedPackets[aid]);
     }

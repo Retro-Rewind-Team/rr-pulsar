@@ -7,6 +7,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/RKNet/ROOM.hpp>
 #include <GlobalFunction.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -149,6 +150,9 @@ public:
     }
 
     static bool IsActivated() {
+        // Competitive teams run in a public room with a public race scenario
+        if (Comp::IsCompTeamFormat())
+            return true;
         const RacedataSettings &settings = Racedata::sInstance->menusScenario.settings;
         if (settings.gamemode == MODE_VS_RACE) {
             return settings.modeFlags & TEAM_MODE_FLAG;
