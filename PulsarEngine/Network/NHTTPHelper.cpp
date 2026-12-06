@@ -28,11 +28,15 @@ void NHTTPFree(void *ptr) {
 kmBranch(0x800ed69c, NHTTPAlloc);
 kmBranch(0x800ed6b4, NHTTPFree);
 
-bool PrepareNHTTPRequest() {
-    if (s_activeRequestCount != 0)
-        return true;
+static s32 StartNHTTPIfStopped(void *alloc, void *free, u32 priority) {
+    if (NHTTPi_GetSystemInfoP()->isStarted)
+        return 0;
+    return NHTTPStartup(alloc, free, priority);
+}
+kmCall(0x800ecbf4, StartNHTTPIfStopped);
 
-    const s32 startupRet = NHTTPStartup(reinterpret_cast<void *>(&NHTTPAlloc), reinterpret_cast<void *>(&NHTTPFree), 0x11);
+bool PrepareNHTTPRequest() {
+    const s32 startupRet = StartNHTTPIfStopped(reinterpret_cast<void *>(&NHTTPAlloc), reinterpret_cast<void *>(&NHTTPFree), 0x11);
     if (startupRet < 0)
         return false;
 

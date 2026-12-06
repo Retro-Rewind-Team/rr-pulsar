@@ -566,6 +566,7 @@ Patch_WiimmfiHook2 = 0x801d4efc
 GetBodyAll__5NHTTPFPQ25NHTTP3ResPPc = 0x801d937c
 GetResultCode__5NHTTPFPQ25NHTTP3Res = 0x801d93e4
 NHTTPStartup__FPvPvUi = 0x801d8d30
+NHTTPi_GetSystemInfoP__Fv = 0x801d9e94
 NHTTPCreateRequest = 0x801d8ff8
 NHTTPSetRootCADefault = 0x801d9738
 NHTTPSetVerifyOption = 0x801d9444
