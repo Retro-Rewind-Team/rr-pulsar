@@ -13,17 +13,6 @@
 namespace Pulsar {
 namespace Comp {
 
-struct Participant {
-    bool valid;
-    bool disconnected;
-    bool present;
-    s32 disconnectRace;
-    u16 score;
-    u16 disconnectPoints;
-    u16 firstRaceDisconnectPoints;
-    u32 cr;
-};
-
 static const u8 playersPerTeam[FORMAT_COUNT] = {1, 2, 3, 4, 6};
 
 static bool lobbyActive;
@@ -36,9 +25,9 @@ static u32 disconnectCount;
 static u8 localVote;
 static u8 format;
 static u8 votes[12];  // 0 while voting, format + 1, or FORMAT_COUNT + 1 once the timer ran out without a vote
-static u8 teams[12];
+u8 teams[12];
 static u32 ratings[12];
-static Participant participants[12];
+Participant participants[12];
 
 // The region is only set to a competitive one by the competitive mode buttons, and the friend room resets it
 bool IsCompModeActive() {
@@ -440,6 +429,7 @@ void OnPrepareRace() {
             continue;
         participants[aid].valid = true;
         participants[aid].cr = GetPlayerRating(aid);
+        memcpy(participants[aid].name, SectionMgr::sInstance->sectionParams->playerMiis.GetMii(player)->info.name, sizeof(participants[aid].name));
     }
 
     // The extended teams vote page sync matches the players by aid
@@ -578,6 +568,7 @@ void OnRaceResults(const RacedataScenario &scenario) {
         return;
     }
 
+    for (u8 aid = 0; aid < 12; ++aid) participants[aid].previousTotal = GetTotalScore(participants[aid]);
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     bool present[12] = {};
     for (u32 player = 0; player < scenario.playerCount; ++player) {

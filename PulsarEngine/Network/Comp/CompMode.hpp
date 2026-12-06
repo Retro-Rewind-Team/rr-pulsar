@@ -31,6 +31,22 @@ enum Format {
 static const u8 FORMAT_NONE = 0xFF;
 static const u32 FORMAT_VOTE_SECONDS = 15;
 
+struct Participant {
+    bool valid;
+    bool disconnected;
+    bool present;
+    s32 disconnectRace;
+    u16 score;
+    u16 disconnectPoints;
+    u16 firstRaceDisconnectPoints;
+    u16 previousTotal;
+    u32 cr;
+    wchar_t name[11];  // Kept for the team results rows once the player left
+};
+
+extern u8 teams[12];
+extern Participant participants[12];
+
 bool IsCompModeActive();
 CompRating::Mode GetCompMode();
 bool IsCompLobbyActive();

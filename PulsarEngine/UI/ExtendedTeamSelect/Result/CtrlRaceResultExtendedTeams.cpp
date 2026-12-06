@@ -43,8 +43,22 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
         }
     }
 
-    this->teamScore += Comp::GetMissingTeamScore(this->teamId);
-    this->currentScore += Comp::GetMissingTeamScore(this->teamId);
+    // Teammates who left the competitive GP keep a row with their score and disconnect points, past the player ids
+    if (Comp::IsCompLobbyActive()) {
+        for (u8 aid = 0; aid < 12 && playerCount < 6; aid++) {
+            const Comp::Participant &participant = Comp::participants[aid];
+            if (!participant.valid || !participant.disconnected || participant.present || Comp::teams[aid] != this->teamId)
+                continue;
+            this->players[playerCount].playerIdx = 12 + aid;
+            this->players[playerCount].battleScore = participant.score + participant.disconnectPoints;
+            this->players[playerCount].prevBattleScore = participant.previousTotal;
+            this->players[playerCount].prevBattleScoreFloat = participant.previousTotal;
+
+            this->currentScore += participant.previousTotal;
+            this->teamScore += participant.score + participant.disconnectPoints;
+            playerCount++;
+        }
+    }
 
     qsort(this->players, playerCount, sizeof(CtrlRaceResultTeam::Player), (int (*)(const void *, const void *))CtrlRaceResultTeam::ComparePlayers);
     for (int i = playerCount; i < 6; i++) {
@@ -61,6 +75,21 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
         } else {
             this->items[i].isHidden = false;
         }
+
+        if (this->players[i].playerIdx >= 12) {
+            Text::Info nameInfo;
+            nameInfo.strings[0] = Comp::participants[this->players[i].playerIdx - 12].name;
+            this->items[i].SetTextBoxMessage("mii_name", BMG_TEXT, &nameInfo);
+            this->items[i].SetPaneVisibility("chara_icon", false);
+            this->items[i].SetPaneVisibility("chara_icon_sha", false);
+            this->textInfo.intToPass[0] = this->players[i].prevBattleScore;
+            this->items[i].SetTextBoxMessage("pts", BMG_SCORE_PTS, &this->textInfo);
+            this->items[i].SetTextBoxMessage("point", BMG_SCORE_POINTS, &this->textInfo);
+            rank++;
+            continue;
+        }
+        this->items[i].SetPaneVisibility("chara_icon", true);
+        this->items[i].SetPaneVisibility("chara_icon_sha", true);
 
         const u8 playerId = this->players[i].playerIdx;
 
