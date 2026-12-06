@@ -461,5 +461,9 @@ void ExtendedTeamSelect::GetTeamColor(ExtendedTeamID team, u8 &r, u8 &g, u8 &b) 
     }
 }
 
+ExtendedTeamID ExtendedTeamSelect::GetTeamColorId(ExtendedTeamID team) {
+    return team < TEAM_COUNT ? teamColors[team] : team;
+}
+
 }  // namespace UI
 }  // namespace Pulsar
