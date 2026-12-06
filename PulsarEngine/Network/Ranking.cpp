@@ -24,6 +24,7 @@
 #include <hooks.hpp>
 #include <core/rvl/OS/OS.hpp>
 #include <include/c_string.h>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace Ranking {
@@ -591,6 +592,15 @@ asmFunc AsmHook_WFCMainOnActivateBadgeRefresh() {
 kmCall(0x8064bcd0, AsmHook_WFCMainOnActivateBadgeRefresh);
 
 static u8 GetOnlineRankingIcon(u8, u8) {
+    // Competitive badges replace every other badge and follow the CR of the current competitive mode
+    if (Comp::IsCompModeActive()) {
+        static const u32 thresholds[COMP_BADGE_LAST - COMP_BADGE_FIRST] = {2500, 5000, 7500, 10000, 12500, 15000, 20000};
+        const u32 cr = CompRating::GetRating(Comp::GetCompMode());
+        u8 badge = COMP_BADGE_FIRST;
+        while (badge < COMP_BADGE_LAST && cr >= thresholds[badge - COMP_BADGE_FIRST]) ++badge;
+        return badge;
+    }
+
     if (RKNet::USERHandler::sInstance != nullptr && RKNet::USERHandler::sInstance->isInitialized) {
         const u32 pid = GetCurrentLicensePID();
         const s32 badge = GetFetchedBadgeForPID(pid);
@@ -620,7 +630,7 @@ static u8 GetOnlineRankingIcon(u8, u8) {
 kmCall(0x806436a0, GetOnlineRankingIcon);
 
 static u8 GetNameRatingIcon(u8 wheelType, u8 starRating) {
-    if (starRating >= SPECIAL_BADGE_FIRST && starRating <= SPECIAL_BADGE_LAST) {
+    if (starRating >= SPECIAL_BADGE_FIRST && starRating <= COMP_BADGE_LAST) {
         return starRating;
     }
     return wheelType * 4 + starRating;
@@ -631,7 +641,7 @@ static void SetRaceNameBadgeMessage(LayoutUIControl *control, const char *paneNa
     if (control == nullptr)
         return;
 
-    if (bmgId >= UI::BMG_ONLINE_RANK_START + SPECIAL_BADGE_FIRST && bmgId <= UI::BMG_ONLINE_RANK_START + SPECIAL_BADGE_LAST) {
+    if (bmgId >= UI::BMG_ONLINE_RANK_START + SPECIAL_BADGE_FIRST && bmgId <= UI::BMG_ONLINE_RANK_START + COMP_BADGE_LAST) {
         const u32 badge = bmgId - UI::BMG_ONLINE_RANK_START;
         wchar_t badgeText[] = {static_cast<wchar_t>(0xF07C + badge), L'\0'};
         Text::Info badgeInfo;

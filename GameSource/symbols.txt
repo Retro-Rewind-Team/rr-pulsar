@@ -866,6 +866,8 @@ __vt__Q25Input16ControllerHolder = 0x808b2dd8
 SetController__Q25Input20RealControllerHolderFPCQ25Input10ControllerPUi = 0x80521554
 SetController__Q25Input20RealControllerHolderFPQ25Input10ControllerPv = 0x80521554
 StartMatching__Q25RKNet10ControllerFv = 0x80659044
+SetVoteMatchmakingSuspend__Q25RKNet10ControllerFv = 0x806568f0
+SetVoteMatchmakingUnsuspend__Q25RKNet10ControllerFv = 0x80656908
 EndGhostWriting__Q25Input20RealControllerHolderFv = 0x80521688
 __dt__Q25Input20RealControllerHolderFv = 0x805222f4
 __vt__Q25Input20RealControllerHolder = 0x808b2d90
@@ -1826,6 +1828,7 @@ FillVRControl__Q25Pages2VRFUiUiUiUcb = 0x8064ab08
 GetRuntimeTypeInfo__Q25Pages2VRCFv = 0x8064aea8
 
 #WFCConnect
+GetNextPage__Q25Pages10WFCConnectCFv = 0x806478c4
 AfterControlUpdate__Q25Pages10WFCConnectFv = 0x80646eb0
 OnDisconnect__Q25Pages10WFCConnectFv = 0x80647db8
 
@@ -1835,6 +1838,8 @@ __dt__Q25Pages11WFCMainMenuFv = 0x8064b850
 OnInit__Q25Pages11WFCMainMenuFv = 0x8064b910
 OnActivate__Q25Pages11WFCMainMenuFv = 0x8064bc90
 OnButtonSelect__Q25Pages11WFCMainMenuFR10PushButtonUi = 0x8064bf4c
+OnBackButtonClick__Q25Pages11WFCMainMenuFR18CtrlMenuBackButtonUi = 0x8064bee4
+OnBackPress__Q25Pages11WFCMainMenuFUi = 0x8064bfb8
 GetNextPage__Q25Pages11WFCMainMenuCFv = 0x8064d688
 GetRuntimeTypeInfo__Q25Pages11WFCMainMenuCFv = 0x8064d690
 OnRegionalButtonClick__Q25Pages11WFCMainMenuFR10PushButtonUi = 0x8064bdc4

@@ -7,6 +7,7 @@
 #include <MarioKartWii/UI/Section/SectionParams.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <PulsarSystem.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -108,6 +109,9 @@ kmCall(0x80663158, SetLegacyUserRatings);
 u32 GetPlayerRating(u8 aid, bool isBattle, u32 fallback) {
     if (aid >= 12)
         return fallback;
+    // Competitive rooms show CR in place of VR
+    if (Comp::IsCompModeActive())
+        return Comp::GetPlayerRating(aid);
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
     if (aid == controller.subs[controller.currentSub].localAid) {
         const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;

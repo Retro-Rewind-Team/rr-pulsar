@@ -21,6 +21,7 @@
 #include <Driver/CustomCharacters.hpp>
 #include <Dolphin/DolphinIOS.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/Comp/CompMode.hpp>
 #include <IO/RRFriend.hpp>
 #include <IO/RRRating.hpp>
 #include <hooks.hpp>
@@ -66,7 +67,7 @@ bool System::IsVanillaMode() const {
         return this->IsContext(PULSAR_VANILLAMODE);
 
     const bool isRegionalRoom = IsRegionalRoom();
-    return isRegionalRoom && (this->netMgr.region == Network::REGION_REGS);
+    return isRegionalRoom && (this->netMgr.region == Network::REGION_REGS || this->netMgr.region == Network::REGION_COMP_VANILLA);
 }
 
 static inline bool ShouldForceNandIoSaves() {
@@ -283,7 +284,7 @@ void System::UpdateContext() {
     bool isHAW = false;
     const bool isOfflineVS = IsOfflineVS();
     const bool isOfflineTeamVS = isOfflineVS && (racedataSettings.modeFlags & UI::ExtendedTeamManager::TEAM_MODE_FLAG);
-    bool isExtendedTeams = isOfflineTeamVS;
+    bool isExtendedTeams = isOfflineTeamVS || Comp::IsCompTeamFormat();
     const bool disableOfflineKO = isExtendedTeams && isOfflineVS;
     bool isKO = settings.GetSettingValue(Pulsar::Settings::SETTING_KOENABLED) == KOSETTING_ENABLED && isOfflineVS && !disableOfflineKO;
     bool isOTT = false;
@@ -296,7 +297,8 @@ void System::UpdateContext() {
     bool isKOFinal = settings.GetSettingValue(Pulsar::Settings::SETTING_KOFINAL) == KOSETTING_FINAL_ALWAYS && !disableOfflineKO;
     bool isCharRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_CHARSELECT) == CHARACTER_RESTRICT_ENABLED && isFroom;
     bool isVehicleRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_KARTSELECT) == VEHICLE_RESTRICT_ENABLED && isFroom;
-    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && (isNotPublic || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL
+      && (isNotPublic || (isRegionalRoom && (netMgr.region == Network::REGION_REGS || netMgr.region == Network::REGION_COMP_VANILLA)));
     bool isItemModeRandom = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_RANDOM && isNotPublic;
     bool isItemModeNone = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_NONE;
     bool isItemModeRain = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_ITEMRAIN;
@@ -306,12 +308,12 @@ void System::UpdateContext() {
     bool isTrackSelectionCts = settings.GetSettingValue(Pulsar::Settings::SETTING_TRACKSELECTION) == TRACKSELECTION_CTS && mode != MODE_PUBLIC_VS;
     bool isChangeCombo = settings.GetSettingValue(Pulsar::Settings::SETTING_OTTALLOWCHANGECOMBO) == OTTSETTING_COMBO_ENABLED;
     bool isItemBoxRespawnFast = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMBOXRESPAWN) == ITEMBOX_FASTRESPAWN;
-    bool isTransmissionInside =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
-    bool isTransmissionOutside =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
-    bool isTransmissionVanilla =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isTransmissionInside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE
+      && (isFroom || (isRegionalRoom && (netMgr.region == Network::REGION_REGS || netMgr.region == Network::REGION_COMP_VANILLA)));
+    bool isTransmissionOutside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE
+      && (isFroom || (isRegionalRoom && (netMgr.region == Network::REGION_REGS || netMgr.region == Network::REGION_COMP_VANILLA)));
+    bool isTransmissionVanilla = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA
+      && (isFroom || (isRegionalRoom && (netMgr.region == Network::REGION_REGS || netMgr.region == Network::REGION_COMP_VANILLA)));
     bool isAllItemsCanLand = settings.GetSettingValue(Pulsar::Settings::SETTING_ALLITEMSCANLAND) == ALLITEMSCANLAND_ENABLED;
     bool isVanillaMode = settings.GetSettingValue(Pulsar::Settings::SETTING_VANILLAMODE) == VANILLAMODE_ENABLED && isFroom;
     bool isMirrorMode = settings.GetSettingValue(Pulsar::Settings::SETTING_MIRROR) == MIRRORMODE_ENABLED && isFroom;
@@ -463,6 +465,7 @@ void System::UpdateContext() {
     if (isRegionalRoom) {
         switch (region) {
             case Network::REGION_RETROS:  // Regular retro tracks
+            case Network::REGION_COMP_RETRO:
                 this->context |= (1 << PULSAR_RETROS);
                 sInstance->context &= ~(1 << PULSAR_200_WW);
                 sInstance->context &= ~(1 << PULSAR_MODE_OTT);
@@ -501,6 +504,7 @@ void System::UpdateContext() {
                 break;
 
             case Network::REGION_CTS:  // CT (Custom Tracks)
+            case Network::REGION_COMP_CUSTOM:
                 this->context |= (1 << PULSAR_CTS);
                 sInstance->context &= ~(1 << PULSAR_200_WW);
                 sInstance->context &= ~(1 << PULSAR_MODE_OTT);
@@ -511,6 +515,7 @@ void System::UpdateContext() {
                 break;
 
             case Network::REGION_REGS:  // RT (Regular Tracks)
+            case Network::REGION_COMP_VANILLA:
                 ApplyVanillaModeRestrictions(this, true);
                 break;
 

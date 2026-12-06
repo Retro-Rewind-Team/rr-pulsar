@@ -5,6 +5,7 @@
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <PulsarSystem.hpp>
+#include <Network/Comp/CompMode.hpp>
 #include <core/nw4r/ut/Misc.hpp>
 
 namespace Pulsar {
@@ -163,7 +164,7 @@ static SectionLoadHook ClearPendingRaceOnSectionLoad(ClearPendingRace);
 static void TrackPendingRace() {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     const bool isRacing = controller != nullptr && Raceinfo::sInstance->stage == RACESTAGE_RACE && Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_VS
-      && controller->connectionState == RKNet::CONNECTIONSTATE_ROOM && !controller->shutdownScheduled;
+      && controller->connectionState == RKNet::CONNECTIONSTATE_ROOM && !controller->shutdownScheduled && !Comp::IsCompModeActive();
     if (!isRacing) {
         if (raceActive)
             ClearPendingRace();

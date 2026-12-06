@@ -655,9 +655,9 @@ PulsarId CupsConfig::RandomizeTrack() const {
     }
     if (isOnlineRoomActive && IsRegionalVSRoom()) {
         if (System::sInstance->netMgr.region == Network::REGION_RETROS || System::sInstance->netMgr.region == Network::REGION_OTT || System::sInstance->netMgr.region == Network::REGION_200
-          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN)
+          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN || System::sInstance->netMgr.region == Network::REGION_COMP_RETRO)
             retroSelection = TRACKSELECTION_RETROS;
-        if (System::sInstance->netMgr.region == Network::REGION_CTS)
+        if (System::sInstance->netMgr.region == Network::REGION_CTS || System::sInstance->netMgr.region == Network::REGION_COMP_CUSTOM)
             ctSelection = TRACKSELECTION_CTS;
     }
     if (retroSelection == TRACKSELECTION_RETROS && regsSelection != TRACKSELECTION_REGS && !isBattle)
@@ -705,9 +705,9 @@ PulsarCupId CupsConfig::GetNextCupId(PulsarCupId pulsarId, s32 direction) const 
     }
     if (isOnlineRoomActive && IsRegionalVSRoom()) {
         if (System::sInstance->netMgr.region == Network::REGION_RETROS || System::sInstance->netMgr.region == Network::REGION_OTT || System::sInstance->netMgr.region == Network::REGION_200
-          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN)
+          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN || System::sInstance->netMgr.region == Network::REGION_COMP_RETRO)
             retroSelection = TRACKSELECTION_RETROS;
-        if (System::sInstance->netMgr.region == Network::REGION_CTS)
+        if (System::sInstance->netMgr.region == Network::REGION_CTS || System::sInstance->netMgr.region == Network::REGION_COMP_CUSTOM)
             ctSelection = TRACKSELECTION_CTS;
     }
     if (retroSelection == TRACKSELECTION_RETROS && regsSelection != TRACKSELECTION_REGS && !isBattle) {

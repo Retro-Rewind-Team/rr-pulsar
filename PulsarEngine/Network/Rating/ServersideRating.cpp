@@ -22,6 +22,30 @@ void ReportRating(u32 vr, u32 br) {
     Report("wl:mkw_vrbr", report);
 }
 
+void ReportCompRating(CompRating::Mode mode, u32 cr) {
+    static const char *const modeNames[CompRating::MODE_COUNT] = {"rt", "ct", "vanilla"};
+    char report[sizeof("mode=vanilla|mmr=4294967295")];
+    snprintf(report, sizeof(report), "mode=%s|mmr=%u", modeNames[mode], cr);
+    Report("wl:mkw_mmr", report);
+}
+
+// The server only overwrites the local CR when it is higher, otherwise the local CR is reported back
+void SyncCompRatings(const u32 *serverRatings) {
+    // The server returns 100 for every mode when the pid has no CR entry yet
+    const bool hasEntry = serverRatings[CompRating::MODE_RETRO] != CompRating::minRating || serverRatings[CompRating::MODE_CUSTOM] != CompRating::minRating
+      || serverRatings[CompRating::MODE_VANILLA] != CompRating::minRating;
+    for (u32 i = 0; i < CompRating::MODE_COUNT; ++i) {
+        const CompRating::Mode mode = static_cast<CompRating::Mode>(i);
+        const u32 local = CompRating::GetRating(mode);
+        if (!hasEntry)
+            CompRating::SetRating(mode, CompRating::defaultRating);
+        else if (serverRatings[i] > local && serverRatings[i] <= CompRating::maxRating)
+            CompRating::SetRating(mode, serverRatings[i]);
+        else if (serverRatings[i] != local)
+            ReportCompRating(mode, local);
+    }
+}
+
 static void SaveAndReportRatings() {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
@@ -39,6 +63,8 @@ static void OnRatingReceived(s32 result, void *response, void *userdata) {
     NHTTP::Res *res = static_cast<NHTTP::Res *>(response);
     int status = -1;
     u32 vr = 0, br = 0;
+    u32 cr[CompRating::MODE_COUNT];
+    bool hasCR = false;
     if (result == 0 && res != nullptr) {
         const int code = NHTTP::GetResultCode(res);
         if (code == 404) {
@@ -48,8 +74,12 @@ static void OnRatingReceived(s32 result, void *response, void *userdata) {
             const int length = NHTTP::GetBodyAll(res, &body);
             Json::Value root, rating;
             if (length > 0 && Json::Parse(body, length, root) && Json::Find(root, "Rating", rating) && Json::Get(rating, "VR", vr) && Json::Get(rating, "BR", br) && vr <= RRRating::maxRating
-              && br <= RRRating::maxRating)
+              && br <= RRRating::maxRating) {
                 status = code;
+                Json::Value mmr;
+                hasCR = Json::Find(rating, "MMR", mmr) && Json::Get(mmr, "RetroTracks", cr[CompRating::MODE_RETRO]) && Json::Get(mmr, "CustomTracks", cr[CompRating::MODE_CUSTOM])
+                  && Json::Get(mmr, "Vanilla", cr[CompRating::MODE_VANILLA]);
+            }
         }
     }
     if (res != nullptr)
@@ -61,6 +91,8 @@ static void OnRatingReceived(s32 result, void *response, void *userdata) {
         if (request->response != nullptr) {
             request->response->vr = vr;
             request->response->br = br;
+            memcpy(request->response->cr, cr, sizeof(cr));
+            request->response->hasCR = hasCR;
             request->response->status = status;
         }
     }
@@ -115,6 +147,8 @@ void StoreRatingUponConnection(int profileId) {
         license.br.points = response.br;
     }
     ReportRating(license.vr.points, license.br.points);
+    if (response.hasCR)
+        SyncCompRatings(response.cr);
 }
 
 }  // namespace Network

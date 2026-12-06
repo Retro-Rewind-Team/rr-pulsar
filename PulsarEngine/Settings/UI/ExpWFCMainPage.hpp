@@ -21,16 +21,23 @@ public:
         this->onBattleClick.ptmf = &ExpWFCMain::OnBattleButtonClick;
         this->onLeaderboardClick.subject = this;
         this->onLeaderboardClick.ptmf = &ExpWFCMain::OnLeaderboardButtonClick;
+        this->onBackButtonClick.ptmf = &ExpWFCMain::ExtOnBackButtonClick;
+        this->onBackPress.ptmf = &ExpWFCMain::ExtOnBackPress;
         this->onButtonSelectHandler.ptmf = &ExpWFCMain::ExtOnButtonSelect;
 
         this->onStartPress.subject = this;
         this->onStartPress.ptmf = &ExpWFCMain::ExtOnStartPress;
     }
     void OnInit() override;
+    void OnActivate() override;
     void BeforeControlUpdate() override;
+    static void UpdatePlayerCountAndRank(LayoutUIControl &playerCount, LayoutUIControl &rankInfo);
+    static void ShowRankDetails(Page &page);
 
 private:
     void OnSettingsButtonClick(PushButton &pushButton, u32 r5);
+    void ExtOnBackButtonClick(CtrlMenuBackButton &backButton, u32 hudSlotId);
+    void ExtOnBackPress(u32 hudSlotId);
     void ExtOnButtonSelect(PushButton &pushButton, u32 hudSlotId);
     void OnMainButtonClick(PushButton &pushButton, u32 hudSlotId);
     void OnOtherButtonClick(PushButton &pushButton, u32 hudSlotId);
@@ -55,6 +62,7 @@ private:
 public:
     PulPageId topSettingsPage;
     static u32 lastClickedMainMenuButton;
+    static const u32 compButtonId = 9;
 };
 
 class ExpWFCModeSel : public Pages::WFCModeSelect {
@@ -63,6 +71,7 @@ public:
         this->onButtonSelectHandler.ptmf = &ExpWFCModeSel::OnModeButtonSelect;
         this->onModeButtonClickHandler.ptmf = &ExpWFCModeSel::OnModeButtonClick;
     }
+    PageId GetNextPage() const override;
     void OnInit() override;
     void BeforeControlUpdate() override;
     static void InitButton(ExpWFCModeSel &self);
@@ -72,6 +81,7 @@ public:
 public:
     void OnModeButtonSelect(PushButton &modeButton, u32 hudSlotId);  // 8064c718
     void OnModeButtonClick(PushButton &pushButton, u32 r5);
+    void ShowCompRating(u32 buttonId);
 
     PushButton ctButton;
     PushButton regButton;

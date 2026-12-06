@@ -155,6 +155,11 @@ struct PulSELECT : public RKNet::SELECTPacket {
     FroomCPUs::Roster cpuRoster;
     u32 vr;
     u32 br;
+    // Competitive mode: the sender's CR and format vote, then the host's decided format and teams (4 bits per aid)
+    u16 compRating;
+    u8 compVote;
+    u8 compFormat;
+    u8 compTeams[6];
 
     // Anti-cheat verification tag - proves sender has correct encryption key
     u32 acVerifyTag;  // Must be last encrypted field for alignment

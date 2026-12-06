@@ -38,6 +38,9 @@
 #include <UI/TransmissionSelect/TransmissionSelect.hpp>
 #include <UI/PracticeMode/TTPractice.hpp>
 #include <UI/VRLeaderboard/VRLeaderboard.hpp>
+#include <Network/UI/OnlineModeSelect.hpp>
+#include <Network/UI/Comp/CompModeUI.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -113,6 +116,8 @@ void ExpSection::CreatePulPages() {
             this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, PULPAGE_BADGESELECT);
+            if (Comp::IsFormatVoteActive())
+                this->CreateAndInitPage(*this, CompFormatVote::id);
             break;
 
         case SECTION_P1_WIFI_VS:  // 0x68
@@ -162,6 +167,9 @@ void ExpSection::CreatePulPages() {
             if (this->sectionId >= SECTION_SINGLE_P_FROM_MENU && this->sectionId <= SECTION_SINGLE_P_LIST_RACE_GHOST) {
                 this->CreateAndInitPage(*this, TTPractice::SelectPage::id);
                 this->CreateAndInitPage(*this, TTPractice::ConfirmPage::id);
+            }
+            if (this->sectionId >= SECTION_P1_WIFI && this->sectionId <= SECTION_P1_WIFI_FROM_FIND_FRIEND) {
+                this->CreateAndInitPage(*this, OnlineModeSelect::id);
             }
             break;
         case SECTION_LOCAL_MULTIPLAYER:  // 0x54
@@ -335,6 +343,12 @@ void ExpSection::CreateAndInitPage(ExpSection &self, u32 id) {
             break;
         case TTPractice::ConfirmPage::id:
             page = new TTPractice::ConfirmPage;
+            break;
+        case OnlineModeSelect::id:
+            page = new OnlineModeSelect;
+            break;
+        case CompFormatVote::id:
+            page = new CompFormatVote;
             break;
         default:
             page = self.CreatePageById(initId);

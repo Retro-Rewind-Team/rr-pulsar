@@ -28,7 +28,10 @@ enum MatchmakingRegion {
     REGION_BATTLE = 0x0E,
     REGION_BATTLE_ELIM = 0x0F,
     REGION_CTS = 0x14,
-    REGION_REGS = 0x15
+    REGION_REGS = 0x15,
+    REGION_COMP_RETRO = 0x16,
+    REGION_COMP_CUSTOM = 0x17,
+    REGION_COMP_VANILLA = 0x18
 };
 
 class Mgr {  // Manages network related stuff within Pulsar

@@ -27,6 +27,7 @@
 #include <Network/PacketExpansion.hpp>
 #include <runtimeWrite.hpp>
 #include <GlobalFunction.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -395,6 +396,17 @@ kmCall(0x805db1dc, RecvRoomPacket);
 
 void VotingVRPage_SetControlState(Pages::VR *_this, u32 idx, u32 playerId, Team team, u32 type, bool isLocalPlayer) {
     _this->FillVRControl(idx, playerId, team, type, isLocalPlayer);
+    // Competitive rooms show the CR with its own label
+    if (Comp::IsCompModeActive()) {
+        Pages::SELECTStageMgr *selectStageMgr = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();
+        Text::Info info;
+        info.intToPass[0] = Comp::GetPlayerRating(selectStageMgr->infos[playerId].aid);
+        LayoutUIControl &control = _this->vrControls[idx];
+        control.SetTextBoxMessage("point_2", 0x13f1, &info);
+        control.SetTextBoxMessage("point_sha_2", 0x13f1, &info);
+        control.SetTextBoxMessage("pts_2", BMG_COMP_CR);
+        control.SetTextBoxMessage("pts_sha_2", BMG_COMP_CR);
+    }
     if (ExtendedTeamManager::IsActivated()) {
         Pages::SELECTStageMgr *selectStageMgr = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();
         u8 aid = selectStageMgr->infos[idx].aid;
@@ -436,6 +448,7 @@ void SELECTStageMgr_PrepareRace(Pages::SELECTStageMgr *_this) {
         const bool isGuest = player > 0 && controller->aidsBelongingToPlayerIds[player - 1] == aid;
         Race::racePlayerSlots[player] = handler.receivedPackets[aid].reserved >> (isGuest ? 0 : 8);
     }
+    Comp::OnPrepareRace();
     if (ExtendedTeamManager::IsActivated()) {
         ExtendedTeamManager::sInstance->VotePageSync();
     }
@@ -596,6 +609,37 @@ kmCall(0x807f4f8c, CtrlRaceResult_InitPatchAnimation);
 void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 playerIdx, bool isTeamVS, int localPlayerCount) {
     _this->FillResult(playerIdx, isTeamVS, localPlayerCount);
 
+    // Competitive GPs show the new CR and its change instead of the GP points
+    if (Comp::HasFinalRatings() && playerIdx < 12) {
+        // The panes are sized for the GP points, so the text gets squeezed to fit when it is set. They grow to the left
+        // from their right edge before the text is set, the page fills its rows once per activation.
+        const char *panes[2] = {"point", "pts"};
+        for (u32 i = 0; i < 2; ++i) {
+            nw4r::lyt::Pane *pane = _this->layout.GetPaneByName(panes[i]);
+            const float extra = pane->size.x;
+            pane->size.x += extra;
+            pane->trans.x -= extra * (1.0f - static_cast<float>(pane->origin % 3) * 0.5f);
+        }
+        nw4r::lyt::Pane *point = _this->layout.GetPaneByName("point");
+        point->scale.x *= 0.85f;
+        point->scale.z *= 0.85f;
+        // The smaller name moves left into the gap after the Mii icon so it stays clear of the wider rating
+        nw4r::lyt::Pane *name = _this->layout.GetPaneByName("mii_name");
+        name->scale.x *= 0.8f;
+        name->scale.z *= 0.8f;
+        name->trans.x -= name->size.x * 0.15f;
+
+        const u8 aid = RKNet::Controller::sInstance->aidsBelongingToPlayerIds[playerIdx];
+        Text::Info info;
+        info.intToPass[0] = Comp::GetNewRating(aid);
+        _this->SetTextBoxMessage("point", 0x522, &info);
+        wchar_t change[16];
+        swprintf(change, 16, L"%+d", Comp::GetRatingChange(aid));
+        Text::Info changeInfo;
+        changeInfo.strings[0] = change;
+        _this->SetTextBoxMessage("pts", BMG_TEXT, &changeInfo);
+    }
+
     if (FroomCPUs::IsCPU(playerIdx)) {
         const CharacterId character = Racedata::sInstance->racesScenario.players[playerIdx].characterId;
         _this->SetPicturePane("chara_icon", GetCharacterIconPaneName(character));
@@ -605,7 +649,8 @@ void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 
     }
 
     if (ExtendedTeamManager::IsActivated()) {
-        nw4r::lyt::Pane *pane, *pane2;
+        nw4r::lyt::Pane *pane;
+        nw4r::lyt::Pane *pane2 = nullptr;
         nw4r::lyt::Material *mat;
 
         if (Racedata::sInstance->racesScenario.players[playerIdx].playerType == PLAYER_REAL_LOCAL) {

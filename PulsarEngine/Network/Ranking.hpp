@@ -13,6 +13,8 @@ static const u8 NORMAL_RANKING_BADGE = 0;
 static const u8 SPECIAL_BADGE_FIRST = 10;
 static const u8 SPECIAL_BADGE_LAST = 17;
 static const u32 SPECIAL_BADGE_COUNT = SPECIAL_BADGE_LAST - SPECIAL_BADGE_FIRST + 1;
+static const u8 COMP_BADGE_FIRST = 18;
+static const u8 COMP_BADGE_LAST = 25;
 
 int GetCurrentLicenseRankVS();
 int GetCurrentLicenseScore();

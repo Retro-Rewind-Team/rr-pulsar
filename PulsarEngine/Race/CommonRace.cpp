@@ -4,6 +4,7 @@
 #include <Gamemodes/KO/KOMgr.hpp>
 #include <Gamemodes/LapKO/LapKOMgr.hpp>
 #include <Network/FroomCPUs.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 // For hooks which are shared by different things
@@ -28,6 +29,7 @@ void UpdatePoints(RacedataScenario &scenario) {
         }
     }
     scenario.UpdatePoints();
+    Comp::OnRaceResults(scenario);
     FroomCPUs::SaveResults();
     racedata->menusScenario.settings.gametype = oldType;
 }
