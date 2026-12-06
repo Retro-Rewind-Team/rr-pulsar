@@ -28,6 +28,8 @@
 namespace Pulsar {
 namespace Ranking {
 
+static const char *BADGE_URL = "http://rwfc.net/api/badges/all";
+
 struct BadgeRequestCtx {
     u32 generation;
     u32 pid;

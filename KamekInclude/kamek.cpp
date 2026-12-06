@@ -12,6 +12,10 @@ void DoFuncsHook::Init(void *f, Invoker inv, DoFuncsHook **prev) {
     *prev = this;
 }
 
+void DoFuncsHook::Invoke0(void *f, void *, void *, void *) {
+    reinterpret_cast<void (*)()>(f)();
+}
+
 void DoFuncsHook::Exec(DoFuncsHook *first, void *a1, void *a2, void *a3) {
     for (DoFuncsHook *p = first; p; p = p->next) {
         p->invoker(p->funcPtr, a1, a2, a3);

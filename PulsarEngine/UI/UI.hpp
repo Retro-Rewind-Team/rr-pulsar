@@ -380,10 +380,10 @@ enum BMG {
     BMG_TT_PRACTICE_REPLAYSPEED = 0x6980,
 };
 
-const char controlFolder[] = "control";
-const char buttonFolder[] = "button";
-const char raceFolder[] = "game_image";
-const char bgFolder[] = "bg";
+extern const char controlFolder[];
+extern const char buttonFolder[];
+extern const char raceFolder[];
+extern const char bgFolder[];
 
 }  // namespace UI
 }  // namespace Pulsar

@@ -6,6 +6,9 @@
 namespace Pulsar {
 namespace RRFriend {
 
+static const char folder[] = "/RRFriend";
+static const char path[] = "/RRFriend/RRFriend.pul";
+
 static IO *friendIO;
 OS::Mutex friendMutex;
 static Roster *rosterBuffer;
