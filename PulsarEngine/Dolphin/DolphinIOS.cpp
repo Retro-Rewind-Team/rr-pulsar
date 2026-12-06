@@ -124,6 +124,55 @@ bool ResetDiscord() {
     return IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_DOLPHIN_DISCORD_RESET, 0, 0, nullptr) >= 0;
 }
 
+bool IsWiiCompiled() {
+    static bool s_checked = false;
+    static bool s_isWiiCompiled = false;
+    if (!s_checked) {
+        s_checked = true;
+        char version[64];
+        memset(version, 0, sizeof(version));
+        s_isWiiCompiled = IsEmulator() && GetVersion(version, sizeof(version)) && strncmp(version, "WiiCompiled", 11) == 0;
+    }
+    return s_isWiiCompiled;
+}
+
+bool SetDiscordJoin(const char *partyId, const char *secret) {
+    if (!IsWiiCompiled() || OpenDolphin() < 0) {
+        return false;
+    }
+
+    IOS::IOCtlvRequest request[2];
+    request[0].address = const_cast<char *>(partyId);
+    request[0].size = strlen(partyId) + 1;
+    request[1].address = const_cast<char *>(secret);
+    request[1].size = strlen(secret) + 1;
+
+    return IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_WIICOMPILED_DISCORD_SET_JOIN, 2, 0, request) >= 0;
+}
+
+bool TakeDiscordJoin(char *secret, u32 length, u32 waitMilliseconds) {
+    if (length == 0) {
+        return false;
+    }
+    secret[0] = '\0';
+    if (!IsWiiCompiled() || OpenDolphin() < 0) {
+        return false;
+    }
+
+    IOS::IOCtlvRequest request[2];
+    request[0].address = &waitMilliseconds;
+    request[0].size = sizeof(u32);
+    request[1].address = secret;
+    request[1].size = length;
+
+    if (IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_WIICOMPILED_DISCORD_TAKE_JOIN, 1, 1, request) < 0) {
+        secret[0] = '\0';
+        return false;
+    }
+    secret[length - 1] = '\0';
+    return true;
+}
+
 bool GetSystemTime(u64 &systemTime) {
     if (OpenDolphin() < 0) {
         return false;

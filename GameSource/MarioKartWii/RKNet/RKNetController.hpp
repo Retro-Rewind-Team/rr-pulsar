@@ -49,7 +49,7 @@ struct StatusData {  // http://wiki.tockdom.com/wiki/MKWii_Network_Protocol/Serv
 };
 struct Friend {
     StatusData statusData;  // 8 bytes, see
-    u8 unknown_0x8;
+    u8 dwcStatus;  // 0x8
     bool hasAddedBack;  // 0x9
     u8 unknown_0xa[2];
 };  // total size 0xC
@@ -138,9 +138,9 @@ this class is used to generate a DWC matchKey,
 by first making an evaluation string ev >= (rating - 2936[group]) and ev <= (rating + 2934[group])
 and a string rk = 'mode' and evaluationString and p = int
 */
-static char mode[0x7e];  // 809c1fd8 'vs' for example, used as keyValue
-static char evaluationString[0x7e];  // 809c2058
-static char matchmakingFilter[0x7e];  // 809c1f58 the full string
+extern char mode[0x7e];  // 809c1fd8 'vs' for example, used as keyValue
+extern char evaluationString[0x7e];  // 809c2058
+extern char matchmakingFilter[0x7e];  // 809c1f58 the full string
 void GPReverseBuddiesListCallback(GP::Connection *connection, GP::GetReverseBuddiesListResponseArg *arg, Controller *self);  // 8065a8d4
 void SetGPError(GP::Result badResult);  // 8065a974
 struct RatingRangeMaker {
@@ -278,7 +278,7 @@ private:  // because it's modified in pulsar
     u8 padding[3];  // 0x25e1
 public:
     StatusData localStatusData;  // 0x25e4 8 bytes, see http://wiki.tockdom.com/wiki/MKWii_Network_Protocol/Server/gpcm.gs.nintendowifi.net#locstring
-    Friend friends[30];  // 0x25ec
+    u8 originalFriendStorage[0x2754 - 0x25ec];  // 0x25ec keeps the following members at their stock offsets
     bool friendsListIsChanged;  // 0x2754 true if unprocessed changes have happeend
     bool shutdownScheduled;  // 0x2755 will cause shutdown of wifi connection on next run of the main loop if true
     bool friendStatusUpdateScheduled;  // 0x2756 if true, the main loop will update all friend statuses on the next iteration
@@ -300,10 +300,11 @@ public:
     u64 selectTime350DivTime3B0[12];  // 0x2960
     u32 biggestRH1Timer;  // 0x29c0
     u8 unknown_0x29c4[4];
+    Friend friends[120];  // 0x29c8
 
     static u32 *splitRACEPointersBufferSizes;  // 8089a194 same order as split packets header, raceHeader1, raceHeader2, select, 2 * racedata, user, 2 * item, event,
 };
-size_assert(Controller, 0x29c8);
+size_assert(Controller, 0x2f68);
 
 }  // namespace RKNet
 #endif

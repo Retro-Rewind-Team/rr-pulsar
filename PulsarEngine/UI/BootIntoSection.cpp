@@ -6,6 +6,7 @@
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <MarioKartWii/System/NdevArgsExtractor.hpp>
 #include <Settings/Settings.hpp>
+#include <Extra/DiscordInvite.hpp>
 
 namespace Pulsar {
 static u16 controllerOnStrap = 0x0;
@@ -50,6 +51,18 @@ SectionId BootIntoSection(const NdevArgsExtractor &extractor) {
             if (licenseMgr->createID.miiId != 0) {
                 section = SECTION_P1_WIFI;
                 license = bootSetting - 1;
+            }
+        }
+    }
+    // Accepting a Discord invite while the game was closed boots online like the setting does,
+    // using the boot license or else the first license there is.
+    if (Discord::Invite::TakeBootJoin() && section == SECTION_NONE) {
+        const RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
+        for (u8 idx = 0; idx < 4; ++idx) {
+            if (rksysMgr->CheckLicenseMagic(idx) && rksysMgr->licenses[idx].createID.miiId != 0) {
+                section = SECTION_P1_WIFI;
+                license = idx;
+                break;
             }
         }
     }

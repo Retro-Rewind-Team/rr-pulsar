@@ -53,6 +53,7 @@ public:
     static void RandomizeTeamColors();
     static void ResetTeamColors();
     static void GetTeamColor(ExtendedTeamID team, u8 &r, u8 &g, u8 &b);
+    static ExtendedTeamID GetTeamColorId(ExtendedTeamID team);
 
 private:
     PtmfHolder_1A<ExtendedTeamSelect, void, u32> onFrontPressHandler;

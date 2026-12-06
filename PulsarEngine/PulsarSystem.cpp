@@ -21,6 +21,7 @@
 #include <Driver/CustomCharacters.hpp>
 #include <Dolphin/DolphinIOS.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <IO/RRFriend.hpp>
 #include <IO/RRRating.hpp>
 #include <hooks.hpp>
 #include <GlobalFunction.hpp>
@@ -242,6 +243,7 @@ void System::InitIO(IOType type) const {
     char ghostPath[IOS::ipcMaxPath];
     snprintf(ghostPath, IOS::ipcMaxPath, "%s%s", modFolder, "/Ghosts");
     io->CreateFolder(ghostPath);
+    RRFriend::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
     RRRating::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
 }
 #pragma suppress_warnings reset
@@ -630,7 +632,7 @@ BootHook RemoveESRBHook(removeESRB, 0);
 kmWrite32(0x800017D0, 0x0A);
 
 // Retro Rewind Internal Version
-kmWrite32(0x800017D4, 6135);
+kmWrite32(0x800017D4, 614);
 
 const char System::pulsarString[] = "/Pulsar";
 const char System::CommonAssets[] = "/CommonAssets.szs";

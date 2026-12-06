@@ -52,6 +52,8 @@ size_assert(FriendReceiver, 0x80);
 class FriendListEntry {
     FriendListEntry();  // 805d1f38
     ~FriendListEntry();  // 805d1f80
+
+public:
     u64 friendCode;
     Friend friendInfo;  // 0x8
     u32 friendStatus;  // 0x1d0 bitfield 1 is friend, 2 = hosting a room, other values unknown (is in a WW etc...?)
@@ -60,6 +62,7 @@ class FriendListEntry {
 size_assert(FriendListEntry, 0x1d8);
 
 class FriendList {
+public:
     FriendList();  // 805d1e84
     ~FriendList();  // 805d2040
     void Init();  // 805d20a4
@@ -77,6 +80,7 @@ class FriendList {
     void SaveToRKSYS();  // 805d21b4
     bool IsUpdated();  // 805d294c
     void UpdateKeyController();  // 805d2968
+    void StartReceiver();  // 805d29dc fetches the data of newly added friends, which show as "?" until then
     void UpdateStatuses();  // 805d2a50
     void UpdateFriendData(u32 aid);  // 805d2d44 copies/updates entry using USER packet of aid if aid is a friend
 

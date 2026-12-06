@@ -19,6 +19,11 @@ namespace Pulsar {
 namespace Sound {
 using namespace nw4r;
 
+const char wifilobbyMusicFile[] = "/sound/strm/wifi_lobby_bg.brstm";
+const char wifiMusicFile[] = "/sound/strm/wifi_globe_bg.brstm";
+const char offlineMusicFile[] = "/sound/strm/offline_bg.brstm";
+const char titleMusicFile[] = "/sound/strm/title_bg.brstm";
+
 static float GetVolumeScale(Pulsar::Settings::SettingId id) {
     return 1.0f - Settings::Mgr::Get().GetSettingValue(id) / static_cast<float>(VOLUME_STEP_COUNT);
 }

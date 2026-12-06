@@ -13,8 +13,6 @@ class IO;
 
 namespace RRRating {
 
-const char folder[] = "/RRRating";
-const char path[] = "/RRRating/RRRating.pul";
 const u32 magic = 0x52525254;  // RRRT
 const u16 version = 2;
 const u16 capacity = 100;

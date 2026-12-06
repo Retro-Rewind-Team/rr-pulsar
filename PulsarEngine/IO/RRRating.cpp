@@ -10,6 +10,9 @@
 namespace Pulsar {
 namespace RRRating {
 
+static const char folder[] = "/RRRating";
+static const char path[] = "/RRRating/RRRating.pul";
+
 IO *ratingIO;
 OS::Mutex ratingMutex;
 bool checkedPendingRace;

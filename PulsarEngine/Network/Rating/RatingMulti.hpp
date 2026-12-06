@@ -8,12 +8,6 @@
 namespace Pulsar {
 namespace Network {
 
-#ifdef BETA
-const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=beta";
-#else
-const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=stable";
-#endif
-
 extern float ratingMultiplier;
 extern u32 loginGeneration;
 extern DWC::LoginCallback originalLoginCallback;
