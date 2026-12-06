@@ -1225,6 +1225,8 @@ RequestGetGhostFromLicense__14RKSYSRequesterFUi14GhostGroupTypeUc8CourseIdb = 0x
 RequestDLdGhost__14RKSYSRequesterFUiUi8CourseIdb = 0x80621c3c
 RequestBestTimeGhost__14RKSYSRequesterFUiUiUi8CourseIdb = 0x80621c78
 HandleAllRequests__14RKSYSRequesterFv = 0x806211dc
+CheckRequests__14RKSYSRequesterFv = 0x806212fc
+RequestSaveLicense__14RKSYSRequesterFv = 0x806213e4
 
 #SectionMgr
 LoadSection__10SectionMgrFv = 0x80634fbc
@@ -2586,7 +2588,18 @@ sInstance__Q25RKNet9FriendMgr = 0x809c2110
 CreateFriendCode__Q25RKNet9FriendMgrCFv = 0x80663618
 GetFriendIdx__Q25RKNet9FriendMgrCFRCUx = 0x806637fc
 IsAvailable__Q25RKNet9FriendMgrCFv = 0x8066374c
-CheckFriendCode__Q25RKNet9FriendMgrCFRCUx = 0x80663618
+CheckFriendCode__Q25RKNet9FriendMgrCFRCUx = 0x806637c4
+GetFriendCodeLicenseIdx__Q25RKNet9FriendMgrCFRCUx = 0x80663874
+
+#FriendList
+SaveToRKSYS__10FriendListFv = 0x805d21b4
+AddFriend__10FriendListFRCUx = 0x805d255c
+GetFriendIdx__10FriendListFRCUx = 0x805d2778
+GetFriendStatus__10FriendListCFUi = 0x805d28c8
+IsUpdated__10FriendListFv = 0x805d294c
+UpdateKeyController__10FriendListFv = 0x805d2968
+StartReceiver__10FriendListFv = 0x805d29dc
+UpdateStatuses__10FriendListFv = 0x805d2a50
 
 saveFcAndCountryHookExit__Fv = 0x806513e4
 saveFcAndCountryInLiveHookExit__Fv = 0x8060a2b4

@@ -62,6 +62,7 @@ public:
 size_assert(FriendListEntry, 0x1d8);
 
 class FriendList {
+public:
     FriendList();  // 805d1e84
     ~FriendList();  // 805d2040
     void Init();  // 805d20a4
@@ -79,6 +80,7 @@ class FriendList {
     void SaveToRKSYS();  // 805d21b4
     bool IsUpdated();  // 805d294c
     void UpdateKeyController();  // 805d2968
+    void StartReceiver();  // 805d29dc fetches the data of newly added friends, which show as "?" until then
     void UpdateStatuses();  // 805d2a50
     void UpdateFriendData(u32 aid);  // 805d2d44 copies/updates entry using USER packet of aid if aid is a friend
 

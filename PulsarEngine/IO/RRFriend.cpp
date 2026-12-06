@@ -126,7 +126,7 @@ static void LoadFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData 
 kmCall(0x806633e4, LoadFriendTokens);
 kmCall(0x8066342c, LoadFriendTokens);
 
-static void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
+void SaveFriendTokens(DWC::AccFriendData *dest, const DWC::AccFriendData *src, u32 size) {
     memcpy(dest, src, size);
     const u32 licenseId = RKSYS::Mgr::sInstance->curLicenseId;
     if (friendIO != nullptr) {
