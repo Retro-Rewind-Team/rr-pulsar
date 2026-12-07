@@ -80,6 +80,16 @@ kmWrite32(0x8083edc4, 0x38c00016);
 kmWrite32(0x8052F564, 0x60000000);
 kmWrite32(0x8072627C, 0x38600001);
 kmWrite32(0x80590670, 0x70030003);
+
+// Give CPUs the human drift turn blend and bike lean input.
+kmWrite32(0x8057AADC, 0x4800000C);
+kmWrite32(0x80587E60, 0x4800000C);
+
+// Lower End Drift Curvature Threshold
+static bool IsCpuDriftCornerHeld(float curvature) {
+    return curvature >= 0.15f || curvature <= -0.15f;
+}
+kmCall(0x8073B9F8, IsCpuDriftCornerHeld);
 #endif
 
 }  // namespace Race
