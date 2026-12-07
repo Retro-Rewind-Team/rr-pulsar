@@ -8,9 +8,6 @@ extern u32 PredictionHook;
 extern u32 ItemRainOnlineFixHook;
 extern u32 BloomHook;
 extern u8 FontRename;
-extern u8 RaceRename;
-extern u8 CommonRename;
-extern u8 AwardRename;
 
 namespace RetroRewind {
 class System : public Pulsar::System {

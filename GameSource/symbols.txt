@@ -2660,9 +2660,6 @@ gpiAppendStringToBuffer__2GPFPPQ22GP10ConnectionPQ22GP7IBufferPCc = 0x800ff014
 
 #Language
 FontRename = 0x808904B2
-RaceRename = 0x80897ddf
-CommonRename = 0x80890491
-AwardRename = 0x80897dee
 
 #Characters
 
