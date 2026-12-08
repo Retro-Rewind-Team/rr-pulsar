@@ -68,9 +68,16 @@ u32 GetPlayerRating(u8 aid) {
 
 // Competitive rooms only close once they are full, which also keeps matchmaking going without a time limit.
 // A started lobby always stays closed, even after disconnects.
+static u32 fullFrames;
 static void CloseCompRoomAtFull(RKNet::Controller *controller) {
-    if (IsCompModeActive() && !lobbyActive && controller->subs[controller->currentSub].playerCount < PLAYER_COUNT)
-        return;
+    if (IsCompModeActive() && !lobbyActive) {
+        if (controller->subs[controller->currentSub].playerCount < PLAYER_COUNT) {
+            fullFrames = 0;
+            return;
+        }
+        if (++fullFrames < 300)
+            return;
+    }
     controller->SetVoteMatchmakingSuspend();
 }
 kmCall(0x80663e64, CloseCompRoomAtFull);
@@ -90,6 +97,7 @@ SectionId SetCompToPrivateLobby(SectionId id) {
     if (id == SECTION_P1_WIFI_VS_VOTING) {
         if (!lobbyActive) {
             lobbyActive = true;
+            fullFrames = 0;
             gpFinished = false;
             ratingApplied = false;
             voteTimedOut = false;
