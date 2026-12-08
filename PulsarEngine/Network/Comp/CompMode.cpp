@@ -301,6 +301,13 @@ static void AssignTeams(const RKNet::ControllerSub &sub) {
     u32 totals[UI::TEAM_COUNT] = {};
     u32 sizes[UI::TEAM_COUNT] = {};
     Random random;
+    u8 colors[UI::TEAM_COUNT] = {0, 1, 2, 3, 4, 5};
+    for (u32 i = UI::TEAM_COUNT; i > 1; --i) {
+        const u32 other = random.NextLimited(i);
+        const u8 color = colors[i - 1];
+        colors[i - 1] = colors[other];
+        colors[other] = color;
+    }
     for (u32 i = 0; i < count; ++i) {
         u32 best = teamCount;
         u32 tied = 0;
@@ -314,7 +321,7 @@ static void AssignTeams(const RKNet::ControllerSub &sub) {
                 best = team;
             }
         }
-        teams[aids[i]] = best;
+        teams[aids[i]] = colors[best];
         totals[best] += GetPlayerRating(aids[i]);
         ++sizes[best];
     }
