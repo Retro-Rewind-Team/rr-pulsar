@@ -15,11 +15,12 @@ namespace UI {
 class VRLeaderboardPage : public Page {
 public:
     static const PulPageId id = PULPAGE_VRLEADERBOARD;
-
     static const int kRowsPerPage = 10;
     static const int kPagesPerAPIFetch = 5;
     static const int kPageCount = 50;
     static const int kMaxEntries = kRowsPerPage * kPagesPerAPIFetch;
+    static const u32 kWorkBufSize = 0x20000;
+    static const u32 kRequestTimeoutMs = 45000;
 
     VRLeaderboardPage();
     ~VRLeaderboardPage() override;
@@ -32,17 +33,13 @@ public:
     void OnUpdate() override;
 
 private:
-    void OnBackPress(u32 hudSlotId);
-    void OnBackButtonClick(PushButton &button, u32 hudSlotId);
-    void ResetRowsToLoading();
-    void ApplyResults();
-    void ApplyError();
-
     enum FetchState {
-        FETCH_IDLE = 0,
-        FETCH_REQUESTING = 1,
-        FETCH_READY = 2,
-        FETCH_ERROR = 3,
+        FETCH_PENDING,
+        FETCH_REQUESTING,
+        FETCH_RECEIVED,
+        FETCH_FAILED,
+        FETCH_SHOWN,
+        FETCH_ERROR_SHOWN,
     };
 
     struct Entry {
@@ -53,20 +50,36 @@ private:
         u64 friendCode;
     };
 
+    static void CopyMiiName(Entry &entry);
+    static int ParseResponse(const char *json);
     static void OnLeaderboardReceived(s32 result, void *response, void *userdata);
-    static void StartFetch(VRLeaderboardPage *page);
-    static int ParseResponse(const char *json, Entry *outEntries, int maxEntries);
-    static void OverrideOwnMiiData(Entry *entries, int entryCount, u64 ownFriendCode);
+    static void StartFetch(u32 apiPage);
 
     static FetchState s_fetchState;
-    static bool s_hasApplied;
     static Entry *s_entries;
+    static int s_entryCount;
+    static u32 s_apiPage;
+    static u64 s_ownFriendCode;
+    static u32 s_entrySoundCount;
+
+    // The work buffer belongs to NHTTP until the callback runs, so a new request waits for the
+    // previous one to finish. Bumping the generation makes that late callback get ignored.
+    static u32 s_requestGeneration;
+    static bool s_requestInFlight;
+    static u64 s_requestStartTime;
+    static void *s_requestWorkBuf;
+    static char s_requestUrl[64];
+
+    void OnBackPress(u32 hudSlotId);
+    void OnBackButtonClick(PushButton &button, u32 hudSlotId);
+    void RequestCurPage();
+    void ShowMessage(const wchar_t *bottomMessage, const wchar_t *rowMessage);
+    void ShowResults();
 
     CtrlMenuPageTitleText *titleText;
     CtrlMenuInstructionText *bottomText;
     CtrlMenuBackButton *backButton;
     LayoutUIControl *rows[kRowsPerPage];
-
     MiiGroup *miiGroup;
 
     ControlsManipulatorManager *controlsManipulatorManager;
@@ -74,7 +87,6 @@ private:
     PtmfHolder_1A<VRLeaderboardPage, void, u32> onBackPressHandler;
 
     PageId nextPageId;
-
     u8 curPage;
 };
 
