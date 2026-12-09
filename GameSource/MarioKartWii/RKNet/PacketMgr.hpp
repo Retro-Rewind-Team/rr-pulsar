@@ -29,8 +29,8 @@ public:
 
     void ProcessPlayerDC(u32 dcedAid);  // 80653ddc
 
-    void UpdateAsRacer();  // 80653f24 inlined in update
-    void UpdateAsSpectator();  // 80654150
+    void UpdateAsRacer();  // 80654150
+    void UpdateAsSpectator();  // 80653f24, inlined in Update()
     bool EveryoneIsConnected();  // 80654038 Controller's IsConnectedToAnyone OR raceInfo stateflag of a player has 0x10 (dced)
     u32 GetPlayerRH1Timer(u32 playerId) const;  // 806544a8
     u16 GetPlayerLagFrames(u32 playerId) const;  // 80654568
