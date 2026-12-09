@@ -11,6 +11,7 @@ namespace CompRating {
 struct Contents {
     File file;
     PendingPenalty pending;
+    u8 unconfirmed[capacity];  // One bit per mode for each file entry.
 };
 
 static u32 cachedPid;
@@ -23,8 +24,6 @@ static s32 GetCurrentPid() {
     return save.licenses[save.curLicenseId].dwcAccUserData.gsProfileId;
 }
 
-// RRComp.pul shares the RRRating IO and mutex, the caller must hold the mutex.
-// A missing file or one in another layout starts over, otherwise it could never be saved again.
 static void LoadContents(Contents &contents) {
     IO &io = *RRRating::ratingIO;
     s32 length = 0;
@@ -37,33 +36,37 @@ static void LoadContents(Contents &contents) {
         contents.file.magic = magic;
         contents.file.version = version;
         contents.file.entryCapacity = capacity;
-    } else if (length != sizeof(contents)) {
-        memset(&contents.pending, 0, sizeof(contents.pending));
+    } else {
+        if (length < sizeof(File) + sizeof(PendingPenalty))
+            memset(&contents.pending, 0, sizeof(contents.pending));
+        if (length < sizeof(contents))
+            memset(contents.unconfirmed, 0, sizeof(contents.unconfirmed));
     }
 }
 
-static bool SaveContents(const Contents &contents) {
+static void SaveContents(const Contents &contents) {
     IO &io = *RRRating::ratingIO;
     if (!io.FolderExists(RRRating::folder) && !io.CreateFolder(RRRating::folder))
-        return false;
+        return;
     if (!io.CreateAndOpen(path, FILE_MODE_WRITE))
-        return false;
-    const s32 written = io.Write(sizeof(contents), &contents);
+        return;
+    io.Write(sizeof(contents), &contents);
     io.Close();
-    return written == sizeof(contents);
 }
 
-static Entry &GetEntry(File &file, u32 pid) {
+static Entry &GetEntry(Contents &contents, u32 pid) {
+    Entry *entries = contents.file.entries;
     u32 slot = 0;
     for (u32 i = 0; i < capacity; ++i) {
-        if (file.entries[i].pid == pid)
-            return file.entries[i];
-        if (file.entries[i].pid == 0 && file.entries[slot].pid != 0)
+        if (entries[i].pid == pid)
+            return entries[i];
+        if (entries[i].pid == 0 && entries[slot].pid != 0)
             slot = i;
     }
-    Entry &entry = file.entries[slot];
+    Entry &entry = entries[slot];
     entry.pid = pid;
     for (u32 mode = 0; mode < MODE_COUNT; ++mode) entry.cr[mode] = defaultRating;
+    contents.unconfirmed[slot] = 0;
     return entry;
 }
 
@@ -83,7 +86,7 @@ u32 GetRating(Mode mode) {
     alignas(0x20) Contents contents;
     LoadContents(contents);
 
-    Entry &entry = GetEntry(contents.file, pid);
+    Entry &entry = GetEntry(contents, pid);
     for (u32 i = 0; i < MODE_COUNT; ++i) {
         const u32 cr = entry.cr[i];
         cachedRatings[i] = cr < minRating ? minRating : cr > maxRating ? maxRating : cr;
@@ -94,6 +97,7 @@ u32 GetRating(Mode mode) {
         if (cachedRatings[pending.mode] > pending.penalizedCR)
             cachedRatings[pending.mode] = pending.penalizedCR;
         entry.cr[pending.mode] = cachedRatings[pending.mode];
+        contents.unconfirmed[&entry - contents.file.entries] |= 1 << pending.mode;
         memset(&contents.pending, 0, sizeof(contents.pending));
         SaveContents(contents);
     }
@@ -114,8 +118,11 @@ void SetRating(Mode mode, u32 cr) {
     nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
     alignas(0x20) Contents contents;
     LoadContents(contents);
-    GetEntry(contents.file, pid).cr[mode] = cr;
-    if (contents.pending.pid == static_cast<u32>(pid))
+    Entry &entry = GetEntry(contents, pid);
+    if (cr < entry.cr[mode])
+        contents.unconfirmed[&entry - contents.file.entries] |= 1 << mode;
+    entry.cr[mode] = cr;
+    if (contents.pending.pid == static_cast<u32>(pid) && contents.pending.mode == mode)
         memset(&contents.pending, 0, sizeof(contents.pending));
     SaveContents(contents);
 }
@@ -129,17 +136,55 @@ void SetPendingPenalty(Mode mode, u32 penalty) {
     nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
     alignas(0x20) Contents contents;
     LoadContents(contents);
-    if (penalty != 0) {
-        contents.pending.pid = pid;
-        contents.pending.mode = mode;
-        contents.pending.penalizedCR = cr > minRating + penalty ? cr - penalty : minRating;
-    } else if (contents.pending.pid == static_cast<u32>(pid)) {
-        memset(&contents.pending, 0, sizeof(contents.pending));
-    } else {
-        return;
-    }
-    GetEntry(contents.file, pid).cr[mode] = cr;
+    contents.pending.pid = pid;
+    contents.pending.mode = mode;
+    contents.pending.penalizedCR = cr > minRating + penalty ? cr - penalty : minRating;
+    GetEntry(contents, pid).cr[mode] = cr;
     SaveContents(contents);
+}
+
+void SyncRatings(const u32 *serverRatings) {
+    const s32 pid = GetCurrentPid();
+    if (pid <= 0 || RRRating::ratingIO == nullptr)
+        return;
+    GetRating(MODE_RETRO);
+
+    // The rating endpoint returns the minimum for all modes when it has no entry.
+    const bool hasEntry = serverRatings[MODE_RETRO] != minRating || serverRatings[MODE_CUSTOM] != minRating || serverRatings[MODE_VANILLA] != minRating;
+    u32 ratingsToReport[MODE_COUNT] = {};
+    {
+        nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
+        alignas(0x20) Contents contents;
+        LoadContents(contents);
+        Entry &entry = GetEntry(contents, pid);
+        u8 &unconfirmed = contents.unconfirmed[&entry - contents.file.entries];
+        bool changed = false;
+        for (u32 mode = 0; mode < MODE_COUNT; ++mode) {
+            const u32 local = cachedRatings[mode];
+            const u32 server = serverRatings[mode];
+            const u8 mask = 1 << mode;
+            if (unconfirmed & mask) {
+                if (server == local) {
+                    unconfirmed &= ~mask;
+                    changed = true;
+                } else {
+                    ratingsToReport[mode] = local;
+                }
+            } else if (hasEntry && server > local && server <= maxRating) {
+                entry.cr[mode] = server;
+                cachedRatings[mode] = server;
+                changed = true;
+            } else if (!hasEntry || server != local) {
+                ratingsToReport[mode] = local;
+            }
+        }
+        if (changed)
+            SaveContents(contents);
+    }
+    for (u32 mode = 0; mode < MODE_COUNT; ++mode) {
+        if (ratingsToReport[mode] != 0)
+            Network::ReportCompRating(static_cast<Mode>(mode), ratingsToReport[mode]);
+    }
 }
 
 // Average of the pairwise expectations against every opponent, each clamped to 5-95%
