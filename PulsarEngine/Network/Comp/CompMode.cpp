@@ -687,7 +687,7 @@ static void ApplyFinalRating() {
         CompRating::SetRating(GetCompMode(), participants[localAid].cr + ratingChanges[localAid]);
 }
 
-static void ApplyDisconnectPenalty() {
+void ApplyDisconnectPenalty() {
     lobbyActive = false;
     const CompRating::Mode mode = GetCompMode();
     const u32 cr = CompRating::GetRating(mode);
