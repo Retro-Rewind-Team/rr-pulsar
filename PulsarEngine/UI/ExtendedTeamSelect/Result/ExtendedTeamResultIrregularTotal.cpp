@@ -69,7 +69,7 @@ void ExtendedTeamResultIrregularTotal::FillRows() {
             scores[team].present = true;
         }
 
-        scores[team].score += menuScenario.players[i].score + Comp::GetDisconnectPoints(RKNet::Controller::sInstance->aidsBelongingToPlayerIds[i]);
+        scores[team].score += menuScenario.players[i].score + Comp::GetDisconnectPoints(i);
     }
     for (int i = 0; i < TEAM_COUNT; i++) {
         if (scores[i].present)

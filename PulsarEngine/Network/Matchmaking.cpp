@@ -215,12 +215,13 @@ static int sCompMatchRatings[CompRating::MODE_COUNT];
 
 // Adds the competitive rating keys after the native "p" key
 static u8 AddMatchKeys(u8 keyId, const char *keyString, const int *valueSrc) {
-    u8 ret = DWC::AddMatchKeyInt(keyId, keyString, valueSrc);
+    const u8 ret = DWC::AddMatchKeyInt(keyId, keyString, valueSrc);
     for (u32 mode = 0; mode < CompRating::MODE_COUNT; ++mode) {
         sCompMatchRatings[mode] = CompRating::GetRating(static_cast<CompRating::Mode>(mode));
-        ret = DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &sCompMatchRatings[mode]);
+        DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &sCompMatchRatings[mode]);
     }
-    return DWC::AddMatchKeyInt(0x6b, "em_lobby", &Comp::lobbyActive);
+    DWC::AddMatchKeyInt(0x6b, "em_lobby", &Comp::lobbyActive);
+    return ret;
 }
 kmCall(0x80659544, AddMatchKeys);
 

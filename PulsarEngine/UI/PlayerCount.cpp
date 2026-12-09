@@ -239,36 +239,24 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
     hasRKNetRequestFinished = false;
 
     unsigned char newFields[64];
+    const unsigned char extraFields[] = {0x65, 0x66, 0x68, 0x69, 0x6a, 0x6b};
     int newNumFields = 0;
 
     if (basicFields && numBasicFields > 0) {
         newNumFields = numBasicFields;
-        if (newNumFields > 59)
-            newNumFields = 59;
+        const int maxBasicFields = sizeof(newFields) - sizeof(extraFields);
+        if (newNumFields > maxBasicFields)
+            newNumFields = maxBasicFields;
         for (int i = 0; i < newNumFields; i++) {
             newFields[i] = basicFields[i];
         }
     }
 
-    bool hasEV = false;
-    bool hasEB = false;
-    bool hasEM[4] = {false, false, false, false};
-    for (int i = 0; i < newNumFields; i++) {
-        if (newFields[i] == 0x65)
-            hasEV = true;
-        if (newFields[i] == 0x66)
-            hasEB = true;
-        if (newFields[i] >= 0x68 && newFields[i] <= 0x6b)
-            hasEM[newFields[i] - 0x68] = true;
-    }
-
-    if (!hasEV)
-        newFields[newNumFields++] = 0x65;
-    if (!hasEB)
-        newFields[newNumFields++] = 0x66;
-    for (int i = 0; i < 4; i++) {
-        if (!hasEM[i])
-            newFields[newNumFields++] = 0x68 + i;
+    for (u32 i = 0; i < sizeof(extraFields); ++i) {
+        int field = 0;
+        while (field < newNumFields && newFields[field] != extraFields[i]) ++field;
+        if (field == newNumFields)
+            newFields[newNumFields++] = extraFields[i];
     }
 
     char expandedFilter[0x100];

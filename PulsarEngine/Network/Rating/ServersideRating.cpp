@@ -37,11 +37,9 @@ void SyncCompRatings(const u32 *serverRatings) {
     for (u32 i = 0; i < CompRating::MODE_COUNT; ++i) {
         const CompRating::Mode mode = static_cast<CompRating::Mode>(i);
         const u32 local = CompRating::GetRating(mode);
-        if (!hasEntry)
-            CompRating::SetRating(mode, CompRating::defaultRating);
-        else if (serverRatings[i] > local && serverRatings[i] <= CompRating::maxRating)
+        if (hasEntry && serverRatings[i] > local && serverRatings[i] <= CompRating::maxRating)
             CompRating::SetRating(mode, serverRatings[i]);
-        else if (serverRatings[i] != local)
+        else if (!hasEntry || serverRatings[i] != local)
             ReportCompRating(mode, local);
     }
 }
@@ -91,7 +89,8 @@ static void OnRatingReceived(s32 result, void *response, void *userdata) {
         if (request->response != nullptr) {
             request->response->vr = vr;
             request->response->br = br;
-            memcpy(request->response->cr, cr, sizeof(cr));
+            if (hasCR)
+                memcpy(request->response->cr, cr, sizeof(cr));
             request->response->hasCR = hasCR;
             request->response->status = status;
         }
