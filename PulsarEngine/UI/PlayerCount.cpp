@@ -4,6 +4,7 @@
 #include <Network/NHTTPHelper.hpp>
 #include <core/rvl/DWC/NHTTP.hpp>
 #include <core/rvl/NHTTP/NHTTP.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 typedef void *ServerBrowser;
 
@@ -20,6 +21,7 @@ static bool playerCountRequestActive = false;
 static bool nhttpStarted = false;
 static void *playerCountWorkBuf = nullptr;
 static const u32 playerCountWorkBufSize = 0x20000;
+static const char playerCountUrl[] = "http://rwfc.net/api/wfc/mkw_stats";
 
 static bool IsCompetitiveMatchmakingEnabled() {
     const u8 timeoutSetting = Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_INFINITEMATCHMAKINGTIMEOUT);
@@ -27,7 +29,8 @@ static bool IsCompetitiveMatchmakingEnabled() {
 }
 
 static const char *GetCompetitiveServerFilter(const char *serverFilter, char *expandedFilter, u32 filterSize) {
-    if (!IsCompetitiveMatchmakingEnabled() || serverFilter == nullptr)
+    const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::GetRejoinGroupId() : 0;
+    if ((!IsCompetitiveMatchmakingEnabled() && rejoinGroupId == 0) || serverFilter == nullptr)
         return serverFilter;
 
     const char *suspendNeedle = "dwc_suspend = 0";
@@ -36,22 +39,60 @@ static const char *GetCompetitiveServerFilter(const char *serverFilter, char *ex
         return serverFilter;
     }
 
+    char condition[64];
+    if (rejoinGroupId != 0)
+        snprintf(condition, sizeof(condition), "(dwc_groupid = %u or em_lobby = 1)", rejoinGroupId);
+    else
+        snprintf(condition, sizeof(condition), "(dwc_suspend = 0 or numplayers < 11)");
     const int prefixLength = suspendPos - serverFilter;
     const char *suffix = suspendPos + strlen(suspendNeedle);
-    const int written = snprintf(expandedFilter, filterSize, "%.*s(dwc_suspend = 0 or numplayers < 11)%s", prefixLength, serverFilter, suffix);
+    const int written = snprintf(expandedFilter, filterSize, "%.*s%s%s", prefixLength, serverFilter, condition, suffix);
     if (written <= 0 || written >= static_cast<int>(filterSize))
         return serverFilter;
 
     return expandedFilter;
 }
 
-static int online[Pulsar::WW::noRegion];
+static int RR_numPlayers150cc = 0;
+static int RR_numPlayersCT = 0;
+static int RR_numPlayersRT = 0;
+
+static int RR_numPlayers200cc = 0;
+static int RR_numPlayersOTT = 0;
+static int RR_numPlayersIR = 0;
+
+static int BT_numPlayersRegular = 0;
+static int BT_numPlayersELIM = 0;
+
+static int COMP_numPlayersRetro = 0;
+static int COMP_numPlayersCT = 0;
+static int COMP_numPlayersRT = 0;
+
 static int RR_numPlayersRegular = 0;
 static int RR_numPlayersOthers = 0;
 static int RR_numPlayersTotal = 0;
 
-int PlayerCount::GetOnline(u8 region) {
-    return region == Pulsar::WW::noRegion ? 0 : online[region];
+void PlayerCount::GetNumbersMain(int &nRetro, int &nCT, int &nRT) {
+    nRetro = RR_numPlayers150cc;
+    nCT = RR_numPlayersCT;
+    nRT = RR_numPlayersRT;
+}
+
+void PlayerCount::GetNumbersOther(int &n200, int &nOtt, int &nIR) {
+    n200 = RR_numPlayers200cc;
+    nOtt = RR_numPlayersOTT;
+    nIR = RR_numPlayersIR;
+}
+
+void PlayerCount::GetNumbersBT(int &nBattle, int &nBattleELIM) {
+    nBattle = BT_numPlayersRegular;
+    nBattleELIM = BT_numPlayersELIM;
+}
+
+void PlayerCount::GetNumbersComp(int &nRetro, int &nCT, int &nRT) {
+    nRetro = COMP_numPlayersRetro;
+    nCT = COMP_numPlayersCT;
+    nRT = COMP_numPlayersRT;
 }
 
 void PlayerCount::GetNumbersRegular(int &nRegular) {
@@ -91,11 +132,18 @@ static bool ParsePlayerCountResponse(const char *json) {
     if (!Pulsar::Network::Json::Find(root, "by_region", regions))
         return false;
 
-    for (u32 i = 0; i < Pulsar::WW::modeCount; ++i) {
-        const Pulsar::WW::Mode &mode = Pulsar::WW::modes[i];
-        online[mode.region] = GetRegionOnlineCount(regions, mode.countKey);
-    }
+    RR_numPlayers150cc = GetRegionOnlineCount(regions, "vs_10");
+    RR_numPlayers200cc = GetRegionOnlineCount(regions, "vs_12");
+    RR_numPlayersOTT = GetRegionOnlineCount(regions, "vs_11");
+    RR_numPlayersIR = GetRegionOnlineCount(regions, "vs_13");
+    RR_numPlayersCT = GetRegionOnlineCount(regions, "vs_20");
+    RR_numPlayersRT = GetRegionOnlineCount(regions, "vs_21");
     RR_numPlayersRegular = GetRegionOnlineCount(regions, "vs");
+    BT_numPlayersRegular = GetRegionOnlineCount(regions, "bt_14");
+    BT_numPlayersELIM = GetRegionOnlineCount(regions, "bt_15");
+    COMP_numPlayersRetro = GetRegionOnlineCount(regions, "vs_22");
+    COMP_numPlayersCT = GetRegionOnlineCount(regions, "vs_23");
+    COMP_numPlayersRT = GetRegionOnlineCount(regions, "vs_24");
     RR_numPlayersOthers = GetRegionOnlineCount(regions, "unknown");
     RR_numPlayersTotal = static_cast<int>(totalPlayers);
     return true;
@@ -147,7 +195,7 @@ static void StartPlayerCountRequest() {
     }
     memset(playerCountWorkBuf, 0, playerCountWorkBufSize);
 
-    void *request = NHTTPCreateRequest(Pulsar::WW::countUrl, 0, playerCountWorkBuf, playerCountWorkBufSize, reinterpret_cast<void *>(&OnPlayerCountReceived), nullptr);
+    void *request = NHTTPCreateRequest(playerCountUrl, 0, playerCountWorkBuf, playerCountWorkBufSize, reinterpret_cast<void *>(&OnPlayerCountReceived), nullptr);
     if (request == nullptr)
         return;
 
@@ -177,6 +225,10 @@ int hook_QR2Startup(u32 id) {
     qr2_register_keyA(0x65, "ev");
     qr2_register_keyA(0x66, "eb");
     qr2_register_keyA(0x67, "p");
+    qr2_register_keyA(0x68, "em_retro");
+    qr2_register_keyA(0x69, "em_custom");
+    qr2_register_keyA(0x6a, "em_vanilla");
+    qr2_register_keyA(0x6b, "em_lobby");
 
     hasQR2Initialized = true;
 
@@ -187,30 +239,25 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
     hasRKNetRequestFinished = false;
 
     unsigned char newFields[64];
+    const unsigned char extraFields[] = {0x65, 0x66, 0x68, 0x69, 0x6a, 0x6b};
     int newNumFields = 0;
 
     if (basicFields && numBasicFields > 0) {
         newNumFields = numBasicFields;
-        if (newNumFields > 60)
-            newNumFields = 60;
+        const int maxBasicFields = sizeof(newFields) - sizeof(extraFields);
+        if (newNumFields > maxBasicFields)
+            newNumFields = maxBasicFields;
         for (int i = 0; i < newNumFields; i++) {
             newFields[i] = basicFields[i];
         }
     }
 
-    bool hasEV = false;
-    bool hasEB = false;
-    for (int i = 0; i < newNumFields; i++) {
-        if (newFields[i] == 0x65)
-            hasEV = true;
-        if (newFields[i] == 0x66)
-            hasEB = true;
+    for (u32 i = 0; i < sizeof(extraFields); ++i) {
+        int field = 0;
+        while (field < newNumFields && newFields[field] != extraFields[i]) ++field;
+        if (field == newNumFields)
+            newFields[newNumFields++] = extraFields[i];
     }
-
-    if (!hasEV)
-        newFields[newNumFields++] = 0x65;
-    if (!hasEB)
-        newFields[newNumFields++] = 0x66;
 
     char expandedFilter[0x100];
     const char *updatedServerFilter = GetCompetitiveServerFilter(serverFilter, expandedFilter, sizeof(expandedFilter));

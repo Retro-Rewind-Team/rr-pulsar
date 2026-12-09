@@ -69,7 +69,7 @@ void OnPrepareRace();
 void OnRaceResults(const RacedataScenario &scenario);
 void OnPlayerDisconnect(u8 aid);
 void ApplyDisconnectPenalty();
-u16 GetDisconnectPoints(u8 aid);
+u16 GetDisconnectPoints(u8 player);
 u16 GetMissingTeamScore(u8 team);
 bool HasFinalRatings();
 s32 GetRatingChange(u8 aid);

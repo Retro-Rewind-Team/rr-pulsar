@@ -688,6 +688,8 @@ static void ApplyFinalRating() {
 }
 
 void ApplyDisconnectPenalty() {
+    if (!lobbyActive || gpFinished)
+        return;
     lobbyActive = false;
     const CompRating::Mode mode = GetCompMode();
     const u32 cr = CompRating::GetRating(mode);
@@ -765,8 +767,11 @@ void OnPlayerDisconnect(u8 aid) {
         System::sInstance->netMgr.racesPerGP = race < 0 ? 0 : race;
 }
 
-u16 GetDisconnectPoints(u8 aid) {
-    return IsCompLobbyActive() && aid < 12 ? participants[aid].disconnectPoints : 0;
+u16 GetDisconnectPoints(u8 player) {
+    if (!IsCompLobbyActive())
+        return 0;
+    const u8 aid = RKNet::Controller::sInstance->aidsBelongingToPlayerIds[player];
+    return aid < 12 ? participants[aid].disconnectPoints : 0;
 }
 
 // Score of the team's disconnected players missing from the results, including their disconnect points
