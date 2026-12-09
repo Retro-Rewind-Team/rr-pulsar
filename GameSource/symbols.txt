@@ -1481,6 +1481,9 @@ SelectInitialButton__18RadioButtonControlFUc = 0x80605d74
 #MatchingMessageWindow
 SetMessage__Q25Pages21MatchingMessageWindowFUiPCQ24Text4Info = 0x80607ef8
 
+#GlobeSearch
+AfterControlUpdate__Q25Pages11GlobeSearchFv = 0x806092c0
+
 #MiiName
 __dt__7MiiNameFv = 0x80626640
 __vt__7MiiName = 0x808d9a58
@@ -2220,6 +2223,8 @@ GetLocalPlayerId__Q25RKNet10ControllerCFi = 0x80659d58
 
 #RH1
 sInstance__Q25RKNet10RH1Handler = 0x809c2118
+HasValidCourse__Q25RKNet10RH1HandlerFv = 0x806641b0
+GetAidsBelongingToPlayer__Q25RKNet10RH1HandlerFv = 0x80664b34
 GetPlayerRH1Timer__Q25RKNet9PacketMgrCFUi = 0x806544a8
 GetPlayerLagFrames__Q25RKNet9PacketMgrCFUi = 0x80654568
 

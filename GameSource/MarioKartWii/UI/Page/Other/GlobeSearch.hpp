@@ -49,6 +49,9 @@ namespace Pages {
 class GlobeSearch : public Page {  // ID 0x8f
 public:
     static const PageId id = PAGE_GLOBE_SEARCH;
+    enum Phase {
+        PHASE_OPPONENTS_REVEALED = 4
+    };
     GlobeSearch();  // 80608060
     ~GlobeSearch();  // 80608194 vtable 808baad0
     PageId GetNextPage() const override;  // 8060a670
@@ -63,7 +66,7 @@ public:
     const ut::detail::RuntimeTypeInfo *GetRuntimeTypeInfo() const override;  // 0x60 8060a680
 
     void PrepareLiveView();  // 80609e84
-    u8 unknown_0x44[4];
+    Phase phase;  // 0x44
     PageManipulatorManager manipulatorManager;  // 0x48
     u8 unknown_0x18c[4];
     CtrlMenuPageTitleText titleText;  // 0x190
@@ -73,7 +76,7 @@ public:
     CtrlMenuDummyBack dummyBack;  // 0x1a94
     u8 unknown_0x1c18[8];
     MiiGroup miiGroup;  // 0x1c20
-    u8 unknown_0x1cb8[4];
+    u32 opponentsRevealedFrame;  // 0x1cb8
     CountDown countdown;  // 0x1cbc
     PtmfHolder_0A<GlobeSearch, void> unknown_0x1cc8;  // 0x1cc8
     PtmfHolder_0A<GlobeSearch, void> unknown_0x1cdc;  // 0x1cdc
