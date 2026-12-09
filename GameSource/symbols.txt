@@ -2199,6 +2199,7 @@ Free__Q25RKNet10ControllerFPv = 0x806583b4
 
 #PacketMgr
 sInstance__Q25RKNet9PacketMgr = 0x809c1f50
+UpdateAsRacer__Q25RKNet9PacketMgrFv = 0x80654150
 GetRACEDATA__Q25RKNet9PacketMgrFUc = 0x80653abc
 GetRH2__Q25RKNet9PacketMgrFUc = 0x80653cb8
 
