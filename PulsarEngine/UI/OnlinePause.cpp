@@ -10,6 +10,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <Network/Rating/ServersideRating.hpp>
+#include <Network/Comp/CompMode.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <MarioKartWii/System/Identifiers.hpp>
 #include <MarioKartWii/UI/Page/RaceMenu/RaceMenu.hpp>
@@ -114,8 +115,9 @@ static void OnOnlineQuitConfirm_DisconnectAndStopSound(void *sceneSoundManager) 
                 isLiveView = (sid == SECTION_P1_WIFI_VS_LIVEVIEW || sid == SECTION_P2_WIFI_VS_LIVEVIEW || sid == SECTION_P1_WIFI_BT_LIVEVIEW || sid == SECTION_P2_WIFI_BT_LIVEVIEW);
             }
 
-            // Subtract 210 VR points when quitting through pause menu in VS
-            if (mode == MODE_PUBLIC_VS && !isLiveView) {
+            if (Comp::IsCompLobbyActive() && !isLiveView) {
+                Comp::ApplyDisconnectPenalty();
+            } else if (mode == MODE_PUBLIC_VS && !isLiveView) {
                 RKSYS::Mgr *rksys = RKSYS::Mgr::sInstance;
                 if (rksys) {
                     RKSYS::LicenseMgr &license = rksys->licenses[rksys->curLicenseId];
