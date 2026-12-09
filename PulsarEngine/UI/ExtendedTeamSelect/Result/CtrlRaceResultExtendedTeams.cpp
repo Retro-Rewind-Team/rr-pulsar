@@ -30,7 +30,7 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
             PageId pageId = this->parentGroup->parentPage->pageId;
             if (pageId == (PageId)PULPAGE_EXTENDEDTEAMS_RESULT_TOTAL) {
                 // Competitive disconnect points count for the player and the team
-                const u16 disconnectPoints = Comp::GetDisconnectPoints(RKNet::Controller::sInstance->aidsBelongingToPlayerIds[i]);
+                const u16 disconnectPoints = Comp::GetDisconnectPoints(i);
                 this->players[playerCount].battleScore = scenario.players[i].score + disconnectPoints;
                 this->players[playerCount].prevBattleScore = scenario.players[i].previousScore;
                 this->players[playerCount].prevBattleScoreFloat = scenario.players[i].previousScore;
