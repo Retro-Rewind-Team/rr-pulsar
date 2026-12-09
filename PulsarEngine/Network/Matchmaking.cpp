@@ -104,12 +104,8 @@ void CustomRandomizeServers() {
         return;
 
     int count = ServerBrowserCountA(sb);
-    if (count <= 0) {
-        Comp::rejoinGroupId = 0;
-        return;
-    }
-
-    if (Comp::IsCompModeActive() && Comp::rejoinGroupId != 0) {
+    const bool isComp = Comp::IsCompModeActive();
+    if (isComp && Comp::rejoinGroupId != 0) {
         void *room = nullptr;
         for (int i = 0; i < count; ++i) {
             void *const server = ServerBrowserGetServerAtIndexA(sb, i);
@@ -117,7 +113,7 @@ void CustomRandomizeServers() {
                 room = server;
         }
         const bool suspended = room != nullptr && SBServerGetIntValueA(room, "dwc_suspend", 0) != 0;
-        if (room != nullptr && (suspended || ++Comp::rejoinAttempts <= 5)) {
+        if (suspended || ++Comp::rejoinAttempts <= 5) {
             for (int i = count - 1; i >= 0; --i) {
                 void *const server = ServerBrowserGetServerAtIndexA(sb, i);
                 if (server && (server != room || suspended))
@@ -127,10 +123,11 @@ void CustomRandomizeServers() {
         }
         Comp::rejoinGroupId = 0;
     }
+    if (count <= 0)
+        return;
 
     // Competitive rooms must stay joinable while small since every competitive player searches the same way,
     // so they only sort by CR and skip the infinite matchmaking filters and VR limit.
-    const bool isComp = Comp::IsCompModeActive();
     const bool isInfiniteMatchmakingEnabled = IsInfiniteMatchmakingEnabled() && !isComp;
     const bool isBattle = IsPublicBattleRoom();
     const RKSYS::LicenseMgr &license = RKSYS::Mgr::sInstance->licenses[RKSYS::Mgr::sInstance->curLicenseId];

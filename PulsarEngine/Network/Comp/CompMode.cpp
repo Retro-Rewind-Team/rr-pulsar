@@ -1,6 +1,7 @@
 #include <Network/Comp/CompMode.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <MarioKartWii/RKNet/PacketMgr.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
@@ -59,15 +60,20 @@ static void CloseCompRoomAtFull(RKNet::Controller *controller) {
 }
 kmCall(0x80663e64, CloseCompRoomAtFull);
 
-// Reopen active matchmaking only when the room can accept a returning player.
-static void KeepCompRoomClosed(RKNet::Controller *controller) {
+static void UpdateCompRejoinWindow(RKNet::PacketMgr *packets) {
+    packets->UpdateAsRacer();
+    if (!IsCompLobbyActive())
+        return;
+
+    // DWC needs a vote from each racer, even when the native spectator branch is skipped.
+    RKNet::Controller *controller = RKNet::Controller::sInstance;
     const s32 race = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
-    if (!IsCompLobbyActive() || (!gpFinished && disconnectCount > 0 && disconnectCount < 4 && race < static_cast<s32>(RACE_COUNT) - 1))
+    if (Raceinfo::sInstance->stage == RACESTAGE_RACE && !gpFinished && disconnectCount > 0 && disconnectCount < 4 && race < static_cast<s32>(RACE_COUNT) - 1)
         controller->SetVoteMatchmakingUnsuspend();
     else
         controller->SetVoteMatchmakingSuspend();
 }
-kmCall(0x806543d4, KeepCompRoomClosed);
+kmCall(0x806537f4, UpdateCompRejoinWindow);
 
 static bool IsCompRoomClosedTo(u32 pid) {
     if (DWC::GetSuspendMatch())
