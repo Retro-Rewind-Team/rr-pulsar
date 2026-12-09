@@ -120,7 +120,7 @@ void SetRating(Mode mode, u32 cr) {
     SaveContents(contents);
 }
 
-void SetPendingPenalty(Mode mode, bool active) {
+void SetPendingPenalty(Mode mode, u32 penalty) {
     const s32 pid = GetCurrentPid();
     if (pid <= 0 || RRRating::ratingIO == nullptr)
         return;
@@ -129,10 +129,10 @@ void SetPendingPenalty(Mode mode, bool active) {
     nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
     alignas(0x20) Contents contents;
     LoadContents(contents);
-    if (active) {
+    if (penalty != 0) {
         contents.pending.pid = pid;
         contents.pending.mode = mode;
-        contents.pending.penalizedCR = cr > minRating + disconnectPenalty ? cr - disconnectPenalty : minRating;
+        contents.pending.penalizedCR = cr > minRating + penalty ? cr - penalty : minRating;
     } else if (contents.pending.pid == static_cast<u32>(pid)) {
         memset(&contents.pending, 0, sizeof(contents.pending));
     } else {

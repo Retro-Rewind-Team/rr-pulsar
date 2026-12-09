@@ -59,7 +59,7 @@ typedef int (*DWCSetupGameServer_t)(int maxPlayers, void *callback, void *callba
 static const DWCSetupGameServer_t DWCSetupGameServer = (DWCSetupGameServer_t)kmRuntimeAddr(0x800d1984);
 
 static int PreventInfiniteMatchmakingRoomCreation(int maxPlayers, void *callback, void *callbackParam, void *option0, void *option1, void *playerValidCallback, void *playerUserData, void *userData) {
-    if (IsInfiniteMatchmakingEnabled() && IsPublicRoom()) {
+    if ((IsInfiniteMatchmakingEnabled() || Comp::GetRejoinGroupId() != 0) && IsPublicRoom()) {
         return 0;
     }
 
@@ -104,8 +104,28 @@ void CustomRandomizeServers() {
         return;
 
     int count = ServerBrowserCountA(sb);
-    if (count <= 0)
+    if (count <= 0) {
+        Comp::ForgetRejoin();
         return;
+    }
+
+    if (Comp::IsCompModeActive() && Comp::GetRejoinGroupId() != 0) {
+        void *room = nullptr;
+        for (int i = 0; i < count; ++i) {
+            void *const server = ServerBrowserGetServerAtIndexA(sb, i);
+            if (server && Comp::IsRejoinRoom(SBServerGetIntValueA(server, "dwc_groupid", 0), SBServerGetIntValueA(server, "dwc_pid", 0), SBServerGetIntValueA(server, "em_lobby", 0)))
+                room = server;
+        }
+        if (room != nullptr && (SBServerGetIntValueA(room, "dwc_suspend", 0) != 0 || Comp::UseRejoinAttempt())) {
+            for (int i = count - 1; i >= 0; --i) {
+                void *const server = ServerBrowserGetServerAtIndexA(sb, i);
+                if (server && (server != room || SBServerGetIntValueA(room, "dwc_suspend", 0) != 0))
+                    ServerBrowserRemoveServerA(sb, server);
+            }
+            return;
+        }
+        Comp::ForgetRejoin();
+    }
 
     // Competitive rooms must stay joinable while small since every competitive player searches the same way,
     // so they only sort by CR and skip the infinite matchmaking filters and VR limit.
@@ -143,7 +163,8 @@ void CustomRandomizeServers() {
         // than a new-room attempt.
         const int roomRating = SBServerGetIntValueA(server, ratingKey, 0);
         if (roomPlayerCount >= 12 || (sPreviousRoomGroupId != 0 && SBServerGetIntValueA(server, "dwc_groupid", 0) == (int)sPreviousRoomGroupId)
-          || (!isBattle && !isComp && hasRoomWithinVRLimit && roomRating > maximumRoomVR) || (isInfiniteMatchmakingEnabled && roomPlayerCount < 6)) {
+          || (!isBattle && !isComp && hasRoomWithinVRLimit && roomRating > maximumRoomVR) || (isInfiniteMatchmakingEnabled && roomPlayerCount < 6)
+          || (isComp && SBServerGetIntValueA(server, "em_lobby", 0) != 0)) {
             ServerBrowserRemoveServerA(sb, server);
         }
     }
@@ -199,7 +220,7 @@ static u8 AddMatchKeys(u8 keyId, const char *keyString, const int *valueSrc) {
         sCompMatchRatings[mode] = CompRating::GetRating(static_cast<CompRating::Mode>(mode));
         ret = DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &sCompMatchRatings[mode]);
     }
-    return ret;
+    return DWC::AddMatchKeyInt(0x6b, "em_lobby", &Comp::lobbyActive);
 }
 kmCall(0x80659544, AddMatchKeys);
 
@@ -214,6 +235,7 @@ kmCall(0x80659454, FormatRatingSearch);
 // Reset when starting ConnectToAnyoneAsync
 static void OnConnectToAnyoneAsync(RKNet::Controller *self) {
     ApplyMatchmakingTimeoutPatch();
+    Comp::OnMatchmakingSearch();
     RememberPreviousPublicRoomGroupId(self);
     self->ConnectToAnybodyAsync();
 }
