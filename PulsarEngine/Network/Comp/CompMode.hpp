@@ -68,6 +68,7 @@ u32 GetPlayerRating(u8 aid);
 void OnPrepareRace();
 void OnRaceResults(const RacedataScenario &scenario);
 void OnPlayerDisconnect(u8 aid);
+void ApplyDisconnectPenalty();
 u16 GetDisconnectPoints(u8 aid);
 u16 GetMissingTeamScore(u8 team);
 bool HasFinalRatings();
