@@ -14,7 +14,7 @@ CompFormatVote::CompFormatVote() : previousCountdown(nullptr), isWaiting(false),
     this->onBackPressHandler.ptmf = &CompFormatVote::OnFormatBackPress;
 }
 
-// The vote runs its own countdown and only borrows the SELECT timer display, so the voting flow's own countdown is left alone
+// Borrow the SELECT timer display while leaving its countdown running separately.
 void CompFormatVote::OnActivate() {
     this->isWaiting = false;
     this->isClosing = false;
@@ -65,7 +65,7 @@ void CompFormatVote::ShowWaiting() {
 void CompFormatVote::OnFormatClick(PushButton &button, u32 hudSlotId) {
     if (this->isWaiting)
         return;
-    Comp::CastFormatVote(button.buttonId);
+    Comp::localVote = button.buttonId + 1;
     this->ShowWaiting();
 }
 
@@ -73,17 +73,14 @@ void CompFormatVote::OnFormatSelect(PushButton &button, u32 hudSlotId) {
     this->bottomText->SetMessage(BMG_COMP_FORMAT_BOTTOM);
 }
 
-// Not voting in time means the vote does not count; the page closes once the host synced the format
 void CompFormatVote::BeforeControlUpdate() {
     Pages::SELECTStageMgr *select = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();
-    // The countdown keeps running after voting since the host only decides without everyone's vote once it ran out
     if (!this->isClosing && this->countdown.countdown > 0.0f) {
         this->countdown.Update();
         select->timerControl.AnimateCurrentCountDown();
-        if (this->countdown.countdown <= 0.0f) {
-            Comp::OnFormatVoteTimeout();
-            if (!this->isWaiting)
-                this->ShowWaiting();
+        if (this->countdown.countdown <= 0.0f && !this->isWaiting) {
+            Comp::localVote = Comp::FORMAT_COUNT + 1;
+            this->ShowWaiting();
         }
     }
     if (!this->isClosing && !Comp::IsFormatVoteActive()) {
@@ -92,7 +89,7 @@ void CompFormatVote::BeforeControlUpdate() {
         select->timerControl.isHidden = false;
         select->timerControl.AnimateCurrentCountDown();
         this->SetPreparingRaceVisible(true);
-        // Clicking a format leaves the menu waiting on that button, so the menu transitions would never run
+        // A selected format leaves the menu waiting on the button animation.
         this->nextPageId = PAGE_NONE;
         this->EndStateAnimated(1, 0.0f);
     }

@@ -36,6 +36,7 @@ struct Participant {
     bool disconnected;
     bool present;
     bool rejoined;
+    u8 initialAid;
     u32 pid;
     s32 disconnectRace;
     u16 score;
@@ -43,23 +44,38 @@ struct Participant {
     u16 firstRaceDisconnectPoints;
     u16 previousTotal;
     u32 cr;
+    s32 ratingChange;
     wchar_t name[11];  // Kept for the team results rows once the player left
 };
 
-extern int lobbyActive;  // Also the em_lobby match key, so new players skip started lobbies
-extern u8 teams[12];
-extern Participant participants[12];
+__declspec(weak) int lobbyActive;
+__declspec(weak) bool gpFinished;
+__declspec(weak) u8 localVote;
+__declspec(weak) u8 teams[12];
+__declspec(weak) Participant participants[12];
+__declspec(weak) u32 rejoinGroupId;
+__declspec(weak) u32 rejoinAttempts;
+
+static const u8 playersPerTeam[FORMAT_COUNT] = {1, 2, 3, 4, 6};
+static s32 lastResultsRace;
+static u32 disconnectCount;
+static u8 format;
+static u8 votes[12];  // Uses the same encoding as localVote.
+static u32 ratings[12];
+static u32 pids[12];
+static u32 fullFrames;
+static u32 lobbyGroupId;
+static u32 rejoinRegion;
+static bool rejoining;
+static bool rejoined;
 
 bool IsCompModeActive();
 CompRating::Mode GetCompMode();
 bool IsCompLobbyActive();
 bool IsCompTeamFormat();
 bool IsFormatVoteActive();
-void CastFormatVote(u8 format);
-void OnFormatVoteTimeout();
 
 SectionId SetCompToPrivateLobby(SectionId id);
-SectionId MigrateCompHost(SectionId id);
 
 void FillSELECT(Network::PulSELECT &packet);
 void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet);
@@ -70,16 +86,10 @@ void OnRaceResults(const RacedataScenario &scenario);
 void OnPlayerDisconnect(u8 aid);
 void ApplyDisconnectPenalty();
 u16 GetDisconnectPoints(u8 player);
-u16 GetMissingTeamScore(u8 team);
-bool HasFinalRatings();
-s32 GetRatingChange(u8 aid);
-u32 GetNewRating(u8 aid);
+bool GetMissingTeamScore(u8 team, int &score);
 
 void OnMatchmakingSearch();
-u32 GetRejoinGroupId();
 bool IsRejoinRoom(u32 groupId, u32 hostPid, int started);
-bool UseRejoinAttempt();
-void ForgetRejoin();
 
 }  // namespace Comp
 }  // namespace Pulsar

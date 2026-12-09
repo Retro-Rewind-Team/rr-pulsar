@@ -29,7 +29,7 @@ static bool IsCompetitiveMatchmakingEnabled() {
 }
 
 static const char *GetCompetitiveServerFilter(const char *serverFilter, char *expandedFilter, u32 filterSize) {
-    const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::GetRejoinGroupId() : 0;
+    const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::rejoinGroupId : 0;
     if ((!IsCompetitiveMatchmakingEnabled() && rejoinGroupId == 0) || serverFilter == nullptr)
         return serverFilter;
 

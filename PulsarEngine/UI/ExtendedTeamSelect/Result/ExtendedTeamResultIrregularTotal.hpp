@@ -20,8 +20,10 @@ public:
     PageId GetNextPage() const override;
     void OnInit() override;
     void FillRows() override;
+    int GetRowCount() const override;
 
     LayoutUIControl textMessage;
+    int rowCount;
 };
 
 }  // namespace UI

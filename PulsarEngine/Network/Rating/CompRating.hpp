@@ -45,6 +45,7 @@ struct PendingPenalty {
 u32 GetRating(Mode mode);
 void SetRating(Mode mode, u32 cr);
 void SetPendingPenalty(Mode mode, u32 penalty);
+void SyncRatings(const u32 *serverRatings);
 float GetExpectedPerformance(u32 cr, const u32 *opponentRatings, u32 opponentCount);
 s32 GetRatingDelta(u32 cr, float performance, float expectedPerformance, bool reducedLoss);
 

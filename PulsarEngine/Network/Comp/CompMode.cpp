@@ -6,6 +6,8 @@
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <core/rvl/DWC/DWCMatch.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
+#include <MarioKartWii/UI/Page/Other/WWRaceSupporting.hpp>
+#include <MarioKartWii/RKNet/SELECT.hpp>
 #include <MarioKartWii/System/Random.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <UI/ExtendedTeamSelect/ExtendedTeamManager.hpp>
@@ -15,31 +17,6 @@
 namespace Pulsar {
 namespace Comp {
 
-static const u8 playersPerTeam[FORMAT_COUNT] = {1, 2, 3, 4, 6};
-
-int lobbyActive;
-static bool gpFinished;
-static bool ratingApplied;
-static bool voteTimedOut;
-static s32 ratingChanges[12];
-static s32 lastResultsRace;
-static u32 disconnectCount;
-static u8 localVote;
-static u8 format;
-static u8 votes[12];  // 0 while voting, format + 1, or FORMAT_COUNT + 1 once the timer ran out without a vote
-u8 teams[12];
-static u32 ratings[12];
-static u32 pids[12];
-Participant participants[12];
-
-static u32 lobbyGroupId;
-static u32 rejoinGroupId;
-static u32 rejoinRegion;
-static u32 rejoinAttempts;
-static bool rejoining;
-static bool rejoined;
-
-// The region is only set to a competitive one by the competitive mode buttons, and the friend room resets it
 bool IsCompModeActive() {
     const u32 region = System::sInstance->netMgr.region;
     return region >= Network::REGION_COMP_RETRO && region <= Network::REGION_COMP_VANILLA && IsOnlineConnected();
@@ -61,14 +38,6 @@ bool IsFormatVoteActive() {
     return IsCompLobbyActive() && format == FORMAT_NONE && !rejoining;
 }
 
-void CastFormatVote(u8 vote) {
-    localVote = vote;
-}
-
-void OnFormatVoteTimeout() {
-    voteTimedOut = true;
-}
-
 u32 GetPlayerRating(u8 aid) {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     if (aid == controller->subs[controller->currentSub].localAid)
@@ -76,9 +45,7 @@ u32 GetPlayerRating(u8 aid) {
     return ratings[aid] != 0 ? ratings[aid] : CompRating::defaultRating;
 }
 
-// Competitive rooms only close once they are full, which also keeps matchmaking going without a time limit.
-// A started lobby stays closed here, while voting.
-static u32 fullFrames;
+// Wait five seconds at capacity before suspending matchmaking.
 static void CloseCompRoomAtFull(RKNet::Controller *controller) {
     if (IsCompModeActive() && !lobbyActive) {
         if (controller->subs[controller->currentSub].playerCount < PLAYER_COUNT) {
@@ -92,7 +59,7 @@ static void CloseCompRoomAtFull(RKNet::Controller *controller) {
 }
 kmCall(0x80663e64, CloseCompRoomAtFull);
 
-// Public rooms reopen matchmaking once a race starts so new players can watch, which split competitive lobbies
+// Reopen active matchmaking only when the room can accept a returning player.
 static void KeepCompRoomClosed(RKNet::Controller *controller) {
     const s32 race = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
     if (!IsCompLobbyActive() || (!gpFinished && disconnectCount > 0 && disconnectCount < 4 && race < static_cast<s32>(RACE_COUNT) - 1))
@@ -124,8 +91,7 @@ asmFunc CheckCompRejoin() {
 }
 kmCall(0x800dea54, CheckCompRejoin);
 
-// The closed room keeps its public matchmaking so the host can migrate, but loads the friend room sections
-// to get a 12 race GP with its leaderboards
+// Use friend-room sections for the GP UI while keeping public matchmaking.
 SectionId SetCompToPrivateLobby(SectionId id) {
     if (!IsCompModeActive())
         return id;
@@ -141,12 +107,9 @@ SectionId SetCompToPrivateLobby(SectionId id) {
                 CompRating::SetPendingPenalty(GetCompMode(), CompRating::rejoinDisconnectPenalty);
             } else {
                 gpFinished = false;
-                ratingApplied = false;
-                voteTimedOut = false;
-                memset(ratingChanges, 0, sizeof(ratingChanges));
                 lastResultsRace = -1;
                 disconnectCount = 0;
-                localVote = FORMAT_NONE;
+                localVote = 0;
                 format = FORMAT_NONE;
                 memset(votes, 0, sizeof(votes));
                 memset(teams, 0, sizeof(teams));
@@ -163,93 +126,33 @@ SectionId SetCompToPrivateLobby(SectionId id) {
     return id;
 }
 
-// The game logic that decides what happens when the host leaves keys off the section, so it has to see the public one.
-// Only competitive rooms load these friend room sections while in a competitive region.
-SectionId MigrateCompHost(SectionId id) {
-    if (!IsCompModeActive())
-        return id;
-    if (id == SECTION_P1_WIFI_FROOM_VS_VOTING)
-        return SECTION_P1_WIFI_VS_VOTING;
-    if (id == SECTION_P1_WIFI_FRIEND_VS)
-        return SECTION_P1_WIFI_VS;
-    return id;
+// Voting checks use the public section rules so a migrated host can keep the room open.
+static SectionId MigrateCompHost(SectionId id) {
+    return id == SECTION_P1_WIFI_FROOM_VS_VOTING && IsCompModeActive() ? SECTION_P1_WIFI_VS_VOTING : id;
 }
 
-// Race end routing: friend room sections drop everyone when the host is not aid 0
-asmFunc MigrateCompHostRaceEnd() {
-    ASM(
-        nofralloc;
-        stwu r1, -0x40(r1);
-        stw r0, 0x8(r1);
-        mflr r0;
-        stw r0, 0x44(r1);
-        stw r3, 0xC(r1);
-        stw r4, 0x10(r1);
-        stw r5, 0x14(r1);
-        stw r6, 0x18(r1);
-        stw r7, 0x1C(r1);
-        stw r9, 0x20(r1);
-        stw r10, 0x24(r1);
-        stw r11, 0x28(r1);
-        stw r12, 0x2C(r1);
-        mr r3, r8;
-        bl MigrateCompHost;
-        mr r8, r3;
-        lwz r3, 0xC(r1);
-        lwz r4, 0x10(r1);
-        lwz r5, 0x14(r1);
-        lwz r6, 0x18(r1);
-        lwz r7, 0x1C(r1);
-        lwz r9, 0x20(r1);
-        lwz r10, 0x24(r1);
-        lwz r11, 0x28(r1);
-        lwz r12, 0x2C(r1);
-        lwz r0, 0x44(r1);
-        mtlr r0;
-        lwz r0, 0x8(r1);
-        addi r1, r1, 0x40;
-        cmpwi r8, 0x68;
-        blr;
-    )
-}
-kmCall(0x8064f3b0, MigrateCompHostRaceEnd);
+static void MigrateCompHostRaceEnd(Pages::WWRaceEndWait *page) {
+    SectionMgr *sectionMgr = SectionMgr::sInstance;
+    if (page->state != 0 || sectionMgr->curSection->sectionId != SECTION_P1_WIFI_FRIEND_VS || !IsCompModeActive()) {
+        page->Pages::WWRaceEndWait::AfterControlUpdate();
+        return;
+    }
 
-// SELECTStageMgr::OnInit picks the SELECT mode from the section
-asmFunc MigrateCompHostSelectInit() {
-    ASM(
-        nofralloc;
-        stwu r1, -0x40(r1);
-        stw r0, 0x8(r1);
-        mflr r0;
-        stw r0, 0x44(r1);
-        stw r4, 0xC(r1);
-        stw r5, 0x10(r1);
-        stw r6, 0x14(r1);
-        stw r7, 0x18(r1);
-        stw r8, 0x1C(r1);
-        stw r9, 0x20(r1);
-        stw r10, 0x24(r1);
-        stw r11, 0x28(r1);
-        stw r12, 0x2C(r1);
-        lwz r3, 0x0(r3);
-        bl MigrateCompHost;
-        lwz r4, 0xC(r1);
-        lwz r5, 0x10(r1);
-        lwz r6, 0x14(r1);
-        lwz r7, 0x18(r1);
-        lwz r8, 0x1C(r1);
-        lwz r9, 0x20(r1);
-        lwz r10, 0x24(r1);
-        lwz r11, 0x28(r1);
-        lwz r12, 0x2C(r1);
-        lwz r0, 0x44(r1);
-        mtlr r0;
-        lwz r0, 0x8(r1);
-        addi r1, r1, 0x40;
-        blr;
-    )
+    const RKNet::Controller *controller = RKNet::Controller::sInstance;
+    const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
+    if (sub.connectionCount <= 1 || sub.matchingSuspended) {
+        sectionMgr->SetNextSection(SECTION_P1_WIFI_VS_VOTING, 0);
+        page->state = 1;
+    }
 }
-kmCall(0x8064fd30, MigrateCompHostSelectInit);
+kmWritePointer(0x808c024c, MigrateCompHostRaceEnd);
+
+static RKNet::SELECTHandler *CreateCompSELECT(RKNet::OnlineMode mode) {
+    if (SectionMgr::sInstance->curSection->sectionId == SECTION_P1_WIFI_FROOM_VS_VOTING && IsCompModeActive())
+        mode = RKNet::ONLINEMODE_PUBLIC_VS;
+    return RKNet::SELECTHandler::CreateInstance(mode);
+}
+kmCall(0x8064fd68, CreateCompSELECT);
 
 // VotingBackPage::AfterCalc resets the room records in friend room sections
 asmFunc MigrateCompHostVotingUpdate() {
@@ -379,13 +282,7 @@ static void AssignTeams(const RKNet::ControllerSub &sub) {
     }
 }
 
-static u8 GetLocalVote() {
-    if (localVote != FORMAT_NONE)
-        return localVote + 1;
-    return voteTimedOut ? FORMAT_COUNT + 1 : 0;
-}
-
-// Fills the extended teams by aid so the VR and vote pages already show the team colors
+// The VR and vote pages look up team colors by aid.
 static void ApplyTeams() {
     if (!IsCompTeamFormat())
         return;
@@ -396,14 +293,13 @@ static void ApplyTeams() {
     }
 }
 
-// The host decides once every player voted or had their own timer run out, so nobody's vote is cut short.
-// Ties are picked randomly and no votes means FFA.
+// Wait for every player to vote or time out before deciding the format.
 static void DecideFormat(const RKNet::ControllerSub &sub) {
     u32 counts[FORMAT_COUNT] = {};
     for (u8 aid = 0; aid < 12; ++aid) {
         if ((sub.availableAids & (1 << aid)) == 0)
             continue;
-        const u8 vote = aid == sub.localAid ? GetLocalVote() : votes[aid];
+        const u8 vote = aid == sub.localAid ? localVote : votes[aid];
         if (vote == 0)
             return;
         if (vote <= FORMAT_COUNT)
@@ -460,16 +356,20 @@ void FillSELECT(Network::PulSELECT &packet) {
     if (!lobbyActive)
         return;
 
-    packet.compVote = GetLocalVote();
+    packet.compVote = localVote;
     if (format == FORMAT_NONE && sub.localAid == sub.hostAid)
         DecideFormat(sub);
     packet.compFormat = format;
     for (u32 aid = 0; aid < 12; ++aid) packet.compTeams[aid / 2] |= (teams[aid] & 0xF) << (aid % 2 * 4);
     packet.compRace = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
     for (u32 aid = 0; aid < 12; ++aid) {
-        packet.compScores[aid] = GetTotalScore(participants[aid]);
-        if (participants[aid].valid && participants[aid].disconnected)
-            packet.compDisconnected |= 1 << aid;
+        const Participant &participant = participants[aid];
+        if (!participant.valid)
+            continue;
+        // The initial aid follows the participant when their connection gets a new aid.
+        packet.compScores[participant.initialAid] = GetTotalScore(participant);
+        if (participant.disconnected)
+            packet.compDisconnected |= 1 << participant.initialAid;
     }
     // The GP points everyone shows for a player are the ones that player sends
     if (rejoining)
@@ -514,10 +414,10 @@ void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet) {
         --disconnectCount;
         ApplyTeams();
     }
-    if (aid != sub.hostAid)
+    if (aid != sub.hostAid || packet.compFormat >= FORMAT_COUNT)
         return;
 
-    if ((format == FORMAT_NONE || rejoining) && packet.compFormat < FORMAT_COUNT) {
+    if (format == FORMAT_NONE) {
         format = packet.compFormat;
         for (u32 i = 0; i < 12; ++i) teams[i] = packet.compTeams[i / 2] >> (i % 2 * 4) & 0xF;
         System::sInstance->UpdateContext();
@@ -529,36 +429,19 @@ void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet) {
     SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber = packet.compRace;
     lastResultsRace = packet.compRace - 1;
     disconnectCount = 0;
-    const Network::PulSELECT *received = Network::ExpSELECTHandler::Get().receivedPackets;
     for (u8 player = 0; player < 12; ++player) {
-        Participant &rejoinParticipant = participants[player];
-        if (!rejoinParticipant.valid)
+        Participant &participant = participants[player];
+        if (!participant.valid)
             continue;
-        u8 total = 0;
-        u32 best = 0;
-        for (u8 sender = 0; sender < 12; ++sender) {
-            if ((sub.availableAids & (1 << sender)) == 0 || sender == sub.localAid)
-                continue;
-            u32 count = 0;
-            for (u8 other = 0; other < 12; ++other) {
-                if ((sub.availableAids & (1 << other)) != 0 && other != sub.localAid && received[other].compScores[player] == received[sender].compScores[player])
-                    ++count;
-            }
-            if (count > best) {
-                best = count;
-                total = received[sender].compScores[player];
-            }
-        }
-        const bool disconnected = (packet.compDisconnected >> player & 1) != 0;
+        const bool disconnected = (packet.compDisconnected >> participant.initialAid & 1) != 0;
         disconnectCount += disconnected;
-        if (disconnected && rejoinParticipant.disconnected && rejoinParticipant.disconnectRace == 0)
-            continue;
-        if (disconnected && !rejoinParticipant.disconnected)
-            rejoinParticipant.disconnectRace = packet.compRace;
-        rejoinParticipant.disconnected = disconnected;
-        rejoinParticipant.score = total;
-        rejoinParticipant.disconnectPoints = 0;
+        if (disconnected && !participant.disconnected)
+            participant.disconnectRace = packet.compRace;
+        participant.disconnected = disconnected;
+        participant.score = packet.compScores[participant.initialAid];
+        participant.disconnectPoints = 0;
     }
+    ApplyTeams();
 }
 
 // The race scenario is only public so a host disconnect migrates instead of ending the room
@@ -576,11 +459,14 @@ void OnPrepareRace() {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     for (u32 player = 0; player < 12; ++player) {
         RacedataPlayer &racePlayer = Racedata::sInstance->menusScenario.players[player];
+        if (racePlayer.playerType != PLAYER_REAL_LOCAL && racePlayer.playerType != PLAYER_REAL_ONLINE)
+            continue;
         racePlayer.score = racePlayer.previousScore;
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
         if (aid >= 12 || participants[aid].valid)
             continue;
         participants[aid].valid = true;
+        participants[aid].initialAid = aid;
         participants[aid].pid = pids[aid];
         participants[aid].cr = GetPlayerRating(aid);
         memcpy(participants[aid].name, SectionMgr::sInstance->sectionParams->playerMiis.GetMii(player)->info.name, sizeof(participants[aid].name));
@@ -590,7 +476,9 @@ void OnPrepareRace() {
     ApplyTeams();
 }
 
-static float GetRank(u32 score, const u32 *scores, u32 count) {
+static float GetPerformance(u32 score, const u32 *scores, u32 count) {
+    if (count <= 1)
+        return 0.5f;
     u32 better = 0;
     u32 tied = 0;
     for (u32 i = 0; i < count; ++i) {
@@ -599,11 +487,8 @@ static float GetRank(u32 score, const u32 *scores, u32 count) {
         else if (scores[i] == score)
             ++tied;
     }
-    return static_cast<float>(better) + static_cast<float>(tied - 1) * 0.5f;
-}
-
-static float GetPerformance(float rank, u32 count) {
-    return count <= 1 ? 0.5f : 1.0f - rank / static_cast<float>(count - 1);
+    const float rank = static_cast<float>(better) + static_cast<float>(tied - 1) * 0.5f;
+    return 1.0f - rank / static_cast<float>(count - 1);
 }
 
 // Average of the individual and team deltas in team formats
@@ -627,7 +512,7 @@ static s32 GetFinalDelta(u8 player) {
         if (isTeam && aid != player && teams[aid] == teams[player] && playerScore >= 85 && GetTotalScore(participant) * 3 <= playerScore)
             reducedLoss = true;
     }
-    const float individualPerformance = GetPerformance(GetRank(playerScore, scores, count), count);
+    const float individualPerformance = GetPerformance(playerScore, scores, count);
     s32 delta = CompRating::GetRatingDelta(cr, individualPerformance, CompRating::GetExpectedPerformance(cr, opponents, opponentCount), reducedLoss);
 
     if (isTeam) {
@@ -654,12 +539,11 @@ static s32 GetFinalDelta(u8 player) {
                 opponentRatings[opponentTeams++] = teamRatings[team] / teamSizes[team];
         }
         const u32 teamRating = teamRatings[playerTeam] / teamSizes[playerTeam];
-        const float teamPerformance = GetPerformance(GetRank(teamScores[playerTeam], presentScores, teamCount), teamCount);
+        const float teamPerformance = GetPerformance(teamScores[playerTeam], presentScores, teamCount);
         const s32 teamDelta = CompRating::GetRatingDelta(cr, teamPerformance, CompRating::GetExpectedPerformance(teamRating, opponentRatings, opponentTeams), reducedLoss);
         delta = (delta + teamDelta) / 2;
     }
-    // A GP ended early by disconnects gives nothing within the first 4 races, and with more than 4 races left
-    // it only gives a quarter of the gains
+    // Early termination waives losses and caps gains based on races completed.
     const s32 racesPlayed = lastResultsRace + 1;
     if (disconnectCount >= 4 && racesPlayed <= 4)
         delta = 0;
@@ -671,20 +555,20 @@ static s32 GetFinalDelta(u8 player) {
     return newRating - static_cast<s32>(cr);
 }
 
-// Every client works out everyone's new CR for the results, but only saves its own
+// Calculate all displayed deltas and persist the local player's CR.
 static void ApplyFinalRating() {
-    gpFinished = true;
-    if (ratingApplied)
+    if (gpFinished)
         return;
-    ratingApplied = true;
+    gpFinished = true;
     for (u8 aid = 0; aid < 12; ++aid) {
         if (participants[aid].valid)
-            ratingChanges[aid] = GetFinalDelta(aid);
+            participants[aid].ratingChange = GetFinalDelta(aid);
     }
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     const u8 localAid = controller->subs[controller->currentSub].localAid;
-    if (participants[localAid].valid)
-        CompRating::SetRating(GetCompMode(), participants[localAid].cr + ratingChanges[localAid]);
+    const Participant &local = participants[localAid];
+    if (local.valid)
+        CompRating::SetRating(GetCompMode(), local.cr + local.ratingChange);
 }
 
 void ApplyDisconnectPenalty() {
@@ -702,8 +586,7 @@ void ApplyDisconnectPenalty() {
     }
 }
 
-// Players who left before the first race results end the GP on 54 points, or 45 when they still made those results,
-// added race by race. Players who left later keep their score plus 3 for every race results they are missing from.
+// First-race disconnects spread a fixed total across the GP. Later disconnects add three per missed race.
 void OnRaceResults(const RacedataScenario &scenario) {
     if (!IsCompLobbyActive())
         return;
@@ -775,32 +658,20 @@ u16 GetDisconnectPoints(u8 player) {
 }
 
 // Score of the team's disconnected players missing from the results, including their disconnect points
-u16 GetMissingTeamScore(u8 team) {
+bool GetMissingTeamScore(u8 team, int &score) {
     if (!IsCompLobbyActive())
-        return 0;
-    u16 score = 0;
+        return false;
+    bool hasMissingPlayer = false;
     for (u8 aid = 0; aid < 12; ++aid) {
         const Participant &participant = participants[aid];
-        if (participant.valid && participant.disconnected && !participant.present && teams[aid] == team)
+        if (participant.valid && participant.disconnected && !participant.present && teams[aid] == team) {
             score += GetTotalScore(participant);
+            hasMissingPlayer = true;
+        }
     }
-    return score;
+    return hasMissingPlayer;
 }
 
-bool HasFinalRatings() {
-    return IsCompLobbyActive() && ratingApplied;
-}
-
-s32 GetRatingChange(u8 aid) {
-    return aid < 12 ? ratingChanges[aid] : 0;
-}
-
-u32 GetNewRating(u8 aid) {
-    return aid < 12 ? participants[aid].cr + ratingChanges[aid] : 0;
-}
-
-// Leaving before the GP ends costs the disconnect penalty right away. Once it ends the player goes back to
-// the WFC menus, which open on the online mode select page, and leaves the room.
 static void EndCompLobbyWhenFinished() {
     if (!lobbyActive)
         return;
@@ -843,10 +714,6 @@ void OnMatchmakingSearch() {
         rejoinGroupId = 0;
 }
 
-u32 GetRejoinGroupId() {
-    return rejoinGroupId;
-}
-
 bool IsRejoinRoom(u32 groupId, u32 hostPid, int started) {
     if (groupId == rejoinGroupId)
         return true;
@@ -855,14 +722,6 @@ bool IsRejoinRoom(u32 groupId, u32 hostPid, int started) {
             return true;
     }
     return false;
-}
-
-bool UseRejoinAttempt() {
-    return ++rejoinAttempts <= 5;
-}
-
-void ForgetRejoin() {
-    rejoinGroupId = 0;
 }
 
 }  // namespace Comp
