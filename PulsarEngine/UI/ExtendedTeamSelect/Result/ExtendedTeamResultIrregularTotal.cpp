@@ -17,6 +17,9 @@ PageId ExtendedTeamResultIrregularTotal::GetNextPage() const {
 }
 
 void ExtendedTeamResultIrregularTotal::OnInit() {
+    this->rowCount = GPVSLeaderboardTotal::GetRowCount();
+    if (Comp::IsCompLobbyActive() && this->rowCount < TEAM_COUNT)
+        this->rowCount = TEAM_COUNT;
     Pages::GPVSLeaderboardTotal::OnInit();
 
     this->AddControl(this->GetRowCount(), this->textMessage, 0);
@@ -42,22 +45,23 @@ struct TeamScore {
     ExtendedTeamID team;
     int score;
     bool present;
-
-    TeamScore() : team(TEAM_COUNT), score(0), present(false) {
-    }
-    TeamScore(ExtendedTeamID team) : team(team), score(0), present(false) {
-    }
 };
 
 int sort_by_score(const void *a, const void *b) {
-    return ((TeamScore *)b)->score - ((TeamScore *)a)->score;
+    const TeamScore &first = *static_cast<const TeamScore *>(a);
+    const TeamScore &second = *static_cast<const TeamScore *>(b);
+    return first.present == second.present ? second.score - first.score : second.present - first.present;
+}
+
+int ExtendedTeamResultIrregularTotal::GetRowCount() const {
+    return this->rowCount;
 }
 
 void ExtendedTeamResultIrregularTotal::FillRows() {
     RacedataScenario &menuScenario = Racedata::sInstance->menusScenario;
 
     int teamCount = 0;
-    TeamScore scores[TEAM_COUNT];
+    TeamScore scores[TEAM_COUNT] = {};
     for (int i = 0; i < TEAM_COUNT; i++) {
         scores[i].team = (ExtendedTeamID)i;
     }
@@ -72,8 +76,10 @@ void ExtendedTeamResultIrregularTotal::FillRows() {
         scores[team].score += menuScenario.players[i].score + Comp::GetDisconnectPoints(i);
     }
     for (int i = 0; i < TEAM_COUNT; i++) {
-        if (scores[i].present)
-            scores[i].score += Comp::GetMissingTeamScore(i);
+        if (Comp::GetMissingTeamScore(i, scores[i].score) && !scores[i].present) {
+            scores[i].present = true;
+            ++teamCount;
+        }
     }
 
     qsort(scores, TEAM_COUNT, sizeof(TeamScore), sort_by_score);

@@ -43,7 +43,7 @@ static void AddInitialLayers(ExpSection &section, SectionId sectionId) {
     }
     section.AddInitialLayers(sectionId);
     // A finished competitive GP returns straight to the online mode select page instead of the WFC connect page
-    if (sectionId == SECTION_P1_WIFI && Comp::HasFinalRatings() && OnlineModeSelect::IsAvailable()) {
+    if (sectionId == SECTION_P1_WIFI && Comp::gpFinished && Comp::IsCompLobbyActive() && OnlineModeSelect::IsAvailable()) {
         section.RemoveTopLayerPage();
         ExpSection::AddPageLayer(section, OnlineModeSelect::id);
         return;

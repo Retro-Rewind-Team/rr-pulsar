@@ -1873,6 +1873,7 @@ SetCongratulationUIAndSound__Q25Pages13WiFiVSResultsFv = 0x806463a0
 
 #WWRaceEndWait
 msgWindowBRCTR__Q25Pages13WWRaceEndWait = 0x80899ec7
+AfterControlUpdate__Q25Pages13WWRaceEndWaitFv = 0x8064f374
 
 #SELECTStageMgr
 __ct__Q25Pages14SELECTStageMgrFv = 0x8064fbdc
@@ -2248,6 +2249,7 @@ GetStoredItemMode__Q25RKNet11ITEMHandlerCFUc = 0x8065d364
 GetDraggedItem__Q25RKNet11ITEMHandlerCFUc = 0x8065d2b0
 
 #SELECT
+CreateInstance__Q25RKNet13SELECTHandlerFQ25RKNet10OnlineMode = 0x8065fe8c
 DestroyInstance__Q25RKNet13SELECTHandlerFv = 0x8065ff60
 GetWinningCourse__Q25RKNet13SELECTHandlerCFv = 0x80660450
 GetCourseVote__Q25RKNet13SELECTHandlerCFUcUc = 0x80660574

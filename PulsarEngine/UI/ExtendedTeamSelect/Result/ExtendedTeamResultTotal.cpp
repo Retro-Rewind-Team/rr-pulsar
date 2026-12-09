@@ -1,5 +1,6 @@
 #include <UI/ExtendedTeamSelect/Result/ExtendedTeamResultTotal.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -19,17 +20,17 @@ PageId ExtendedTeamResultTotal::GetNextPage() const {
 void ExtendedTeamResultTotal::OnInit() {
     RacedataScenario &scenario = Racedata::sInstance->racesScenario;
 
-    int teamCount = 0;
-    bool teamPresent[TEAM_COUNT];
-    for (int i = 0; i < TEAM_COUNT; i++) {
-        teamPresent[i] = false;
+    bool teamPresent[TEAM_COUNT] = {};
+    for (int i = 0; i < scenario.playerCount; i++) {
+        teamPresent[ExtendedTeamManager::sInstance->GetPlayerTeam(i)] = true;
     }
 
-    for (int i = 0; i < scenario.playerCount; i++) {
-        ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
-        if (!teamPresent[team]) {
-            teamCount++;
-            teamPresent[team] = true;
+    int teamCount = 0;
+    for (int i = 0; i < TEAM_COUNT; ++i) {
+        int score = 0;
+        if (teamPresent[i] || Comp::GetMissingTeamScore(i, score)) {
+            teamPresent[i] = true;
+            ++teamCount;
         }
     }
 

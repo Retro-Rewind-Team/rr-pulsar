@@ -610,7 +610,7 @@ void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 
     _this->FillResult(playerIdx, isTeamVS, localPlayerCount);
 
     // Competitive GPs show the new CR and its change instead of the GP points
-    if (Comp::HasFinalRatings() && playerIdx < 12) {
+    if (Comp::gpFinished && Comp::IsCompLobbyActive() && playerIdx < 12) {
         // The panes are sized for the GP points, so the text gets squeezed to fit when it is set. They grow to the left
         // from their right edge before the text is set, the page fills its rows once per activation.
         const char *panes[2] = {"point", "pts"};
@@ -630,11 +630,12 @@ void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 
         name->trans.x -= name->size.x * 0.15f;
 
         const u8 aid = RKNet::Controller::sInstance->aidsBelongingToPlayerIds[playerIdx];
+        const s32 ratingChange = aid < 12 ? Comp::participants[aid].ratingChange : 0;
         Text::Info info;
-        info.intToPass[0] = Comp::GetNewRating(aid);
+        info.intToPass[0] = aid < 12 ? Comp::participants[aid].cr + ratingChange : 0;
         _this->SetTextBoxMessage("point", 0x522, &info);
         wchar_t change[16];
-        swprintf(change, 16, L"%+d", Comp::GetRatingChange(aid));
+        swprintf(change, 16, L"%+d", ratingChange);
         Text::Info changeInfo;
         changeInfo.strings[0] = change;
         _this->SetTextBoxMessage("pts", BMG_TEXT, &changeInfo);
@@ -704,53 +705,35 @@ void WiFiVSResults_CalcSkipAnimation(AnimationGroup *_this, u32 id, float frame)
     }
 }
 
-struct TeamScore {
-    ExtendedTeamID team;
-    int score;
-    bool present;
-
-    TeamScore() : team(TEAM_COUNT), score(0), present(false) {
-    }
-    TeamScore(ExtendedTeamID team) : team(team), score(0), present(false) {
-    }
-};
-
-static int sort_by_score(const void *a, const void *b) {
-    return ((TeamScore *)b)->score - ((TeamScore *)a)->score;
-}
-
 void WiFiVSResults_setCongratulationText(Pages::WiFiVSResults *_this) {
     _this->SetCongratulationUIAndSound();
 
     if (ExtendedTeamManager::IsActivated()) {
-        RacedataScenario &scenario = Racedata::sInstance->menusScenario;
-
-        int teamCount = 0;
-        TeamScore scores[TEAM_COUNT];
-        for (int i = 0; i < TEAM_COUNT; i++) {
-            scores[i].team = (ExtendedTeamID)i;
-        }
-
+        const RacedataScenario &scenario = Racedata::sInstance->menusScenario;
+        int scores[TEAM_COUNT] = {};
+        bool present[TEAM_COUNT] = {};
         for (int i = 0; i < scenario.playerCount; i++) {
-            ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
-            if (!scores[team].present) {
-                teamCount++;
-                scores[team].present = true;
+            const ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
+            present[team] = true;
+            scores[team] += scenario.players[i].score + Comp::GetDisconnectPoints(i);
+        }
+        int winner = -1;
+        bool tied = false;
+        for (int team = 0; team < TEAM_COUNT; ++team) {
+            if (!Comp::GetMissingTeamScore(team, scores[team]) && !present[team])
+                continue;
+            if (winner == -1 || scores[team] > scores[winner]) {
+                winner = team;
+                tied = false;
+            } else if (scores[team] == scores[winner]) {
+                tied = true;
             }
-
-            scores[team].score += scenario.players[i].score + Comp::GetDisconnectPoints(i);
         }
-        for (int i = 0; i < TEAM_COUNT; i++) {
-            if (scores[i].present)
-                scores[i].score += Comp::GetMissingTeamScore(i);
+        if (winner != -1) {
+            Text::Info info;
+            info.bmgToPass[0] = BMG_EXTENDEDTEAMS_TEAM_NAME + winner;
+            _this->congratulations.SetMessage(BMG_EXTENDEDTEAMS_WINNER + tied, &info);
         }
-
-        qsort(scores, TEAM_COUNT, sizeof(TeamScore), sort_by_score);
-
-        Text::Info info;
-        info.bmgToPass[0] = BMG_EXTENDEDTEAMS_TEAM_NAME + scores[0].team;
-
-        _this->congratulations.SetMessage(BMG_EXTENDEDTEAMS_WINNER + (scores[0].score == scores[1].score), &info);
     }
 }
 

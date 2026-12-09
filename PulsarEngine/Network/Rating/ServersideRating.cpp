@@ -29,21 +29,6 @@ void ReportCompRating(CompRating::Mode mode, u32 cr) {
     Report("wl:mkw_mmr", report);
 }
 
-// The server only overwrites the local CR when it is higher, otherwise the local CR is reported back
-void SyncCompRatings(const u32 *serverRatings) {
-    // The server returns 100 for every mode when the pid has no CR entry yet
-    const bool hasEntry = serverRatings[CompRating::MODE_RETRO] != CompRating::minRating || serverRatings[CompRating::MODE_CUSTOM] != CompRating::minRating
-      || serverRatings[CompRating::MODE_VANILLA] != CompRating::minRating;
-    for (u32 i = 0; i < CompRating::MODE_COUNT; ++i) {
-        const CompRating::Mode mode = static_cast<CompRating::Mode>(i);
-        const u32 local = CompRating::GetRating(mode);
-        if (hasEntry && serverRatings[i] > local && serverRatings[i] <= CompRating::maxRating)
-            CompRating::SetRating(mode, serverRatings[i]);
-        else if (!hasEntry || serverRatings[i] != local)
-            ReportCompRating(mode, local);
-    }
-}
-
 static void SaveAndReportRatings() {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
@@ -147,7 +132,7 @@ void StoreRatingUponConnection(int profileId) {
     }
     ReportRating(license.vr.points, license.br.points);
     if (response.hasCR)
-        SyncCompRatings(response.cr);
+        CompRating::SyncRatings(response.cr);
 }
 
 }  // namespace Network

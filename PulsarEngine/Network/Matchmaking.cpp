@@ -59,7 +59,7 @@ typedef int (*DWCSetupGameServer_t)(int maxPlayers, void *callback, void *callba
 static const DWCSetupGameServer_t DWCSetupGameServer = (DWCSetupGameServer_t)kmRuntimeAddr(0x800d1984);
 
 static int PreventInfiniteMatchmakingRoomCreation(int maxPlayers, void *callback, void *callbackParam, void *option0, void *option1, void *playerValidCallback, void *playerUserData, void *userData) {
-    if ((IsInfiniteMatchmakingEnabled() || Comp::GetRejoinGroupId() != 0) && IsPublicRoom()) {
+    if ((IsInfiniteMatchmakingEnabled() || Comp::rejoinGroupId != 0) && IsPublicRoom()) {
         return 0;
     }
 
@@ -105,26 +105,27 @@ void CustomRandomizeServers() {
 
     int count = ServerBrowserCountA(sb);
     if (count <= 0) {
-        Comp::ForgetRejoin();
+        Comp::rejoinGroupId = 0;
         return;
     }
 
-    if (Comp::IsCompModeActive() && Comp::GetRejoinGroupId() != 0) {
+    if (Comp::IsCompModeActive() && Comp::rejoinGroupId != 0) {
         void *room = nullptr;
         for (int i = 0; i < count; ++i) {
             void *const server = ServerBrowserGetServerAtIndexA(sb, i);
             if (server && Comp::IsRejoinRoom(SBServerGetIntValueA(server, "dwc_groupid", 0), SBServerGetIntValueA(server, "dwc_pid", 0), SBServerGetIntValueA(server, "em_lobby", 0)))
                 room = server;
         }
-        if (room != nullptr && (SBServerGetIntValueA(room, "dwc_suspend", 0) != 0 || Comp::UseRejoinAttempt())) {
+        const bool suspended = room != nullptr && SBServerGetIntValueA(room, "dwc_suspend", 0) != 0;
+        if (room != nullptr && (suspended || ++Comp::rejoinAttempts <= 5)) {
             for (int i = count - 1; i >= 0; --i) {
                 void *const server = ServerBrowserGetServerAtIndexA(sb, i);
-                if (server && (server != room || SBServerGetIntValueA(room, "dwc_suspend", 0) != 0))
+                if (server && (server != room || suspended))
                     ServerBrowserRemoveServerA(sb, server);
             }
             return;
         }
-        Comp::ForgetRejoin();
+        Comp::rejoinGroupId = 0;
     }
 
     // Competitive rooms must stay joinable while small since every competitive player searches the same way,
