@@ -21,6 +21,7 @@ const u32 minRating = 100;
 const u32 maxRating = 30000;
 const u32 defaultRating = 1000;
 const u32 disconnectPenalty = 100;
+const u32 rejoinDisconnectPenalty = 50;
 
 struct Entry {
     u32 pid;
@@ -43,7 +44,7 @@ struct PendingPenalty {
 
 u32 GetRating(Mode mode);
 void SetRating(Mode mode, u32 cr);
-void SetPendingPenalty(Mode mode, bool active);
+void SetPendingPenalty(Mode mode, u32 penalty);
 float GetExpectedPerformance(u32 cr, const u32 *opponentRatings, u32 opponentCount);
 s32 GetRatingDelta(u32 cr, float performance, float expectedPerformance, bool reducedLoss);
 

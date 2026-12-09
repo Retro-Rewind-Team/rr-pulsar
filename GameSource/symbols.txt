@@ -152,6 +152,7 @@ SetOwnStatusData__3DWCFPCcUi = 0x800ce24c
 iQR2ServerKeyCallback__3DWCFiPv = 0x800e4c88
 AddMatchKeyString__3DWCFUcPCcPCc = 0x800d45f4
 AddMatchKeyInt__3DWCFUcPCcPCi = 0x800d4258
+GetSuspendMatch__3DWCFv = 0x800d49b4
 InitGHTTP__3DWCFPCc = 0x800cd3b0
 ShutdownGHTTP__3DWCFv = 0x800cd3f4
 ProcessGHTTP__3DWCFv = 0x800cd4a8

@@ -4,6 +4,7 @@
 #include <Network/NHTTPHelper.hpp>
 #include <core/rvl/DWC/NHTTP.hpp>
 #include <core/rvl/NHTTP/NHTTP.hpp>
+#include <Network/Comp/CompMode.hpp>
 
 typedef void *ServerBrowser;
 
@@ -28,7 +29,8 @@ static bool IsCompetitiveMatchmakingEnabled() {
 }
 
 static const char *GetCompetitiveServerFilter(const char *serverFilter, char *expandedFilter, u32 filterSize) {
-    if (!IsCompetitiveMatchmakingEnabled() || serverFilter == nullptr)
+    const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::GetRejoinGroupId() : 0;
+    if ((!IsCompetitiveMatchmakingEnabled() && rejoinGroupId == 0) || serverFilter == nullptr)
         return serverFilter;
 
     const char *suspendNeedle = "dwc_suspend = 0";
@@ -37,9 +39,14 @@ static const char *GetCompetitiveServerFilter(const char *serverFilter, char *ex
         return serverFilter;
     }
 
+    char condition[64];
+    if (rejoinGroupId != 0)
+        snprintf(condition, sizeof(condition), "(dwc_groupid = %u or em_lobby = 1)", rejoinGroupId);
+    else
+        snprintf(condition, sizeof(condition), "(dwc_suspend = 0 or numplayers < 11)");
     const int prefixLength = suspendPos - serverFilter;
     const char *suffix = suspendPos + strlen(suspendNeedle);
-    const int written = snprintf(expandedFilter, filterSize, "%.*s(dwc_suspend = 0 or numplayers < 11)%s", prefixLength, serverFilter, suffix);
+    const int written = snprintf(expandedFilter, filterSize, "%.*s%s%s", prefixLength, serverFilter, condition, suffix);
     if (written <= 0 || written >= static_cast<int>(filterSize))
         return serverFilter;
 
@@ -221,6 +228,7 @@ int hook_QR2Startup(u32 id) {
     qr2_register_keyA(0x68, "em_retro");
     qr2_register_keyA(0x69, "em_custom");
     qr2_register_keyA(0x6a, "em_vanilla");
+    qr2_register_keyA(0x6b, "em_lobby");
 
     hasQR2Initialized = true;
 
@@ -244,13 +252,13 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
 
     bool hasEV = false;
     bool hasEB = false;
-    bool hasEM[3] = {false, false, false};
+    bool hasEM[4] = {false, false, false, false};
     for (int i = 0; i < newNumFields; i++) {
         if (newFields[i] == 0x65)
             hasEV = true;
         if (newFields[i] == 0x66)
             hasEB = true;
-        if (newFields[i] >= 0x68 && newFields[i] <= 0x6a)
+        if (newFields[i] >= 0x68 && newFields[i] <= 0x6b)
             hasEM[newFields[i] - 0x68] = true;
     }
 
@@ -258,7 +266,7 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
         newFields[newNumFields++] = 0x65;
     if (!hasEB)
         newFields[newNumFields++] = 0x66;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         if (!hasEM[i])
             newFields[newNumFields++] = 0x68 + i;
     }

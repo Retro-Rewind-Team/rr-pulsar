@@ -247,6 +247,7 @@ void ProcessRecvMatchCommand(MatchCommand type, u32 pid, u32 qr2IP, u32 qr2Port,
 MatchCommand CheckResvCommand(u32 pid, u32 publicIP, u16 port, MatchType matchType, BOOL isPriorityNN, void *userdata);  // 800de6b8 userdata = RKNet::ConnectionUserData in mkwii
 u8 AddMatchKeyString(u8 keyID, const char *keyString, const char *valueSrc);  // 800d45f4
 u8 AddMatchKeyInt(u8 keyID, const char *keyString, const int *valueSrc);  // 800d4258
+BOOL GetSuspendMatch();  // 800d49b4
 BOOL ConnectToAnybodyAsync(u8 numEntry, const char *addFilter, MatchedCallback matchedCallback, void *matchedParam, EvalPlayerCallback evalCallback, void *evalParam);  // 800d1840
 }  // namespace DWC
 

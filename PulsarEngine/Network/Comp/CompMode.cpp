@@ -2,7 +2,9 @@
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
+#include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
+#include <core/rvl/DWC/DWCMatch.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
 #include <MarioKartWii/System/Random.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
@@ -15,7 +17,7 @@ namespace Comp {
 
 static const u8 playersPerTeam[FORMAT_COUNT] = {1, 2, 3, 4, 6};
 
-static bool lobbyActive;
+int lobbyActive;
 static bool gpFinished;
 static bool ratingApplied;
 static bool voteTimedOut;
@@ -27,7 +29,15 @@ static u8 format;
 static u8 votes[12];  // 0 while voting, format + 1, or FORMAT_COUNT + 1 once the timer ran out without a vote
 u8 teams[12];
 static u32 ratings[12];
+static u32 pids[12];
 Participant participants[12];
+
+static u32 lobbyGroupId;
+static u32 rejoinGroupId;
+static u32 rejoinRegion;
+static u32 rejoinAttempts;
+static bool rejoining;
+static bool rejoined;
 
 // The region is only set to a competitive one by the competitive mode buttons, and the friend room resets it
 bool IsCompModeActive() {
@@ -48,7 +58,7 @@ bool IsCompTeamFormat() {
 }
 
 bool IsFormatVoteActive() {
-    return IsCompLobbyActive() && format == FORMAT_NONE;
+    return IsCompLobbyActive() && format == FORMAT_NONE && !rejoining;
 }
 
 void CastFormatVote(u8 vote) {
@@ -67,7 +77,7 @@ u32 GetPlayerRating(u8 aid) {
 }
 
 // Competitive rooms only close once they are full, which also keeps matchmaking going without a time limit.
-// A started lobby always stays closed, even after disconnects.
+// A started lobby stays closed here, while voting.
 static u32 fullFrames;
 static void CloseCompRoomAtFull(RKNet::Controller *controller) {
     if (IsCompModeActive() && !lobbyActive) {
@@ -84,10 +94,35 @@ kmCall(0x80663e64, CloseCompRoomAtFull);
 
 // Public rooms reopen matchmaking once a race starts so new players can watch, which split competitive lobbies
 static void KeepCompRoomClosed(RKNet::Controller *controller) {
-    if (!IsCompLobbyActive())
+    const s32 race = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
+    if (!IsCompLobbyActive() || (!gpFinished && disconnectCount > 0 && disconnectCount < 4 && race < static_cast<s32>(RACE_COUNT) - 1))
         controller->SetVoteMatchmakingUnsuspend();
+    else
+        controller->SetVoteMatchmakingSuspend();
 }
 kmCall(0x806543d4, KeepCompRoomClosed);
+
+static bool IsCompRoomClosedTo(u32 pid) {
+    if (DWC::GetSuspendMatch())
+        return true;
+    if (!IsCompLobbyActive())
+        return false;
+    for (u8 aid = 0; aid < 12; ++aid) {
+        const Participant &participant = participants[aid];
+        if (participant.valid && participant.disconnected && !participant.rejoined && participant.pid == pid)
+            return false;
+    }
+    return true;
+}
+
+asmFunc CheckCompRejoin() {
+    ASM(
+        nofralloc;
+        mr r3, r28;
+        b IsCompRoomClosedTo;
+    )
+}
+kmCall(0x800dea54, CheckCompRejoin);
 
 // The closed room keeps its public matchmaking so the host can migrate, but loads the friend room sections
 // to get a 12 race GP with its leaderboards
@@ -98,19 +133,28 @@ SectionId SetCompToPrivateLobby(SectionId id) {
         if (!lobbyActive) {
             lobbyActive = true;
             fullFrames = 0;
-            gpFinished = false;
-            ratingApplied = false;
-            voteTimedOut = false;
-            memset(ratingChanges, 0, sizeof(ratingChanges));
-            lastResultsRace = -1;
-            disconnectCount = 0;
-            localVote = FORMAT_NONE;
-            format = FORMAT_NONE;
-            memset(votes, 0, sizeof(votes));
-            memset(teams, 0, sizeof(teams));
-            memset(participants, 0, sizeof(participants));
             System::sInstance->netMgr.racesPerGP = RACE_COUNT - 1;
-            CompRating::SetPendingPenalty(GetCompMode(), true);
+            if (rejoinGroupId != 0) {
+                rejoinGroupId = 0;
+                rejoining = true;
+                rejoined = true;
+                CompRating::SetPendingPenalty(GetCompMode(), CompRating::rejoinDisconnectPenalty);
+            } else {
+                gpFinished = false;
+                ratingApplied = false;
+                voteTimedOut = false;
+                memset(ratingChanges, 0, sizeof(ratingChanges));
+                lastResultsRace = -1;
+                disconnectCount = 0;
+                localVote = FORMAT_NONE;
+                format = FORMAT_NONE;
+                memset(votes, 0, sizeof(votes));
+                memset(teams, 0, sizeof(teams));
+                memset(participants, 0, sizeof(participants));
+                rejoining = false;
+                rejoined = false;
+                CompRating::SetPendingPenalty(GetCompMode(), CompRating::disconnectPenalty);
+            }
         }
         return SECTION_P1_WIFI_FROOM_VS_VOTING;
     }
@@ -392,37 +436,127 @@ static void DecideFormat(const RKNet::ControllerSub &sub) {
     ApplyTeams();
 }
 
+static u32 GetTotalScore(const Participant &participant) {
+    return participant.score + participant.disconnectPoints;
+}
+
 void FillSELECT(Network::PulSELECT &packet) {
     packet.compRating = 0;
     packet.compVote = 0;
     packet.compFormat = FORMAT_NONE;
     memset(packet.compTeams, 0, sizeof(packet.compTeams));
+    packet.compPid = 0;
+    memset(packet.compScores, 0, sizeof(packet.compScores));
+    packet.compRace = 0;
+    packet.compDisconnected = 0;
     if (!IsCompModeActive())
         return;
+    const RKNet::Controller *controller = RKNet::Controller::sInstance;
+    const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
+    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     packet.compRating = CompRating::GetRating(GetCompMode());
+    packet.compPid = save.licenses[save.curLicenseId].dwcAccUserData.gsProfileId;
+    pids[sub.localAid] = packet.compPid;
     if (!lobbyActive)
         return;
 
-    const RKNet::Controller *controller = RKNet::Controller::sInstance;
-    const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
     packet.compVote = GetLocalVote();
     if (format == FORMAT_NONE && sub.localAid == sub.hostAid)
         DecideFormat(sub);
     packet.compFormat = format;
     for (u32 aid = 0; aid < 12; ++aid) packet.compTeams[aid / 2] |= (teams[aid] & 0xF) << (aid % 2 * 4);
+    packet.compRace = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
+    for (u32 aid = 0; aid < 12; ++aid) {
+        packet.compScores[aid] = GetTotalScore(participants[aid]);
+        if (participants[aid].valid && participants[aid].disconnected)
+            packet.compDisconnected |= 1 << aid;
+    }
+    // The GP points everyone shows for a player are the ones that player sends
+    if (rejoining)
+        packet.playersData[0].sumPoints = GetTotalScore(participants[sub.localAid]);
+}
+
+// A rejoining player comes back on a new aid, so their participant and team move to it on every client
+static void MoveParticipant(u8 aid, u32 pid) {
+    if (pid == 0)
+        return;
+    for (u8 other = 0; other < 12; ++other) {
+        if (other == aid || !participants[other].valid || participants[other].pid != pid)
+            continue;
+        const Participant participant = participants[other];
+        participants[other] = participants[aid];
+        participants[aid] = participant;
+        const u8 team = teams[other];
+        teams[other] = teams[aid];
+        teams[aid] = team;
+        return;
+    }
 }
 
 void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet) {
     ratings[aid] = packet.compRating;
+    pids[aid] = packet.compPid;
     if (!IsCompLobbyActive())
         return;
     votes[aid] = packet.compVote;
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
-    if (format == FORMAT_NONE && aid == controller->subs[controller->currentSub].hostAid && packet.compFormat < FORMAT_COUNT) {
+    const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
+    MoveParticipant(aid, packet.compPid);
+    MoveParticipant(sub.localAid, pids[sub.localAid]);
+
+    // The disconnect points become part of the score, so the restored total keeps counting from here
+    Participant &participant = participants[aid];
+    if (participant.valid && participant.disconnected && packet.compPid != 0 && participant.pid == packet.compPid) {
+        participant.disconnected = false;
+        participant.rejoined = true;
+        participant.score += participant.disconnectPoints;
+        participant.disconnectPoints = 0;
+        --disconnectCount;
+    }
+    if (aid != sub.hostAid)
+        return;
+
+    if ((format == FORMAT_NONE || rejoining) && packet.compFormat < FORMAT_COUNT) {
         format = packet.compFormat;
         for (u32 i = 0; i < 12; ++i) teams[i] = packet.compTeams[i / 2] >> (i % 2 * 4) & 0xF;
         System::sInstance->UpdateContext();
         ApplyTeams();
+    }
+    if (!rejoining)
+        return;
+
+    SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber = packet.compRace;
+    lastResultsRace = packet.compRace - 1;
+    disconnectCount = 0;
+    const Network::PulSELECT *received = Network::ExpSELECTHandler::Get().receivedPackets;
+    for (u8 player = 0; player < 12; ++player) {
+        Participant &rejoinParticipant = participants[player];
+        if (!rejoinParticipant.valid)
+            continue;
+        u8 total = 0;
+        u32 best = 0;
+        for (u8 sender = 0; sender < 12; ++sender) {
+            if ((sub.availableAids & (1 << sender)) == 0 || sender == sub.localAid)
+                continue;
+            u32 count = 0;
+            for (u8 other = 0; other < 12; ++other) {
+                if ((sub.availableAids & (1 << other)) != 0 && other != sub.localAid && received[other].compScores[player] == received[sender].compScores[player])
+                    ++count;
+            }
+            if (count > best) {
+                best = count;
+                total = received[sender].compScores[player];
+            }
+        }
+        const bool disconnected = (packet.compDisconnected >> player & 1) != 0;
+        disconnectCount += disconnected;
+        if (disconnected && rejoinParticipant.disconnected && rejoinParticipant.disconnectRace == 0)
+            continue;
+        if (disconnected && !rejoinParticipant.disconnected)
+            rejoinParticipant.disconnectRace = packet.compRace;
+        rejoinParticipant.disconnected = disconnected;
+        rejoinParticipant.score = total;
+        rejoinParticipant.disconnectPoints = 0;
     }
 }
 
@@ -437,22 +571,20 @@ kmCall(0x80643cf0, UpdateCompOnlineParams);
 void OnPrepareRace() {
     if (!IsCompLobbyActive())
         return;
+    rejoining = false;
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     for (u32 player = 0; player < 12; ++player) {
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
         if (aid >= 12 || participants[aid].valid)
             continue;
         participants[aid].valid = true;
+        participants[aid].pid = pids[aid];
         participants[aid].cr = GetPlayerRating(aid);
         memcpy(participants[aid].name, SectionMgr::sInstance->sectionParams->playerMiis.GetMii(player)->info.name, sizeof(participants[aid].name));
     }
 
     // The extended teams vote page sync matches the players by aid
     ApplyTeams();
-}
-
-static u32 GetTotalScore(const Participant &participant) {
-    return participant.score + participant.disconnectPoints;
 }
 
 static float GetRank(u32 score, const u32 *scores, u32 count) {
@@ -556,7 +688,13 @@ static void ApplyDisconnectPenalty() {
     lobbyActive = false;
     const CompRating::Mode mode = GetCompMode();
     const u32 cr = CompRating::GetRating(mode);
-    CompRating::SetRating(mode, cr > CompRating::disconnectPenalty ? cr - CompRating::disconnectPenalty : 0);
+    const u32 penalty = rejoined ? CompRating::rejoinDisconnectPenalty : CompRating::disconnectPenalty;
+    CompRating::SetRating(mode, cr > penalty ? cr - penalty : 0);
+    if (!rejoined && disconnectCount < 4 && SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber < static_cast<s32>(RACE_COUNT) - 1) {
+        rejoinGroupId = lobbyGroupId;
+        rejoinRegion = System::sInstance->netMgr.region;
+        rejoinAttempts = 0;
+    }
 }
 
 // Players who left before the first race results end the GP on 54 points, or 45 when they still made those results,
@@ -677,12 +815,43 @@ static void EndCompLobbyWhenFinished() {
             controller->ResetRH1andROOM();
         return;
     }
-    if (isConnected)
+    if (!isConnected) {
+        ApplyDisconnectPenalty();
         return;
-    ApplyDisconnectPenalty();
+    }
+    const u32 groupId = controller->subs[controller->currentSub].groupId;
+    if (groupId != 0)
+        lobbyGroupId = groupId;
 }
 static FrameLoadHook EndCompLobbyInMenus(EndCompLobbyWhenFinished);
 static RaceFrameHook EndCompLobbyInRace(EndCompLobbyWhenFinished);
+
+void OnMatchmakingSearch() {
+    if (System::sInstance->netMgr.region != rejoinRegion)
+        rejoinGroupId = 0;
+}
+
+u32 GetRejoinGroupId() {
+    return rejoinGroupId;
+}
+
+bool IsRejoinRoom(u32 groupId, u32 hostPid, int started) {
+    if (groupId == rejoinGroupId)
+        return true;
+    for (u8 aid = 0; aid < 12; ++aid) {
+        if (started != 0 && participants[aid].valid && participants[aid].pid == hostPid)
+            return true;
+    }
+    return false;
+}
+
+bool UseRejoinAttempt() {
+    return ++rejoinAttempts <= 5;
+}
+
+void ForgetRejoin() {
+    rejoinGroupId = 0;
+}
 
 }  // namespace Comp
 }  // namespace Pulsar
