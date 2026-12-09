@@ -584,6 +584,11 @@ s32 System::OnSceneEnter(Random &random) {
     if (self->IsContext(PULSAR_MODE_KO) && self->koMgr != nullptr && self->koMgr->IsOfflineVS()) {
         self->koMgr->ForceOfflineVSRaceCount();
         const bool isRace = GameScene::GetCurrent()->id == SCENE_ID_RACE;
+        const bool isNewSeries = isRace && Racedata::sInstance->menusScenario.settings.raceNumber == 0;
+        if (isNewSeries) {
+            delete self->koMgr;
+            self->koMgr = new (self->heap) KO::Mgr;
+        }
         if (isRace)
             self->koMgr->PrepareOfflineVSNextRace();
         self->koMgr->ArrangeLocals(isRace);
