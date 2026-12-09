@@ -160,6 +160,10 @@ struct PulSELECT : public RKNet::SELECTPacket {
     u8 compVote;
     u8 compFormat;
     u8 compTeams[6];
+    u32 compPid;
+    u8 compScores[12];
+    u8 compRace;
+    u16 compDisconnected;
 
     // Anti-cheat verification tag - proves sender has correct encryption key
     u32 acVerifyTag;  // Must be last encrypted field for alignment

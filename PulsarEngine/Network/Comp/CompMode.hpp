@@ -35,6 +35,8 @@ struct Participant {
     bool valid;
     bool disconnected;
     bool present;
+    bool rejoined;
+    u32 pid;
     s32 disconnectRace;
     u16 score;
     u16 disconnectPoints;
@@ -44,6 +46,7 @@ struct Participant {
     wchar_t name[11];  // Kept for the team results rows once the player left
 };
 
+extern int lobbyActive;  // Also the em_lobby match key, so new players skip started lobbies
 extern u8 teams[12];
 extern Participant participants[12];
 
@@ -70,6 +73,12 @@ u16 GetMissingTeamScore(u8 team);
 bool HasFinalRatings();
 s32 GetRatingChange(u8 aid);
 u32 GetNewRating(u8 aid);
+
+void OnMatchmakingSearch();
+u32 GetRejoinGroupId();
+bool IsRejoinRoom(u32 groupId, u32 hostPid, int started);
+bool UseRejoinAttempt();
+void ForgetRejoin();
 
 }  // namespace Comp
 }  // namespace Pulsar

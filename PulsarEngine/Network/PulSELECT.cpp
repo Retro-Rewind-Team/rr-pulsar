@@ -92,6 +92,7 @@ static void AfterSELECTReception(PulSELECT *unused, PulSELECT *src, u32 len) {
         src->compRating = 0;
         src->compVote = 0;
         src->compFormat = Comp::FORMAT_NONE;
+        src->compPid = 0;
     }
     if (holder != nullptr && holder->packetSize == sizeof(RKNet::SELECTPacket)) {
         const u16 pulWinning = CupsConfig::ConvertTrack_RealIdToPulsarId(static_cast<CourseId>(src->winningCourse));
@@ -547,6 +548,7 @@ void InitPatch() {
         cur.compRating = 0;
         cur.compVote = 0;
         cur.compFormat = Comp::FORMAT_NONE;
+        cur.compPid = 0;
         cur.acVerifyTag = 0;
         reinterpret_cast<RKNet::SELECTHandler *>(select)->ResetPacket(select->receivedPackets[aid]);
     }
