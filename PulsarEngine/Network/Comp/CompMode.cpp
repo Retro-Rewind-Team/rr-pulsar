@@ -512,6 +512,7 @@ void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet) {
         participant.score += participant.disconnectPoints;
         participant.disconnectPoints = 0;
         --disconnectCount;
+        ApplyTeams();
     }
     if (aid != sub.hostAid)
         return;
@@ -574,6 +575,8 @@ void OnPrepareRace() {
     rejoining = false;
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     for (u32 player = 0; player < 12; ++player) {
+        RacedataPlayer &racePlayer = Racedata::sInstance->menusScenario.players[player];
+        racePlayer.score = racePlayer.previousScore;
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
         if (aid >= 12 || participants[aid].valid)
             continue;
@@ -690,7 +693,7 @@ static void ApplyDisconnectPenalty() {
     const u32 cr = CompRating::GetRating(mode);
     const u32 penalty = rejoined ? CompRating::rejoinDisconnectPenalty : CompRating::disconnectPenalty;
     CompRating::SetRating(mode, cr > penalty ? cr - penalty : 0);
-    if (!rejoined && disconnectCount < 4 && SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber < static_cast<s32>(RACE_COUNT) - 1) {
+    if (!rejoined && SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber < static_cast<s32>(RACE_COUNT) - 1) {
         rejoinGroupId = lobbyGroupId;
         rejoinRegion = System::sInstance->netMgr.region;
         rejoinAttempts = 0;
@@ -757,12 +760,8 @@ void OnPlayerDisconnect(u8 aid) {
     participants[aid].disconnected = true;
     // The race number only changes once the next race loads, so the handled results tell which results they miss first
     participants[aid].disconnectRace = lastResultsRace + 1;
-    if (++disconnectCount < 4)
-        return;
-    // Four disconnects end the GP after the current race, or right away when its results were already handled
-    if (lastResultsRace == race)
-        ApplyFinalRating();
-    else
+    // Four disconnects end the GP after the current race, or from the frame hook when its results were already handled
+    if (++disconnectCount >= 4 && lastResultsRace != race)
         System::sInstance->netMgr.racesPerGP = race < 0 ? 0 : race;
 }
 
@@ -818,6 +817,14 @@ static void EndCompLobbyWhenFinished() {
     if (!isConnected) {
         ApplyDisconnectPenalty();
         return;
+    }
+    // Losing the room closes every other connection too, so the GP only ends while someone else is still in it
+    const u8 localAid = controller->subs[controller->currentSub].localAid;
+    for (u8 aid = 0; aid < 12 && disconnectCount >= 4 && lastResultsRace == SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber; ++aid) {
+        if (aid != localAid && participants[aid].valid && !participants[aid].disconnected) {
+            ApplyFinalRating();
+            break;
+        }
     }
     const u32 groupId = controller->subs[controller->currentSub].groupId;
     if (groupId != 0)
