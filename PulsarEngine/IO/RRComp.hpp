@@ -42,6 +42,15 @@ struct PendingPenalty {
     u32 penalizedCR;
 };
 
+struct Contents {
+    File file;
+    PendingPenalty pending;
+    u8 unconfirmed[capacity];  // One bit per mode for each file entry.
+};
+
+static u32 cachedPid;
+static u32 cachedRatings[MODE_COUNT];
+
 u32 GetRating(Mode mode);
 void SetRating(Mode mode, u32 cr);
 void SetPendingPenalty(Mode mode, u32 penalty);

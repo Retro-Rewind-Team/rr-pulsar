@@ -8,19 +8,8 @@
 namespace Pulsar {
 namespace CompRating {
 
-struct Contents {
-    File file;
-    PendingPenalty pending;
-    u8 unconfirmed[capacity];  // One bit per mode for each file entry.
-};
-
-static u32 cachedPid;
-static u32 cachedRatings[MODE_COUNT];
-
 static s32 GetCurrentPid() {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-    if (save.curLicenseId < 0)
-        return 0;
     return save.licenses[save.curLicenseId].dwcAccUserData.gsProfileId;
 }
 
@@ -36,12 +25,12 @@ static void LoadContents(Contents &contents) {
         contents.file.magic = magic;
         contents.file.version = version;
         contents.file.entryCapacity = capacity;
-    } else {
-        if (length < sizeof(File) + sizeof(PendingPenalty))
-            memset(&contents.pending, 0, sizeof(contents.pending));
-        if (length < sizeof(contents))
-            memset(contents.unconfirmed, 0, sizeof(contents.unconfirmed));
+        return;
     }
+    if (length < sizeof(File) + sizeof(PendingPenalty))
+        memset(&contents.pending, 0, sizeof(contents.pending));
+    if (length < sizeof(contents))
+        memset(contents.unconfirmed, 0, sizeof(contents.unconfirmed));
 }
 
 static void SaveContents(const Contents &contents) {
@@ -89,7 +78,7 @@ u32 GetRating(Mode mode) {
     Entry &entry = GetEntry(contents, pid);
     for (u32 i = 0; i < MODE_COUNT; ++i) {
         const u32 cr = entry.cr[i];
-        cachedRatings[i] = cr < minRating ? minRating : cr > maxRating ? maxRating : cr;
+        cachedRatings[i] = nw4r::ut::Max(minRating, nw4r::ut::Min(cr, maxRating));
     }
 
     const PendingPenalty &pending = contents.pending;
@@ -109,7 +98,7 @@ void SetRating(Mode mode, u32 cr) {
     if (pid <= 0)
         return;
     GetRating(mode);
-    cr = cr < minRating ? minRating : cr > maxRating ? maxRating : cr;
+    cr = nw4r::ut::Max(minRating, nw4r::ut::Min(cr, maxRating));
     cachedRatings[mode] = cr;
     Network::ReportCompRating(mode, cr);
     if (RRRating::ratingIO == nullptr)
@@ -163,14 +152,11 @@ void SyncRatings(const u32 *serverRatings) {
             const u32 local = cachedRatings[mode];
             const u32 server = serverRatings[mode];
             const u8 mask = 1 << mode;
-            if (unconfirmed & mask) {
-                if (server == local) {
-                    unconfirmed &= ~mask;
-                    changed = true;
-                } else {
-                    ratingsToReport[mode] = local;
-                }
-            } else if (hasEntry && server > local && server <= maxRating) {
+            const bool needsConfirmation = (unconfirmed & mask) != 0;
+            if (needsConfirmation && server == local) {
+                unconfirmed &= ~mask;
+                changed = true;
+            } else if (!needsConfirmation && hasEntry && server > local && server <= maxRating) {
                 entry.cr[mode] = server;
                 cachedRatings[mode] = server;
                 changed = true;

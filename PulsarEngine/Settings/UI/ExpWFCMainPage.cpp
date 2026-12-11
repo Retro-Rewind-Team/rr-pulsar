@@ -234,10 +234,6 @@ PageId ExpWFCModeSel::GetNextPage() const {
     return this->nextPage;
 }
 
-void ExpWFCModeSel::OnInit() {
-    WFCModeSelect::OnInit();
-}
-
 u32 Pulsar::UI::ExpWFCModeSel::lastClickedButton = 0;
 
 void ExpWFCModeSel::InitButton(ExpWFCModeSel &self) {
