@@ -74,8 +74,11 @@ void CompFormatVote::OnFormatSelect(PushButton &button, u32 hudSlotId) {
 }
 
 void CompFormatVote::BeforeControlUpdate() {
+    if (this->isClosing)
+        return;
+
     Pages::SELECTStageMgr *select = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();
-    if (!this->isClosing && this->countdown.countdown > 0.0f) {
+    if (this->countdown.countdown > 0.0f) {
         this->countdown.Update();
         select->timerControl.AnimateCurrentCountDown();
         if (this->countdown.countdown <= 0.0f && !this->isWaiting) {
@@ -83,7 +86,7 @@ void CompFormatVote::BeforeControlUpdate() {
             this->ShowWaiting();
         }
     }
-    if (!this->isClosing && !Comp::IsFormatVoteActive()) {
+    if (!Comp::IsFormatVoteActive()) {
         this->isClosing = true;
         select->timerControl.countdown = this->previousCountdown;
         select->timerControl.isHidden = false;

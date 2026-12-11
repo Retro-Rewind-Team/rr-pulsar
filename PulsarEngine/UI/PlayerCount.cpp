@@ -23,14 +23,11 @@ static void *playerCountWorkBuf = nullptr;
 static const u32 playerCountWorkBufSize = 0x20000;
 static const char playerCountUrl[] = "http://rwfc.net/api/wfc/mkw_stats";
 
-static bool IsCompetitiveMatchmakingEnabled() {
-    const u8 timeoutSetting = Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_INFINITEMATCHMAKINGTIMEOUT);
-    return timeoutSetting == Pulsar::MATCHMAKINGTIMEOUT_INFINITE;
-}
-
 static const char *GetCompetitiveServerFilter(const char *serverFilter, char *expandedFilter, u32 filterSize) {
     const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::rejoinGroupId : 0;
-    if ((!IsCompetitiveMatchmakingEnabled() && rejoinGroupId == 0) || serverFilter == nullptr)
+    if (serverFilter == nullptr)
+        return serverFilter;
+    if (rejoinGroupId == 0 && Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_INFINITEMATCHMAKINGTIMEOUT) != Pulsar::MATCHMAKINGTIMEOUT_INFINITE)
         return serverFilter;
 
     const char *suspendNeedle = "dwc_suspend = 0";

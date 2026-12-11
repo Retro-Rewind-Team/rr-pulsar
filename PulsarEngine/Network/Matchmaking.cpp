@@ -234,7 +234,8 @@ kmCall(0x80659454, FormatRatingSearch);
 // Reset when starting ConnectToAnyoneAsync
 static void OnConnectToAnyoneAsync(RKNet::Controller *self) {
     ApplyMatchmakingTimeoutPatch();
-    Comp::OnMatchmakingSearch();
+    if (System::sInstance->netMgr.region != Comp::rejoinRegion)
+        Comp::rejoinGroupId = 0;
     RememberPreviousPublicRoomGroupId(self);
     self->ConnectToAnybodyAsync();
 }

@@ -72,7 +72,6 @@ public:
         this->onModeButtonClickHandler.ptmf = &ExpWFCModeSel::OnModeButtonClick;
     }
     PageId GetNextPage() const override;
-    void OnInit() override;
     void BeforeControlUpdate() override;
     static void InitButton(ExpWFCModeSel &self);
     static void OnActivatePatch();
