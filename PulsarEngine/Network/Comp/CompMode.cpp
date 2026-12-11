@@ -1,4 +1,5 @@
 #include <Network/Comp/CompMode.hpp>
+#include <Network/Rating/CompRating.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <MarioKartWii/RKNet/PacketMgr.hpp>

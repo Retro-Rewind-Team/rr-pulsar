@@ -4,7 +4,7 @@
 #include <kamek.hpp>
 #include <MarioKartWii/System/Identifiers.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
-#include <Network/Rating/CompRating.hpp>
+#include <IO/RRComp.hpp>
 
 namespace Pulsar {
 namespace Network {
