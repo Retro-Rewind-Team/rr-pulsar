@@ -1,5 +1,6 @@
 #include <Network/Rating/CompRating.hpp>
 #include <IO/RRComp.hpp>
+#include <core/nw4r/ut/Misc.hpp>
 
 namespace Pulsar {
 namespace CompRating {
@@ -10,9 +11,8 @@ float GetExpectedPerformance(u32 cr, const u32 *opponentRatings, u32 opponentCou
         return 0.5f;
     float expected = 0.0f;
     for (u32 i = 0; i < opponentCount; ++i) {
-        float pair = 0.5f + (static_cast<float>(cr) - static_cast<float>(opponentRatings[i])) / 20000.0f;
-        pair = pair < 0.05f ? 0.05f : pair > 0.95f ? 0.95f : pair;
-        expected += pair;
+        const float pair = 0.5f + (static_cast<float>(cr) - static_cast<float>(opponentRatings[i])) / 20000.0f;
+        expected += nw4r::ut::Max(0.05f, nw4r::ut::Min(0.95f, pair));
     }
     return expected / static_cast<float>(opponentCount);
 }
@@ -31,8 +31,7 @@ s32 GetRatingDelta(u32 cr, float performance, float expectedPerformance, bool re
             const float remaining = 1.0f - static_cast<float>(cr - minRating) / static_cast<float>(25000 - minRating);
             maxGain = 10.0f + 340.0f * remaining * remaining;
         }
-        if (delta > maxGain)
-            delta = maxGain;
+        delta = nw4r::ut::Min(maxGain, delta);
     } else {
         // Loss cap tapers from -250 at 2500 CR to -100 at 500 CR
         float maxLoss = -250.0f;
@@ -40,8 +39,7 @@ s32 GetRatingDelta(u32 cr, float performance, float expectedPerformance, bool re
             maxLoss = -100.0f;
         else if (cr < 2500)
             maxLoss = -100.0f - 150.0f * static_cast<float>(cr - 500) / 2000.0f;
-        if (delta < maxLoss)
-            delta = maxLoss;
+        delta = nw4r::ut::Max(maxLoss, delta);
         if (reducedLoss)
             delta *= 0.5f;
     }

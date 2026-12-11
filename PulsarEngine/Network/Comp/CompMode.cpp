@@ -15,9 +15,19 @@
 #include <UI/ExtendedTeamSelect/ExtendedTeamManager.hpp>
 #include <PulsarSystem.hpp>
 #include <GlobalFunction.hpp>
+#include <core/nw4r/ut/Misc.hpp>
 
 namespace Pulsar {
 namespace Comp {
+
+int lobbyActive;
+bool gpFinished;
+u8 localVote;
+u8 teams[12];
+Participant participants[12];
+u32 rejoinGroupId;
+u32 rejoinAttempts;
+u32 rejoinRegion;
 
 bool IsCompModeActive() {
     const u32 region = System::sInstance->netMgr.region;
@@ -102,35 +112,32 @@ kmCall(0x800dea54, CheckCompRejoin);
 SectionId SetCompToPrivateLobby(SectionId id) {
     if (!IsCompModeActive())
         return id;
-    if (id == SECTION_P1_WIFI_VS_VOTING) {
-        if (!lobbyActive) {
-            lobbyActive = true;
-            fullFrames = 0;
-            System::sInstance->netMgr.racesPerGP = RACE_COUNT - 1;
-            if (rejoinGroupId != 0) {
-                rejoinGroupId = 0;
-                rejoining = true;
-                rejoined = true;
-                CompRating::SetPendingPenalty(GetCompMode(), CompRating::rejoinDisconnectPenalty);
-            } else {
-                gpFinished = false;
-                lastResultsRace = -1;
-                disconnectCount = 0;
-                localVote = 0;
-                format = FORMAT_NONE;
-                memset(votes, 0, sizeof(votes));
-                memset(teams, 0, sizeof(teams));
-                memset(participants, 0, sizeof(participants));
-                rejoining = false;
-                rejoined = false;
-                CompRating::SetPendingPenalty(GetCompMode(), CompRating::disconnectPenalty);
-            }
-        }
-        return SECTION_P1_WIFI_FROOM_VS_VOTING;
-    }
     if (id == SECTION_P1_WIFI_VS)
         return SECTION_P1_WIFI_FRIEND_VS;
-    return id;
+    if (id != SECTION_P1_WIFI_VS_VOTING)
+        return id;
+    if (lobbyActive)
+        return SECTION_P1_WIFI_FROOM_VS_VOTING;
+
+    lobbyActive = true;
+    fullFrames = 0;
+    System::sInstance->netMgr.racesPerGP = RACE_COUNT - 1;
+    rejoining = rejoinGroupId != 0;
+    rejoined = rejoining;
+    if (rejoining) {
+        rejoinGroupId = 0;
+    } else {
+        gpFinished = false;
+        lastResultsRace = -1;
+        disconnectCount = 0;
+        localVote = 0;
+        format = FORMAT_NONE;
+        memset(votes, 0, sizeof(votes));
+        memset(teams, 0, sizeof(teams));
+        memset(participants, 0, sizeof(participants));
+    }
+    CompRating::SetPendingPenalty(GetCompMode(), rejoining ? CompRating::rejoinDisconnectPenalty : CompRating::disconnectPenalty);
+    return SECTION_P1_WIFI_FROOM_VS_VOTING;
 }
 
 // Voting checks use the public section rules so a migrated host can keep the room open.
@@ -513,10 +520,12 @@ static s32 GetFinalDelta(u8 player) {
         const Participant &participant = participants[aid];
         if (!participant.valid)
             continue;
-        scores[count++] = GetTotalScore(participant);
-        if (aid != player)
-            opponents[opponentCount++] = participant.cr;
-        if (isTeam && aid != player && teams[aid] == teams[player] && playerScore >= 85 && GetTotalScore(participant) * 3 <= playerScore)
+        const u32 score = GetTotalScore(participant);
+        scores[count++] = score;
+        if (aid == player)
+            continue;
+        opponents[opponentCount++] = participant.cr;
+        if (isTeam && teams[aid] == teams[player] && playerScore >= 85 && score * 3 <= playerScore)
             reducedLoss = true;
     }
     const float individualPerformance = GetPerformance(playerScore, scores, count);
@@ -557,8 +566,7 @@ static s32 GetFinalDelta(u8 player) {
     else if (disconnectCount >= 4 && static_cast<s32>(RACE_COUNT) - racesPlayed > 4)
         delta = delta < 0 ? 0 : delta / 4;
 
-    s32 newRating = static_cast<s32>(cr) + delta;
-    newRating = newRating < static_cast<s32>(CompRating::minRating) ? CompRating::minRating : newRating > static_cast<s32>(CompRating::maxRating) ? CompRating::maxRating : newRating;
+    const s32 newRating = nw4r::ut::Max<s32>(CompRating::minRating, nw4r::ut::Min<s32>(CompRating::maxRating, static_cast<s32>(cr) + delta));
     return newRating - static_cast<s32>(cr);
 }
 
@@ -616,28 +624,29 @@ void OnRaceResults(const RacedataScenario &scenario) {
         return;
     }
 
-    for (u8 aid = 0; aid < 12; ++aid) participants[aid].previousTotal = GetTotalScore(participants[aid]);
+    for (u8 aid = 0; aid < PLAYER_COUNT; ++aid) {
+        participants[aid].previousTotal = GetTotalScore(participants[aid]);
+        participants[aid].present = false;
+    }
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
-    bool present[12] = {};
     for (u32 player = 0; player < scenario.playerCount; ++player) {
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
         if (aid >= 12 || !participants[aid].valid)
             continue;
-        present[aid] = true;
+        participants[aid].present = true;
         participants[aid].score = scenario.players[player].score;
     }
     for (u8 aid = 0; aid < 12; ++aid) {
         Participant &participant = participants[aid];
-        participant.present = present[aid];
         if (!participant.valid || !participant.disconnected)
             continue;
         // The results already show the game score, so only the rest of the spread total is added on top
         if (participant.disconnectRace == 0) {
             if (participant.firstRaceDisconnectPoints == 0)
-                participant.firstRaceDisconnectPoints = present[aid] ? 45 : 54;
+                participant.firstRaceDisconnectPoints = participant.present ? 45 : 54;
             const u32 total = participant.firstRaceDisconnectPoints * (race + 1) / RACE_COUNT;
             participant.disconnectPoints = total > participant.score ? total - participant.score : 0;
-        } else if (!present[aid]) {
+        } else if (!participant.present) {
             participant.disconnectPoints += 3;
         }
     }
@@ -716,16 +725,13 @@ static void EndCompLobbyWhenFinished() {
 static FrameLoadHook EndCompLobbyInMenus(EndCompLobbyWhenFinished);
 static RaceFrameHook EndCompLobbyInRace(EndCompLobbyWhenFinished);
 
-void OnMatchmakingSearch() {
-    if (System::sInstance->netMgr.region != rejoinRegion)
-        rejoinGroupId = 0;
-}
-
 bool IsRejoinRoom(u32 groupId, u32 hostPid, int started) {
     if (groupId == rejoinGroupId)
         return true;
-    for (u8 aid = 0; aid < 12; ++aid) {
-        if (started != 0 && participants[aid].valid && participants[aid].pid == hostPid)
+    if (started == 0)
+        return false;
+    for (u8 aid = 0; aid < PLAYER_COUNT; ++aid) {
+        if (participants[aid].valid && participants[aid].pid == hostPid)
             return true;
     }
     return false;
