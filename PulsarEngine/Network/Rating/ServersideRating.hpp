@@ -2,7 +2,7 @@
 #define _PULSAR_SERVERSIDE_RATING_
 
 #include <types.hpp>
-#include <Network/Rating/CompRating.hpp>
+#include <IO/RRComp.hpp>
 
 namespace Pulsar {
 namespace Network {

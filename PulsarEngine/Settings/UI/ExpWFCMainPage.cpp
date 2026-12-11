@@ -5,7 +5,7 @@
 #include <Settings/UI/ExpWFCMainPage.hpp>
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <Network/UI/OnlineModeSelect.hpp>
-#include <Network/Rating/CompRating.hpp>
+#include <IO/RRComp.hpp>
 #include <UI/UI.hpp>
 #include <Network/Ranking.hpp>
 #include <UI/PlayerCount.hpp>
