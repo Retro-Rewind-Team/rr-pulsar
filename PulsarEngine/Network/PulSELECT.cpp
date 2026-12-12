@@ -462,6 +462,9 @@ static void DecideCC(ExpSELECTHandler &handler) {
         ccClass = 2;
     else if (IsFriendRoomHost() && (ccSetting == HOSTCC_500 || ccSetting == HOSTCC_100))
         ccClass = 1;
+    const OnlineParams &onlineParams = SectionMgr::sInstance->sectionParams->onlineParams;
+    if (Comp::IsCompLobbyActive() && onlineParams.currentRaceNumber >= 1)
+        ccClass = onlineParams.engineClass;
     handler.toSendPacket.engineClass = ccClass;
 }
 kmCall(0x80661404, DecideCC);
