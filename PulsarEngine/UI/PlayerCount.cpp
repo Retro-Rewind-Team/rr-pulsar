@@ -4,7 +4,7 @@
 #include <Network/NHTTPHelper.hpp>
 #include <core/rvl/DWC/NHTTP.hpp>
 #include <core/rvl/NHTTP/NHTTP.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 
 typedef void *ServerBrowser;
 
@@ -23,33 +23,6 @@ static void *playerCountWorkBuf = nullptr;
 static const u32 playerCountWorkBufSize = 0x20000;
 static const char playerCountUrl[] = "http://rwfc.net/api/wfc/mkw_stats";
 
-static const char *GetCompetitiveServerFilter(const char *serverFilter, char *expandedFilter, u32 filterSize) {
-    const u32 rejoinGroupId = Pulsar::Comp::IsCompModeActive() ? Pulsar::Comp::rejoinGroupId : 0;
-    if (serverFilter == nullptr)
-        return serverFilter;
-    if (rejoinGroupId == 0 && Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_INFINITEMATCHMAKINGTIMEOUT) != Pulsar::MATCHMAKINGTIMEOUT_INFINITE)
-        return serverFilter;
-
-    const char *suspendNeedle = "dwc_suspend = 0";
-    const char *suspendPos = strstr(serverFilter, suspendNeedle);
-    if (suspendPos == nullptr || strstr(serverFilter, "dwc_hoststate") == nullptr || strstr(serverFilter, "dwc_pid !=") == nullptr) {
-        return serverFilter;
-    }
-
-    char condition[64];
-    if (rejoinGroupId != 0)
-        snprintf(condition, sizeof(condition), "(dwc_groupid = %u or em_lobby = 1)", rejoinGroupId);
-    else
-        snprintf(condition, sizeof(condition), "(dwc_suspend = 0 or numplayers < 11)");
-    const int prefixLength = suspendPos - serverFilter;
-    const char *suffix = suspendPos + strlen(suspendNeedle);
-    const int written = snprintf(expandedFilter, filterSize, "%.*s%s%s", prefixLength, serverFilter, condition, suffix);
-    if (written <= 0 || written >= static_cast<int>(filterSize))
-        return serverFilter;
-
-    return expandedFilter;
-}
-
 static int RR_numPlayers150cc = 0;
 static int RR_numPlayersCT = 0;
 static int RR_numPlayersRT = 0;
@@ -61,18 +34,18 @@ static int RR_numPlayersIR = 0;
 static int BT_numPlayersRegular = 0;
 static int BT_numPlayersELIM = 0;
 
-static int COMP_numPlayersRetro = 0;
-static int COMP_numPlayersCT = 0;
-static int COMP_numPlayersRT = 0;
+int PlayerCount::compRetro;
+int PlayerCount::compCustom;
+int PlayerCount::compVanilla;
 
 static int RR_numPlayersRegular = 0;
 static int RR_numPlayersOthers = 0;
 static int RR_numPlayersTotal = 0;
 
-void PlayerCount::GetNumbersMain(int &nRetro, int &nCT, int &nRT) {
-    nRetro = RR_numPlayers150cc;
-    nCT = RR_numPlayersCT;
-    nRT = RR_numPlayersRT;
+void PlayerCount::GetNumbersMain(bool competitive, int &nRetro, int &nCT, int &nRT) {
+    nRetro = competitive ? compRetro : RR_numPlayers150cc;
+    nCT = competitive ? compCustom : RR_numPlayersCT;
+    nRT = competitive ? compVanilla : RR_numPlayersRT;
 }
 
 void PlayerCount::GetNumbersOther(int &n200, int &nOtt, int &nIR) {
@@ -84,12 +57,6 @@ void PlayerCount::GetNumbersOther(int &n200, int &nOtt, int &nIR) {
 void PlayerCount::GetNumbersBT(int &nBattle, int &nBattleELIM) {
     nBattle = BT_numPlayersRegular;
     nBattleELIM = BT_numPlayersELIM;
-}
-
-void PlayerCount::GetNumbersComp(int &nRetro, int &nCT, int &nRT) {
-    nRetro = COMP_numPlayersRetro;
-    nCT = COMP_numPlayersCT;
-    nRT = COMP_numPlayersRT;
 }
 
 void PlayerCount::GetNumbersRegular(int &nRegular) {
@@ -138,9 +105,9 @@ static bool ParsePlayerCountResponse(const char *json) {
     RR_numPlayersRegular = GetRegionOnlineCount(regions, "vs");
     BT_numPlayersRegular = GetRegionOnlineCount(regions, "bt_14");
     BT_numPlayersELIM = GetRegionOnlineCount(regions, "bt_15");
-    COMP_numPlayersRetro = GetRegionOnlineCount(regions, "vs_22");
-    COMP_numPlayersCT = GetRegionOnlineCount(regions, "vs_23");
-    COMP_numPlayersRT = GetRegionOnlineCount(regions, "vs_24");
+    PlayerCount::compRetro = GetRegionOnlineCount(regions, "vs_22");
+    PlayerCount::compCustom = GetRegionOnlineCount(regions, "vs_23");
+    PlayerCount::compVanilla = GetRegionOnlineCount(regions, "vs_24");
     RR_numPlayersOthers = GetRegionOnlineCount(regions, "unknown");
     RR_numPlayersTotal = static_cast<int>(totalPlayers);
     return true;
@@ -208,7 +175,7 @@ static void StartPlayerCountRequest() {
 }
 
 bool hasQR2Initialized = false;
-int hook_QR2Startup(u32 id) {
+int RegisterMatchKeys(u32 id) {
     int res = DWCi_QR2Startup(id);
 
     qr2_register_keyA(0x32, "dwc_pid");
@@ -222,21 +189,25 @@ int hook_QR2Startup(u32 id) {
     qr2_register_keyA(0x65, "ev");
     qr2_register_keyA(0x66, "eb");
     qr2_register_keyA(0x67, "p");
-    qr2_register_keyA(0x68, "em_retro");
-    qr2_register_keyA(0x69, "em_custom");
-    qr2_register_keyA(0x6a, "em_vanilla");
+    for (u32 mode = 0; mode < Pulsar::CompRating::MODE_COUNT; ++mode) qr2_register_keyA(0x68 + mode, Pulsar::Comp::matchKeys[mode]);
     qr2_register_keyA(0x6b, "em_lobby");
 
     hasQR2Initialized = true;
 
     return res;
 }
+kmCall(0x800d0584, RegisterMatchKeys);
+kmCall(0x800d413c, RegisterMatchKeys);
+kmCall(0x800d5484, RegisterMatchKeys);
+kmCall(0x800d56bc, RegisterMatchKeys);
+kmCall(0x800d605c, RegisterMatchKeys);
+kmCall(0x800d62c0, RegisterMatchKeys);
 
-int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnectOnComplete, const unsigned char *basicFields, int numBasicFields, const char *serverFilter, int maxServers) {
+int SearchRooms(ServerBrowser sb, bool async, bool disconnectOnComplete, const unsigned char *basicFields, int numBasicFields, const char *serverFilter, int maxServers) {
     hasRKNetRequestFinished = false;
 
     unsigned char newFields[64];
-    const unsigned char extraFields[] = {0x65, 0x66, 0x68, 0x69, 0x6a, 0x6b};
+    using PlayerCount::extraFields;
     int newNumFields = 0;
 
     if (basicFields && numBasicFields > 0) {
@@ -244,9 +215,7 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
         const int maxBasicFields = sizeof(newFields) - sizeof(extraFields);
         if (newNumFields > maxBasicFields)
             newNumFields = maxBasicFields;
-        for (int i = 0; i < newNumFields; i++) {
-            newFields[i] = basicFields[i];
-        }
+        memcpy(newFields, basicFields, newNumFields);
     }
 
     for (u32 i = 0; i < sizeof(extraFields); ++i) {
@@ -257,28 +226,43 @@ int hook_ServerBrowserLimitUpdateA(ServerBrowser sb, bool async, bool disconnect
     }
 
     char expandedFilter[0x100];
-    const char *updatedServerFilter = GetCompetitiveServerFilter(serverFilter, expandedFilter, sizeof(expandedFilter));
-
-    int res = ServerBrowserLimitUpdateA(sb, async, disconnectOnComplete, newFields, newNumFields, updatedServerFilter, maxServers);
-
-    return res;
+    const u32 groupId = Pulsar::Comp::IsActive() ? Pulsar::Comp::rejoinGroupId : 0;
+    const char *suspend = nullptr;
+    if (serverFilter && (groupId || Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_INFINITEMATCHMAKINGTIMEOUT) == Pulsar::MATCHMAKINGTIMEOUT_INFINITE))
+        suspend = strstr(serverFilter, "dwc_suspend = 0");
+    if (suspend && strstr(serverFilter, "dwc_hoststate") && strstr(serverFilter, "dwc_pid !=")) {
+        char condition[64] = "(dwc_suspend = 0 or numplayers < 11)";
+        if (groupId)
+            snprintf(condition, sizeof(condition), "(dwc_groupid = %u or em_lobby = 1)", groupId);
+        const int prefix = suspend - serverFilter;
+        const char *suffix = suspend + sizeof("dwc_suspend = 0") - 1;
+        const int length = snprintf(expandedFilter, sizeof(expandedFilter), "%.*s%s%s", prefix, serverFilter, condition, suffix);
+        if (length > 0 && length < sizeof(expandedFilter))
+            serverFilter = expandedFilter;
+    }
+    return ServerBrowserLimitUpdateA(sb, async, disconnectOnComplete, newFields, newNumFields, serverFilter, maxServers);
 }
+kmCall(0x800db908, SearchRooms);
 
-void hook_ServerBrowserFree(ServerBrowser sb) {
+void FreeBrowser(ServerBrowser sb) {
     hasRKNetRequestFinished = true;
     ServerBrowserFree(sb);
 }
+kmCall(0x800d1058, FreeBrowser);
+kmCall(0x800d839c, FreeBrowser);
+kmCall(0x800db46c, FreeBrowser);
 
-void hook_DWC_SetReportLevel(u32 level) {
+void SetReportLevel(u32 level) {
 #ifndef PROD
     DWC_SetReportLevel(0xffffffff);
 #else
     DWC_SetReportLevel(level);
 #endif
 }
+kmCall(0x80658be8, SetReportLevel);
 
-void hook_Section_calc(Section *_this) {
-    _this->UpdateLayers();
+void UpdatePlayerCount(Section *section) {
+    section->UpdateLayers();
 
     hookLocalTimer += 1.0f / 60.0f;
 
@@ -290,17 +274,4 @@ void hook_Section_calc(Section *_this) {
         StartPlayerCountRequest();
     }
 }
-
-kmCall(0x800d0584, hook_QR2Startup);
-kmCall(0x800d413c, hook_QR2Startup);
-kmCall(0x800d5484, hook_QR2Startup);
-kmCall(0x800d56bc, hook_QR2Startup);
-kmCall(0x800d605c, hook_QR2Startup);
-kmCall(0x800d62c0, hook_QR2Startup);
-
-kmCall(0x800db908, hook_ServerBrowserLimitUpdateA);
-kmCall(0x800d1058, hook_ServerBrowserFree);
-kmCall(0x800d839c, hook_ServerBrowserFree);
-kmCall(0x800db46c, hook_ServerBrowserFree);
-kmCall(0x80658be8, hook_DWC_SetReportLevel);
-kmCall(0x80622514, hook_Section_calc);
+kmCall(0x80622514, UpdatePlayerCount);

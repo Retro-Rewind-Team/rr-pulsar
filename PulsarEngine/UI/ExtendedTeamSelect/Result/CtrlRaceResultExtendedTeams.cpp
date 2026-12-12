@@ -1,3 +1,4 @@
+#include <Network/Comp/CompRaceResults.hpp>
 #include <UI/ExtendedTeamSelect/Result/CtrlRaceResultExtendedTeams.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
@@ -29,7 +30,6 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
             this->players[playerCount].playerIdx = i;
             PageId pageId = this->parentGroup->parentPage->pageId;
             if (pageId == (PageId)PULPAGE_EXTENDEDTEAMS_RESULT_TOTAL) {
-                // Competitive disconnect points count for the player and the team
                 const u16 disconnectPoints = Comp::GetDisconnectPoints(i);
                 this->players[playerCount].battleScore = scenario.players[i].score + disconnectPoints;
                 this->players[playerCount].prevBattleScore = scenario.players[i].previousScore;
@@ -43,19 +43,19 @@ void CtrlRaceResultExtendedTeams::InitSelf() {
         }
     }
 
-    // Teammates who left the competitive GP keep a row with their score and disconnect points, past the player ids
-    if (Comp::IsCompLobbyActive()) {
+    // Indices above the player slots refer to disconnected teammates.
+    if (Comp::IsLobbyActive()) {
         for (u8 aid = 0; aid < 12 && playerCount < 6; aid++) {
             const Comp::Participant &participant = Comp::participants[aid];
             if (!participant.valid || !participant.disconnected || participant.present || Comp::teams[aid] != this->teamId)
                 continue;
             this->players[playerCount].playerIdx = 12 + aid;
-            this->players[playerCount].battleScore = participant.score + participant.disconnectPoints;
+            this->players[playerCount].battleScore = participant.GetScore();
             this->players[playerCount].prevBattleScore = participant.previousTotal;
             this->players[playerCount].prevBattleScoreFloat = participant.previousTotal;
 
             this->currentScore += participant.previousTotal;
-            this->teamScore += participant.score + participant.disconnectPoints;
+            this->teamScore += participant.GetScore();
             playerCount++;
         }
     }

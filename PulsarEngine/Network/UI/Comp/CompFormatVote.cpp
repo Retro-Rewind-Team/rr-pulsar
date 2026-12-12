@@ -1,5 +1,5 @@
-#include <Network/UI/Comp/CompModeUI.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/UI/Comp/CompFormatVote.hpp>
+#include <Network/Comp/CompTeams.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
 #include <MarioKartWii/RKNet/SELECT.hpp>
 #include <MarioKartWii/UI/Page/Other/ActionLess.hpp>
@@ -52,7 +52,8 @@ void CompFormatVote::SetPreparingRaceVisible(bool visible) {
         preparingRace->messageWindow->isHidden = !visible;
 }
 
-void CompFormatVote::ShowWaiting() {
+void CompFormatVote::CastVote(u8 vote) {
+    Comp::localVote = vote;
     this->isWaiting = true;
     for (u32 i = 0; i < Comp::FORMAT_COUNT; ++i) {
         this->pageButtons[i].isHidden = true;
@@ -65,8 +66,7 @@ void CompFormatVote::ShowWaiting() {
 void CompFormatVote::OnFormatClick(PushButton &button, u32 hudSlotId) {
     if (this->isWaiting)
         return;
-    Comp::localVote = button.buttonId + 1;
-    this->ShowWaiting();
+    this->CastVote(button.buttonId + 1);
 }
 
 void CompFormatVote::OnFormatSelect(PushButton &button, u32 hudSlotId) {
@@ -81,10 +81,8 @@ void CompFormatVote::BeforeControlUpdate() {
     if (this->countdown.countdown > 0.0f) {
         this->countdown.Update();
         select->timerControl.AnimateCurrentCountDown();
-        if (this->countdown.countdown <= 0.0f && !this->isWaiting) {
-            Comp::localVote = Comp::FORMAT_COUNT + 1;
-            this->ShowWaiting();
-        }
+        if (this->countdown.countdown <= 0.0f && !this->isWaiting)
+            this->CastVote(Comp::FORMAT_COUNT + 1);
     }
     if (!Comp::IsFormatVoteActive()) {
         this->isClosing = true;
@@ -92,40 +90,15 @@ void CompFormatVote::BeforeControlUpdate() {
         select->timerControl.isHidden = false;
         select->timerControl.AnimateCurrentCountDown();
         this->SetPreparingRaceVisible(true);
-        // A selected format leaves the menu waiting on the button animation.
         this->nextPageId = PAGE_NONE;
         this->EndStateAnimated(1, 0.0f);
     }
 }
 
-static void OpenCompFormatVote() {
-    ExpSection *section = ExpSection::GetSection();
-    if (Comp::IsFormatVoteActive() && section->GetPulPage<CompFormatVote>() != nullptr)
-        ExpSection::AddPageLayer(*section, CompFormatVote::id);
-}
-
-// End of VotingBackPage::OnActivate
-asmFunc OpenCompFormatVoteHook() {
-    ASM(
-        nofralloc;
-        stwu r1, -0x10(r1);
-        mflr r0;
-        stw r0, 0x14(r1);
-        bl OpenCompFormatVote;
-        lwz r0, 0x14(r1);
-        mtlr r0;
-        addi r1, r1, 0x10;
-        lwz r0, 0x24(r1);
-        blr;
-    )
-}
-kmCall(0x806501f8, OpenCompFormatVoteHook);
-
-// The course vote waits for the format vote
-static bool IsCompSelectPrepared(const RKNet::SELECTHandler *handler) {
+static bool CanStartVote(const RKNet::SELECTHandler *handler) {
     return !Comp::IsFormatVoteActive() && handler->IsPrepared();
 }
-kmCall(0x80650484, IsCompSelectPrepared);
+kmCall(0x80650484, CanStartVote);
 
 }  // namespace UI
 }  // namespace Pulsar

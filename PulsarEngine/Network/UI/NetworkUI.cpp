@@ -2,7 +2,7 @@
 #include <MarioKartWii/RKNet/RH1.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/UI/Page/Other/GlobeSearch.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 #include <PulsarSystem.hpp>
 #include <UI/UI.hpp>
 
@@ -18,7 +18,7 @@ void PatchGlobeSearchBMG(Pages::GlobeSearch *globeSearch) {
 kmCall(0x8060926c, PatchGlobeSearchBMG);
 
 static bool CanEnterGlobeLiveView(RKNet::RH1Handler *rh1) {
-    return (!Comp::IsCompModeActive() || Comp::rejoinGroupId != 0) && rh1 != nullptr && rh1->HasValidCourse() && rh1->GetAidsBelongingToPlayer() != nullptr;
+    return (!Comp::IsActive() || Comp::rejoinGroupId != 0) && rh1 != nullptr && rh1->HasValidCourse() && rh1->GetAidsBelongingToPlayer() != nullptr;
 }
 kmCall(0x80609d8c, CanEnterGlobeLiveView);
 

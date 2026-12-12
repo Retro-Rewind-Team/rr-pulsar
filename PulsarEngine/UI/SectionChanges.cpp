@@ -1,13 +1,13 @@
 #include <MarioKartWii/System/Identifiers.hpp>
 #include <PulsarSystem.hpp>
 #include <RetroRewind.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 
 namespace Pulsar {
 namespace UI {
 
 static SectionId GetFFASectionId(SectionId id) {
-    id = Comp::SetCompToPrivateLobby(id);
+    id = Comp::EnterLobby(id);
     if (System::sInstance->IsContext(PULSAR_FFA)) {
         switch (id) {
             case SECTION_P1BATTLE:

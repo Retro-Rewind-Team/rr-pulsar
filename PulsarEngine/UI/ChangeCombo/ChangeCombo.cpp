@@ -2,6 +2,8 @@
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
 #include <UI/ChangeCombo/ChangeCombo.hpp>
+#include <Network/Comp/CompTeams.hpp>
+#include <Network/UI/Comp/CompFormatVote.hpp>
 #include <PulsarSystem.hpp>
 #include <Gamemodes/KO/KOMgr.hpp>
 #include <RetroRewind.hpp>
@@ -165,6 +167,9 @@ bool AdvanceFroomSettingsPreview(Settings::SettingsPageId &settingsPage) {
 static void SELECTStageMgrOnActivate(Pages::SELECTStageMgr *page) {
     ResetSettingsPreview();
     page->Pages::SELECTStageMgr::OnActivate();
+    ExpSection *section = ExpSection::GetSection();
+    if (Comp::IsFormatVoteActive() && section->GetPulPage<CompFormatVote>())
+        ExpSection::AddPageLayer(*section, CompFormatVote::id);
 }
 kmWritePointer(0x808C06CC, SELECTStageMgrOnActivate);
 
