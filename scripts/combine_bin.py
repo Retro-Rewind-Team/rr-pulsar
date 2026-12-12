@@ -2,8 +2,13 @@
 # using a modified version of kamek
 
 from argparse import ArgumentParser
+from configparser import Error as ConfigError
+from pathlib import Path
+
+from check_regions import check_regions
 
 parser = ArgumentParser()
+parser.add_argument("--versions", type=Path, default=Path(__file__).resolve().parents[1] / "GameSource/versions.txt")
 parser.add_argument("-p", "--pal", dest="pal",
                     help="pal binary", metavar="FILE")
 parser.add_argument("-e", "--ntsc", dest="ntsc",
@@ -37,6 +42,13 @@ add_region_bin(args.pal, 0)
 add_region_bin(args.ntsc, 1)
 add_region_bin(args.jp, 2)
 add_region_bin(args.kr, 3)
+
+if args.pal and any(data is not None for data in binaries[1:]):
+    try:
+        with args.versions.open(encoding="utf-8-sig") as versions:
+            check_regions(versions, {name: data for name, data in zip(names, binaries) if data is not None})
+    except (ConfigError, ValueError, OSError) as error:
+        parser.error(str(error))
 
 out_file = open(args.output, "wb")
 
