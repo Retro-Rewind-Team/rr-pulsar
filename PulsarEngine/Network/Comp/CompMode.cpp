@@ -441,6 +441,8 @@ void ReceiveSELECT(u8 aid, const Network::PulSELECT &packet) {
         return;
 
     SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber = packet.compRace;
+    if (packet.engineClass != 0)
+        SectionMgr::sInstance->sectionParams->onlineParams.engineClass = packet.engineClass;
     lastResultsRace = packet.compRace - 1;
     disconnectCount = 0;
     for (u8 player = 0; player < 12; ++player) {
