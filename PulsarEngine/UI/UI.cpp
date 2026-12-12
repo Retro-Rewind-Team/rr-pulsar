@@ -39,8 +39,8 @@
 #include <UI/PracticeMode/TTPractice.hpp>
 #include <UI/VRLeaderboard/VRLeaderboard.hpp>
 #include <Network/UI/OnlineModeSelect.hpp>
-#include <Network/UI/Comp/CompModeUI.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/UI/Comp/CompFormatVote.hpp>
+#include <Network/Comp/CompTeams.hpp>
 
 namespace Pulsar {
 namespace UI {

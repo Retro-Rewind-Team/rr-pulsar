@@ -4,7 +4,7 @@
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/UI/Page/Leaderboard/Leaderboard.hpp>
 #include <MarioKartWii/UI/Section/RKSYSRequester.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 #include <Network/GPReport.hpp>
 #include <Network/Json.hpp>
 #include <Network/NHTTPHelper.hpp>
@@ -40,7 +40,7 @@ static void StoreLicenseRating(const RKSYS::Mgr &save, const RKSYS::LicenseMgr &
 
 static void SaveRaceStartRating(RKSYSRequester &requester) {
     RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-    if (ratedMatch.licenseId >= 4 && save.curLicenseId < 4 && !Comp::IsCompModeActive()) {
+    if (ratedMatch.licenseId >= 4 && save.curLicenseId < 4 && !Comp::IsActive()) {
         RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
         ratedMatch.licenseId = save.curLicenseId;
         ratedMatch.startingVR = license.vr.points;
@@ -75,7 +75,6 @@ static void SaveRatingOnSectionExit(RKSYSRequester &requester) {
 kmCall(0x806351c8, SaveRatingOnSectionExit);
 
 void ReportCompRating(CompRating::Mode mode, u32 cr) {
-    static const char *const modeNames[CompRating::MODE_COUNT] = {"rt", "ct", "vanilla"};
     char report[sizeof("mode=vanilla|mmr=4294967295")];
     snprintf(report, sizeof(report), "mode=%s|mmr=%u", modeNames[mode], cr);
     Report("wl:mkw_mmr", report);

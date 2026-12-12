@@ -7,7 +7,7 @@
 #include <Settings/Settings.hpp>
 #include <UI/PlayerCount.hpp>
 #include <GlobalFunction.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 
 namespace Pulsar {
 namespace Network {
@@ -43,7 +43,7 @@ static bool IsInfiniteMatchmakingEnabled() {
 }
 
 static void ApplyMatchmakingTimeoutPatch() {
-    sMatchmakingTimeoutMs = IsInfiniteMatchmakingEnabled() || Comp::IsCompModeActive() ? 0x7fff : 0x4e20;
+    sMatchmakingTimeoutMs = IsInfiniteMatchmakingEnabled() || Comp::IsActive() ? 0x7fff : 0x4e20;
 }
 
 asmFunc LoadMatchmakingTimeout() {
@@ -104,12 +104,16 @@ void CustomRandomizeServers() {
         return;
 
     int count = ServerBrowserCountA(sb);
-    const bool isComp = Comp::IsCompModeActive();
+    const bool isComp = Comp::IsActive();
     if (isComp && Comp::rejoinGroupId != 0) {
         void *room = nullptr;
         for (int i = 0; i < count; ++i) {
             void *const server = ServerBrowserGetServerAtIndexA(sb, i);
-            if (server && Comp::IsRejoinRoom(SBServerGetIntValueA(server, "dwc_groupid", 0), SBServerGetIntValueA(server, "dwc_pid", 0), SBServerGetIntValueA(server, "em_lobby", 0)))
+            if (!server)
+                continue;
+            const u32 groupId = SBServerGetIntValueA(server, "dwc_groupid", 0);
+            const u32 hostPid = SBServerGetIntValueA(server, "dwc_pid", 0);
+            if (Comp::IsRejoinRoom(groupId, hostPid, SBServerGetIntValueA(server, "em_lobby", 0)))
                 room = server;
         }
         const bool suspended = room != nullptr && SBServerGetIntValueA(room, "dwc_suspend", 0) != 0;
@@ -126,13 +130,11 @@ void CustomRandomizeServers() {
     if (count <= 0)
         return;
 
-    // Competitive rooms must stay joinable while small since every competitive player searches the same way,
-    // so they only sort by CR and skip the infinite matchmaking filters and VR limit.
     const bool isInfiniteMatchmakingEnabled = IsInfiniteMatchmakingEnabled() && !isComp;
     const bool isBattle = IsPublicBattleRoom();
     const RKSYS::LicenseMgr &license = RKSYS::Mgr::sInstance->licenses[RKSYS::Mgr::sInstance->curLicenseId];
-    const int playerRating = isComp ? CompRating::GetRating(Comp::GetCompMode()) : isBattle ? license.br.points : license.vr.points;
-    const char *const ratingKey = isComp ? Comp::matchKeys[Comp::GetCompMode()] : isBattle ? "eb" : "ev";
+    const int playerRating = isComp ? CompRating::GetRating(Comp::GetRatingMode()) : isBattle ? license.br.points : license.vr.points;
+    const char *const ratingKey = isComp ? Comp::matchKeys[Comp::GetRatingMode()] : isBattle ? "eb" : "ev";
     const int maximumRoomVR = playerRating + 40000;  // 40,000 VR
     // Preserve the high-VR rooms only when no otherwise eligible room exists.
     bool hasRoomWithinVRLimit = isBattle || isComp;
@@ -209,14 +211,11 @@ static void UpdateMatchmakingInfos(RKNet::Controller *self) {
 }
 kmCall(0x80657990, UpdateMatchmakingInfos);
 
-static int sCompMatchRatings[CompRating::MODE_COUNT];
-
-// Adds the competitive rating keys after the native "p" key
 static u8 AddMatchKeys(u8 keyId, const char *keyString, const int *valueSrc) {
     const u8 ret = DWC::AddMatchKeyInt(keyId, keyString, valueSrc);
     for (u32 mode = 0; mode < CompRating::MODE_COUNT; ++mode) {
-        sCompMatchRatings[mode] = CompRating::GetRating(static_cast<CompRating::Mode>(mode));
-        DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &sCompMatchRatings[mode]);
+        Comp::matchRatings[mode] = CompRating::GetRating(static_cast<CompRating::Mode>(mode));
+        DWC::AddMatchKeyInt(0x68 + mode, Comp::matchKeys[mode], &Comp::matchRatings[mode]);
     }
     DWC::AddMatchKeyInt(0x6b, "em_lobby", &Comp::lobbyActive);
     return ret;
@@ -226,10 +225,11 @@ kmCall(0x80659544, AddMatchKeys);
 static int FormatRatingSearch(char *dest, u32 size, const char *format, const char *key) {
     return snprintf(dest, size, format, key, 1, key, static_cast<int>(RRRating::maxRating));
 }
-kmWrite32(0x8065929c, 0x480000b0);  // b 0x8065934c
 kmCall(0x80659374, FormatRatingSearch);
-kmWrite32(0x8065937c, 0x480000b0);  // b 0x8065942c
 kmCall(0x80659454, FormatRatingSearch);
+
+kmWrite32(0x8065929c, 0x480000b0);
+kmWrite32(0x8065937c, 0x480000b0);
 
 // Reset when starting ConnectToAnyoneAsync
 static void OnConnectToAnyoneAsync(RKNet::Controller *self) {

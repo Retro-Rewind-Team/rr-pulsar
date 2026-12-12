@@ -1,6 +1,6 @@
 #include <UI/ExtendedTeamSelect/Result/ExtendedTeamResultTotal.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompRaceResults.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -28,7 +28,7 @@ void ExtendedTeamResultTotal::OnInit() {
     int teamCount = 0;
     for (int i = 0; i < TEAM_COUNT; ++i) {
         int score = 0;
-        if (teamPresent[i] || Comp::GetMissingTeamScore(i, score)) {
+        if (teamPresent[i] || Comp::AddMissingTeamScore(i, score)) {
             teamPresent[i] = true;
             ++teamCount;
         }

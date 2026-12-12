@@ -35,7 +35,7 @@ struct File {
     Entry entries[capacity];
 };
 
-// Appended after the entries while a competitive GP is running, so a power loss still costs the disconnect penalty
+// A pending penalty survives a power loss.
 struct PendingPenalty {
     u32 pid;
     u32 mode;
@@ -46,10 +46,13 @@ struct Contents {
     File file;
     PendingPenalty pending;
     u8 unconfirmed[capacity];  // One bit per mode for each file entry.
+
+    u32 Load(u32 pid);
+    void Save() const;
 };
 
-static u32 cachedPid;
-static u32 cachedRatings[MODE_COUNT];
+extern u32 cachedPid;
+extern u32 cachedRatings[MODE_COUNT];
 
 u32 GetRating(Mode mode);
 void SetRating(Mode mode, u32 cr);

@@ -21,7 +21,7 @@
 #include <Driver/CustomCharacters.hpp>
 #include <Dolphin/DolphinIOS.hpp>
 #include <Network/PacketExpansion.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompTeams.hpp>
 #include <IO/RRFriend.hpp>
 #include <IO/RRRating.hpp>
 #include <hooks.hpp>
@@ -284,7 +284,7 @@ void System::UpdateContext() {
     bool isHAW = false;
     const bool isOfflineVS = IsOfflineVS();
     const bool isOfflineTeamVS = isOfflineVS && (racedataSettings.modeFlags & UI::ExtendedTeamManager::TEAM_MODE_FLAG);
-    bool isExtendedTeams = isOfflineTeamVS || Comp::IsCompTeamFormat();
+    bool isExtendedTeams = isOfflineTeamVS || Comp::IsTeamRace();
     const bool disableOfflineKO = isExtendedTeams && isOfflineVS;
     bool isKO = settings.GetSettingValue(Pulsar::Settings::SETTING_KOENABLED) == KOSETTING_ENABLED && isOfflineVS && !disableOfflineKO;
     bool isOTT = false;

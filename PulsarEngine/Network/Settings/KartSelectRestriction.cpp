@@ -2,7 +2,7 @@
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/UI/Page/Menu/KartSelect.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -24,23 +24,20 @@ static bool IsCompVehicle(KartId kart) {
 
 static void ApplyVehicleRestrictions(Pages::KartSelect *page) {
     page->Menu::OnActivate();
-    if (Comp::IsCompModeActive()) {
-        for (u32 i = 0; i < 36; ++i) page->isUnlocked[i] = page->isUnlocked[i] && IsCompVehicle(Pages::KartSelect::kartUIOrderToIDArray[i]);
-        return;
-    }
-    if (Restrictions::IsVehicleRestrictionConfigActive() || !Restrictions::IsVehicleRestrictionEnabled())
+    const bool isComp = Comp::IsActive();
+    if (!isComp && (Restrictions::IsVehicleRestrictionConfigActive() || !Restrictions::IsVehicleRestrictionEnabled()))
         return;
 
     for (u32 i = 0; i < 36; ++i) {
         const KartId kart = Pages::KartSelect::kartUIOrderToIDArray[i];
-        page->isUnlocked[i] = Restrictions::IsVehicleEnabled(kart);
+        page->isUnlocked[i] = isComp ? page->isUnlocked[i] && IsCompVehicle(kart) : Restrictions::IsVehicleEnabled(kart);
     }
 }
 kmCall(0x80845524, ApplyVehicleRestrictions);
 
 static void SetVehicleAnimationTypeAndDefault(VehicleModelControl *model, PageId pageId) {
     model->SetAnimationType(pageId);
-    const bool isComp = Comp::IsCompModeActive();
+    const bool isComp = Comp::IsActive();
     if (!isComp && !Restrictions::IsVehicleRestrictionEnabled())
         return;
 
@@ -50,11 +47,10 @@ static void SetVehicleAnimationTypeAndDefault(VehicleModelControl *model, PageId
 
     const u32 weight = GetCharacterWeightClass(SectionMgr::sInstance->sectionParams->characters[0]);
     if (isComp) {
-        // Keep the last used vehicle when it is allowed, otherwise default to the bike of the weight class
         KartId kart = SectionMgr::sInstance->sectionParams->combos[0].selKart;
         if (!IsCompVehicle(kart) || GetKartWeightClass(kart) != static_cast<s32>(weight))
             kart = weight == 0 ? BULLET_BIKE : weight == 1 ? MACH_BIKE : BOWSER_BIKE;
-        // OnActivate already selected its own default through SelectButton, which stays highlighted unless it is deselected
+        // Clear the highlight left by OnActivate.
         PushButton *previous = page->curSelect;
         ButtonMachine *button = page->GetButtonMachineById(static_cast<u8>(kart));
         if (previous != nullptr && previous != button && previous->IsSelected())

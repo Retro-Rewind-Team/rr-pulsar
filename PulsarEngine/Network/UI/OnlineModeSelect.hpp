@@ -5,7 +5,6 @@
 #include <MarioKartWii/UI/Page/Other/Message.hpp>
 #include <UI/UI.hpp>
 
-// Page shown before the WFC main menu to choose between the public and competitive worldwides
 namespace Pulsar {
 namespace UI {
 
@@ -32,6 +31,7 @@ public:
     PushButton compButton;
 
 private:
+    static bool entranceMessageShown;
     void OnSettingsButtonClick(PushButton &pushButton, u32 hudSlotId);
     void OnWorldwideButtonClick(PushButton &pushButton, u32 hudSlotId);
     void OnCompButtonClick(PushButton &pushButton, u32 hudSlotId);

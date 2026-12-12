@@ -28,7 +28,8 @@
 #include <Network/PacketExpansion.hpp>
 #include <runtimeWrite.hpp>
 #include <GlobalFunction.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompTeams.hpp>
+#include <Network/Comp/CompRaceResults.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -400,10 +401,10 @@ kmCall(0x805db1dc, RecvRoomPacket);
 void VotingVRPage_SetControlState(Pages::VR *_this, u32 idx, u32 playerId, Team team, u32 type, bool isLocalPlayer) {
     _this->FillVRControl(idx, playerId, team, type, isLocalPlayer);
     // Competitive rooms show the CR with its own label
-    if (Comp::IsCompModeActive()) {
+    if (Comp::IsActive()) {
         Pages::SELECTStageMgr *selectStageMgr = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();
         Text::Info info;
-        info.intToPass[0] = Comp::GetPlayerRating(selectStageMgr->infos[playerId].aid);
+        info.intToPass[0] = Comp::GetPlayerCR(selectStageMgr->infos[playerId].aid);
         LayoutUIControl &control = _this->vrControls[idx];
         control.SetTextBoxMessage("point_2", 0x13f1, &info);
         control.SetTextBoxMessage("point_sha_2", 0x13f1, &info);
@@ -451,7 +452,7 @@ void SELECTStageMgr_PrepareRace(Pages::SELECTStageMgr *_this) {
         const bool isGuest = player > 0 && controller->aidsBelongingToPlayerIds[player - 1] == aid;
         Race::racePlayerSlots[player] = handler.receivedPackets[aid].reserved >> (isGuest ? 0 : 8);
     }
-    Comp::OnPrepareRace();
+    Comp::PrepareRace();
     if (ExtendedTeamManager::IsActivated()) {
         ExtendedTeamManager::sInstance->VotePageSync();
     }
@@ -613,7 +614,7 @@ void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 
     _this->FillResult(playerIdx, isTeamVS, localPlayerCount);
 
     // Competitive GPs show the new CR and its change instead of the GP points
-    if (Comp::gpFinished && Comp::IsCompLobbyActive() && playerIdx < 12) {
+    if (Comp::gpFinished && Comp::IsLobbyActive() && playerIdx < 12) {
         // The panes are sized for the GP points, so the text gets squeezed to fit when it is set. They grow to the left
         // from their right edge before the text is set, the page fills its rows once per activation.
         const char *panes[2] = {"point", "pts"};
@@ -723,7 +724,7 @@ void WiFiVSResults_setCongratulationText(Pages::WiFiVSResults *_this) {
         int winner = -1;
         bool tied = false;
         for (int team = 0; team < TEAM_COUNT; ++team) {
-            if (!Comp::GetMissingTeamScore(team, scores[team]) && !present[team])
+            if (!Comp::AddMissingTeamScore(team, scores[team]) && !present[team])
                 continue;
             if (winner == -1 || scores[team] > scores[winner]) {
                 winner = team;

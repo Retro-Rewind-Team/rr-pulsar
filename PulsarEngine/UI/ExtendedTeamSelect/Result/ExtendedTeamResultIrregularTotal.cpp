@@ -1,3 +1,4 @@
+#include <Network/Comp/CompRaceResults.hpp>
 #include <UI/ExtendedTeamSelect/Result/ExtendedTeamResultIrregularTotal.hpp>
 #include <GlobalFunction.hpp>
 
@@ -18,7 +19,7 @@ PageId ExtendedTeamResultIrregularTotal::GetNextPage() const {
 
 void ExtendedTeamResultIrregularTotal::OnInit() {
     this->rowCount = GPVSLeaderboardTotal::GetRowCount();
-    if (Comp::IsCompLobbyActive() && this->rowCount < TEAM_COUNT)
+    if (Comp::IsLobbyActive() && this->rowCount < TEAM_COUNT)
         this->rowCount = TEAM_COUNT;
     Pages::GPVSLeaderboardTotal::OnInit();
 
@@ -76,7 +77,7 @@ void ExtendedTeamResultIrregularTotal::FillRows() {
         scores[team].score += menuScenario.players[i].score + Comp::GetDisconnectPoints(i);
     }
     for (int i = 0; i < TEAM_COUNT; i++) {
-        if (Comp::GetMissingTeamScore(i, scores[i].score) && !scores[i].present) {
+        if (Comp::AddMissingTeamScore(i, scores[i].score) && !scores[i].present) {
             scores[i].present = true;
             ++teamCount;
         }

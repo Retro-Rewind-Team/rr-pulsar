@@ -24,7 +24,7 @@
 #include <hooks.hpp>
 #include <core/rvl/OS/OS.hpp>
 #include <include/c_string.h>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 
 namespace Pulsar {
 namespace Ranking {
@@ -593,9 +593,9 @@ kmCall(0x8064bcd0, AsmHook_WFCMainOnActivateBadgeRefresh);
 
 static u8 GetOnlineRankingIcon(u8, u8) {
     // Competitive badges replace every other badge and follow the CR of the current competitive mode
-    if (Comp::IsCompModeActive()) {
+    if (Comp::IsActive()) {
         static const u32 thresholds[COMP_BADGE_LAST - COMP_BADGE_FIRST] = {2500, 5000, 7500, 10000, 12500, 15000, 20000};
-        const u32 cr = CompRating::GetRating(Comp::GetCompMode());
+        const u32 cr = CompRating::GetRating(Comp::GetRatingMode());
         u8 badge = COMP_BADGE_FIRST;
         while (badge < COMP_BADGE_LAST && cr >= thresholds[badge - COMP_BADGE_FIRST]) ++badge;
         return badge;

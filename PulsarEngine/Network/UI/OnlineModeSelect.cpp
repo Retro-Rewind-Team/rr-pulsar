@@ -8,7 +8,7 @@
 namespace Pulsar {
 namespace UI {
 
-static bool entranceMessageShown = false;
+bool OnlineModeSelect::entranceMessageShown;
 
 bool OnlineModeSelect::IsAvailable() {
     if (ExpSection::GetSection()->GetPulPage<OnlineModeSelect>() == nullptr)
@@ -58,7 +58,7 @@ void OnlineModeSelect::OnInit() {
     this->regionalButton.isHidden = true;
     this->regionalButton.manipulator.inaccessible = true;
 
-    // The buttons use the lower rows of the WFC main menu, move them up to sit between the title and the rank boxes
+    // Align the reused WFC buttons between the title and rank boxes.
     const float rowOffset = (this->friendsButton.positionAndscale[1].position.y - this->compButton.positionAndscale[1].position.y) * 0.6f;
     this->publicButton.positionAndscale[1].position.y -= rowOffset;
     this->compButton.positionAndscale[1].position.y -= rowOffset;
@@ -116,21 +116,20 @@ void OnlineModeSelect::ExtOnButtonSelect(PushButton &pushButton, u32 hudSlotId) 
         this->bottomText.SetMessage(BMG_RANKING_TEXT, 0);
 }
 
-// Login and the friends menu return to the new page instead of the WFC main menu
-static PageId GetWFCConnectNextPage(const Pages::WFCConnect *page) {
+static PageId AfterLogin(const Pages::WFCConnect *page) {
     const PageId nextPage = page->WFCConnect::GetNextPage();
     if (nextPage == PAGE_WFC_MAIN && OnlineModeSelect::IsAvailable())
         return static_cast<PageId>(OnlineModeSelect::id);
     return nextPage;
 }
-kmWritePointer(0x808bfab4, GetWFCConnectNextPage);
+kmWritePointer(0x808bfab4, AfterLogin);
 
-static PageId GetWFCFriendsNextPage(const Pages::WFCFriendsMenu *page) {
+static PageId AfterFriends(const Pages::WFCFriendsMenu *page) {
     if (page->nextPage == PAGE_WFC_MAIN && OnlineModeSelect::IsAvailable())
         return static_cast<PageId>(OnlineModeSelect::id);
     return page->nextPage;
 }
-kmWritePointer(0x808bfe5c, GetWFCFriendsNextPage);
+kmWritePointer(0x808bfe5c, AfterFriends);
 
 }  // namespace UI
 }  // namespace Pulsar

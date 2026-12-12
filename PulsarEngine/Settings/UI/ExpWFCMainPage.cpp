@@ -496,7 +496,6 @@ void ExpWFCModeSel::OnActivatePatch() {
     }
 }
 
-// The rating box shows the CR of the hovered competitive mode
 void ExpWFCModeSel::ShowCompRating(u32 buttonId) {
     const CompRating::Mode mode = buttonId == ctButtonId ? CompRating::MODE_CUSTOM : buttonId == regButtonId ? CompRating::MODE_VANILLA : CompRating::MODE_RETRO;
     wchar_t buffer[64];
@@ -537,13 +536,11 @@ void ExpWFCModeSel::BeforeControlUpdate() {
     int RR_numRetro, RR_numCT, RR_numRT;
     int RR_num200cc, RR_numOTT, RR_numIR;
     int BT_numRegulars, BT_numELIM;
-    PlayerCount::GetNumbersMain(RR_numRetro, RR_numCT, RR_numRT);
+    const bool isCompMode = ExpWFCMain::lastClickedMainMenuButton == ExpWFCMain::compButtonId;
+    PlayerCount::GetNumbersMain(isCompMode, RR_numRetro, RR_numCT, RR_numRT);
     PlayerCount::GetNumbersOther(RR_num200cc, RR_numOTT, RR_numIR);
     PlayerCount::GetNumbersBT(BT_numRegulars, BT_numELIM);
     PlayerCount::GetNumbersRegular(numRegulars);
-    const bool isCompMode = ExpWFCMain::lastClickedMainMenuButton == ExpWFCMain::compButtonId;
-    if (isCompMode)
-        PlayerCount::GetNumbersComp(RR_numRetro, RR_numCT, RR_numRT);
 
     Pages::GlobeSearch *globeSearch = SectionMgr::sInstance->curSection->Get<Pages::GlobeSearch>();
 

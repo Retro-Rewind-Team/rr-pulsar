@@ -7,7 +7,7 @@
 #include <Network/GPReport.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompTeams.hpp>
 #include <Network/PulSELECT.hpp>
 #include <Settings/Settings.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -72,7 +72,7 @@ void BeforeSELECTSend(RKNet::PacketHolder<PulSELECT> *packetHolder, PulSELECT *s
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     src->vr = license.vr.points;
     src->br = license.br.points;
-    Comp::FillSELECT(*src);
+    Comp::WriteSELECT(*src, license.dwcAccUserData.gsProfileId);
     packetHolder->Copy(src, len);
 }
 kmCall(0x80661040, BeforeSELECTSend);
@@ -188,7 +188,7 @@ static void AfterSELECTReception(PulSELECT *unused, PulSELECT *src, u32 len) {
     if (holder != nullptr && holder->packetSize >= sizeof(PulSELECT))
         FroomCPUs::ReadSELECT(src->cpuRoster, aid);
     memcpy(&dest, src, sizeof(PulSELECT));
-    Comp::ReceiveSELECT(aid, dest);
+    Comp::ReadSELECT(aid, dest);
     memcpy(UI::remoteTransmission[aid], src->transmission, sizeof(src->transmission));
 }
 kmCall(0x80661130, AfterSELECTReception);
@@ -463,7 +463,7 @@ static void DecideCC(ExpSELECTHandler &handler) {
     else if (IsFriendRoomHost() && (ccSetting == HOSTCC_500 || ccSetting == HOSTCC_100))
         ccClass = 1;
     const OnlineParams &onlineParams = SectionMgr::sInstance->sectionParams->onlineParams;
-    if (Comp::IsCompLobbyActive() && onlineParams.currentRaceNumber >= 1)
+    if (Comp::IsLobbyActive() && onlineParams.currentRaceNumber >= 1)
         ccClass = onlineParams.engineClass;
     handler.toSendPacket.engineClass = ccClass;
 }

@@ -14,10 +14,14 @@
 
 namespace PlayerCount {
 
-void GetNumbersMain(int &nRetro, int &nCT, int &nRT);
+extern int compRetro;
+extern int compCustom;
+extern int compVanilla;
+static const unsigned char extraFields[] = {0x65, 0x66, 0x68, 0x69, 0x6a, 0x6b};
+
+void GetNumbersMain(bool competitive, int &nRetro, int &nCT, int &nRT);
 void GetNumbersOther(int &n200, int &nOtt, int &nIR);
 void GetNumbersBT(int &nBattle, int &nBattleELIM);
-void GetNumbersComp(int &nRetro, int &nCT, int &nRT);
 void GetNumbersRegular(int &nRegular);
 void GetNumbersTotal(int &nTotal);
 void GetNumbersOthers(int &nOthers);

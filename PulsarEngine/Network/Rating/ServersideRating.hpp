@@ -14,6 +14,7 @@ struct RatedMatch {
 };
 
 extern RatedMatch ratedMatch;
+static const char *const modeNames[CompRating::MODE_COUNT] = {"rt", "ct", "vanilla"};
 
 struct RatingResponse {
     volatile int status;

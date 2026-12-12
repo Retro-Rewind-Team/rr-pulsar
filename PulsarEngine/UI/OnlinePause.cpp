@@ -10,7 +10,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <Network/Rating/ServersideRating.hpp>
-#include <Network/Comp/CompMode.hpp>
+#include <Network/Comp/CompLobby.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <MarioKartWii/System/Identifiers.hpp>
 #include <MarioKartWii/UI/Page/RaceMenu/RaceMenu.hpp>
@@ -100,7 +100,7 @@ static void OnOnlineQuitConfirm_DisconnectAndStopSound(void *sceneSoundManager) 
                 isLiveView = (sid == SECTION_P1_WIFI_VS_LIVEVIEW || sid == SECTION_P2_WIFI_VS_LIVEVIEW || sid == SECTION_P1_WIFI_BT_LIVEVIEW || sid == SECTION_P2_WIFI_BT_LIVEVIEW);
             }
 
-            if (Comp::IsCompLobbyActive() && !isLiveView) {
+            if (Comp::IsLobbyActive() && !isLiveView) {
                 Comp::ApplyDisconnectPenalty();
             } else if (mode == MODE_PUBLIC_VS && !isLiveView) {
                 RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
