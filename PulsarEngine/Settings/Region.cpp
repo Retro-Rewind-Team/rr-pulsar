@@ -1,7 +1,6 @@
 #include <Settings/Region.hpp>
 #include <Settings/Settings.hpp>
 #include <core/System/SystemManager.hpp>
-#include <MarioKartWii/RKNet/USER.hpp>
 
 namespace Pulsar {
 namespace Region {
@@ -890,11 +889,16 @@ kmBranch(0x8054a9dc, ReadCountry);
 kmBranch(0x8054aa04, ReadLatitude);
 kmBranch(0x8054aa2c, ReadLongitude);
 
-static void CreateSendPacket(RKNet::USERHandler &handler) {
-    handler.CreateSendPacket();
-    handler.toSendPacket.regionId = GetLineRegion(GetEffectiveCountry());
+static u32 GetLocalLineRegion() {
+    const u8 country = GetEffectiveCountry();
+    return country == 0 ? SystemManager::sInstance->regionId : GetLineRegion(country);
 }
-kmCall(0x806628b0, CreateSendPacket);
+kmCall(0x80663170, GetLocalLineRegion);
+kmCall(0x806513c8, GetLocalLineRegion);
+
+// Use the selected region line for the USER packet and the local racer's name balloon
+kmWrite32(0x80663174, 0x987f00c5);
+kmWrite32(0x806513cc, 0x7c641b78);
 
 }  // namespace Region
 }  // namespace Pulsar
