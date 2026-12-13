@@ -9,7 +9,6 @@
 namespace Pulsar {
 namespace TTPractice {
 
-static const u16 RESPAWN_HOLD_FRAMES = 30;
 static const u32 KART_STATUS_IN_BULLET = 0x8000000;
 
 enum RespawnInput {
@@ -30,9 +29,19 @@ bool IsRespawnStickHeld(float x, float y) {
     return GetStickRespawnInput(x, y) != RESPAWN_INPUT_NONE;
 }
 
-// Wii Wheel/Nunchuck: D-pad down saves, up loads. Classic/GCN: right stick down saves, up loads
+// Wii Wheel: hold minus + 2 saves, minus + 1 loads. Nunchuck: D-pad down saves, up loads. Classic/GCN: right stick down saves, up loads
 static RespawnInput GetRespawnInput(Item::Player &player) {
     Input::ControllerHolder &holder = player.GetControllerHolder();
+    if (holder.curController != nullptr && holder.curController->GetType() == WHEEL) {
+        const u16 buttons = holder.uiinputStates[0].rawButtons;
+        if ((buttons & WHEEL_PRACTICE_BUTTON) == 0)
+            return RESPAWN_INPUT_NONE;
+        if ((buttons & WHEEL_LOAD_BUTTON) != 0)
+            return RESPAWN_INPUT_LOAD;
+        if ((buttons & WHEEL_SAVE_BUTTON) != 0)
+            return RESPAWN_INPUT_SAVE;
+        return RESPAWN_INPUT_NONE;
+    }
     if (holder.curController != nullptr && holder.curController->GetType() == NUNCHUCK) {
         const u16 buttons = holder.uiinputStates[0].rawButtons;
         if ((buttons & WPAD::WPAD_BUTTON_DOWN) != 0)

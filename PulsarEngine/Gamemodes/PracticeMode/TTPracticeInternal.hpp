@@ -3,12 +3,17 @@
 
 #include <Gamemodes/PracticeMode/TTPractice.hpp>
 #include <MarioKartWii/Item/ItemPlayer.hpp>
+#include <core/rvl/WPAD.hpp>
 
 namespace Pulsar {
 namespace TTPractice {
 
 static const u32 ITEM_COUNT = 7;
 static const float STICK_THRESHOLD = 0.5f;
+static const u16 RESPAWN_HOLD_FRAMES = 30;
+static const u16 WHEEL_PRACTICE_BUTTON = WPAD::WPAD_BUTTON_MINUS;
+static const u16 WHEEL_LOAD_BUTTON = WPAD::WPAD_BUTTON_1;
+static const u16 WHEEL_SAVE_BUTTON = WPAD::WPAD_BUTTON_2;
 
 bool IsPracticeSelected();
 
@@ -34,6 +39,7 @@ struct PlayerState {
     u16 saveTimer;
     u16 loadTimer;
     u16 freezeTimer;
+    u16 itemTimer;
     Vec3 savedPosition;
     Quat savedRotation;
     SavedRaceProgress savedProgress;
