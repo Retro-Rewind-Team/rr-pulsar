@@ -6,6 +6,14 @@
 namespace Pulsar {
 namespace Network {
 
+struct RatedMatch {
+    u16 licenseId;
+    u32 startingVR;
+    u32 startingBR;
+};
+
+extern RatedMatch ratedMatch;
+
 struct RatingResponse {
     volatile int status;
     u32 vr;
@@ -18,6 +26,7 @@ struct RatingRequest {
 };
 
 void ReportRating(u32 vr, u32 br);
+void FinishRatedMatch();
 void StoreRatingUponConnection(int profileId);
 
 }  // namespace Network

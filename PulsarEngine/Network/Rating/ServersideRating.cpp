@@ -1,7 +1,9 @@
 #include <Network/Rating/ServersideRating.hpp>
 #include <IO/RRRating.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/UI/Page/Leaderboard/Leaderboard.hpp>
+#include <MarioKartWii/UI/Section/RKSYSRequester.hpp>
 #include <Network/GPReport.hpp>
 #include <Network/Json.hpp>
 #include <Network/NHTTPHelper.hpp>
@@ -16,11 +18,55 @@
 namespace Pulsar {
 namespace Network {
 
+RatedMatch ratedMatch = {4, 0, 0};
+
 void ReportRating(u32 vr, u32 br) {
     char report[sizeof("vr=4294967295|br=4294967295")];
     snprintf(report, sizeof(report), "vr=%u|br=%u", vr, br);
     Report("wl:mkw_vrbr", report);
 }
+
+static void StoreLicenseRating(const RKSYS::Mgr &save, const RKSYS::LicenseMgr &license) {
+    const s32 pid = license.dwcAccUserData.gsProfileId;
+    if (pid > 0)
+        RRRating::StoreRating(*save.rawRKSYS, pid, license.vr.points, license.br.points);
+}
+
+static void SaveRaceStartRating(RKSYSRequester &requester) {
+    RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    if (ratedMatch.licenseId >= 4 && save.curLicenseId < 4) {
+        RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+        ratedMatch.licenseId = save.curLicenseId;
+        ratedMatch.startingVR = license.vr.points;
+        ratedMatch.startingBR = license.br.points;
+
+        // Race results use the ratings imported before the provisional debit.
+        const bool isBattle = Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE;
+        Rating &rating = isBattle ? license.br : license.vr;
+        rating.AddPoints(-1);
+        StoreLicenseRating(save, license);
+    }
+    requester.RequestSaveLicense();
+}
+kmCall(0x80856640, SaveRaceStartRating);
+
+void FinishRatedMatch() {
+    if (ratedMatch.licenseId >= 4)
+        return;
+
+    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    const RKSYS::LicenseMgr &license = save.licenses[ratedMatch.licenseId];
+    ratedMatch.licenseId = 4;
+    StoreLicenseRating(save, license);
+    if (license.vr.points != ratedMatch.startingVR || license.br.points != ratedMatch.startingBR)
+        ReportRating(license.vr.points, license.br.points);
+}
+
+static void SaveRatingOnSectionExit(RKSYSRequester &requester) {
+    FinishRatedMatch();
+    requester.HandleAllRequests();
+}
+kmCall(0x806351c8, SaveRatingOnSectionExit);
 
 static void SaveAndReportRatings() {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
@@ -28,7 +74,9 @@ static void SaveAndReportRatings() {
     const u32 oldVR = license.vr.points;
     const u32 oldBR = license.br.points;
     Pages::Leaderboard::SaveRatingsAndStats();
-    if (license.vr.points != oldVR || license.br.points != oldBR)
+    if (ratedMatch.licenseId == save.curLicenseId)
+        FinishRatedMatch();
+    else if (license.vr.points != oldVR || license.br.points != oldBR)
         ReportRating(license.vr.points, license.br.points);
 }
 kmCall(0x8064f354, SaveAndReportRatings);

@@ -101,8 +101,6 @@ float ApplyRatingMultiplier(float change) {
         multiplier = 1.0f;
 
     change *= multiplier;
-    if (mode == MODE_PUBLIC_VS && change < 0.0f && change >= -1.01f)
-        return 0.0f;
     if (change < -210.0f)
         return -210.0f;
     if (multiplier > 1.0f)

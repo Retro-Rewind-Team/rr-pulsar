@@ -202,14 +202,32 @@ static s16 ClampVRLosses(const Rating &player, const Rating &opponent) {
 }
 kmCall(0x8052eb5c, ClampVRLosses);
 
+static void ApplyCompletedRating(Rating &rating, s32 change) {
+    if (rating.points == 2 && change < 0)
+        change = 0;
+    else if (change == -1)
+        change = -2;
+    rating.AddPoints(change);
+}
+
 static void ApplyRaceRating(Rating &rating, s32 change) {
     const RacedataScenario &scenario = Racedata::sInstance->racesScenario;
-    if (scenario.settings.gamemode != MODE_PUBLIC_VS) {
-        rating.AddPoints(static_cast<s32>(ApplyRatingMultiplier(change)));
+    const GameMode mode = scenario.settings.gamemode;
+    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE) {
+        rating.AddPoints(change);
         return;
     }
 
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
+    if (controller.subs[controller.currentSub].connectionCount <= 1) {
+        rating.AddPoints(-1);
+        return;
+    }
+    if (mode == MODE_PUBLIC_BATTLE) {
+        ApplyCompletedRating(rating, static_cast<s32>(ApplyRatingMultiplier(change)));
+        return;
+    }
+
     const Raceinfo &raceInfo = *Raceinfo::sInstance;
     bool winnerFinished = false;
     bool anotherFinished = false;
@@ -225,7 +243,7 @@ static void ApplyRaceRating(Rating &rating, s32 change) {
             }
         }
     }
-    if (controller.subs[controller.currentSub].connectionCount <= 1 || (winnerFinished && !anotherFinished)) {
+    if (winnerFinished && !anotherFinished) {
         rating.AddPoints(scenario.playerCount >= 4 ? -1 : 0);
         return;
     }
@@ -243,7 +261,7 @@ static void ApplyRaceRating(Rating &rating, s32 change) {
             delta = lossCap;
     }
     const s32 next = static_cast<s32>(rating.points + delta);
-    rating.AddPoints(next - static_cast<s32>(rating.points));
+    ApplyCompletedRating(rating, next - static_cast<s32>(rating.points));
 }
 kmCall(0x8052ec7c, ApplyRaceRating);
 

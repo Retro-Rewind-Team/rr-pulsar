@@ -21,8 +21,6 @@ const u32 maxRating = 1000000;
 extern IO *ratingIO;
 extern OS::Mutex ratingMutex;
 extern bool checkedPendingRace;
-extern bool raceRecorded;
-extern bool raceActive;
 
 struct Entry {
     u32 pid;
@@ -50,7 +48,7 @@ struct LegacyFile {
 };
 static_assert(sizeof(LegacyFile) == 1608, "Legacy RRRating file size");
 
-// Appended after the v2 entries so existing files can gain a race marker in place.
+// Older builds appended a pending VS penalty after the v2 entries.
 struct PendingRace {
     u32 pid;
     u32 penalizedVR;

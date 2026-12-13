@@ -114,13 +114,13 @@ static void OnOnlineQuitConfirm_DisconnectAndStopSound(void *sceneSoundManager) 
                 isLiveView = (sid == SECTION_P1_WIFI_VS_LIVEVIEW || sid == SECTION_P2_WIFI_VS_LIVEVIEW || sid == SECTION_P1_WIFI_BT_LIVEVIEW || sid == SECTION_P2_WIFI_BT_LIVEVIEW);
             }
 
-            // Subtract 210 VR points when quitting through pause menu in VS
             if (mode == MODE_PUBLIC_VS && !isLiveView) {
-                RKSYS::Mgr *rksys = RKSYS::Mgr::sInstance;
-                if (rksys) {
-                    RKSYS::LicenseMgr &license = rksys->licenses[rksys->curLicenseId];
-                    license.vr.points -= 210;
-                    Network::ReportRating(license.vr.points, license.br.points);
+                RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+                if (save.curLicenseId < 4 && Network::ratedMatch.licenseId == save.curLicenseId) {
+                    Rating &vr = save.licenses[save.curLicenseId].vr;
+                    vr.points = Network::ratedMatch.startingVR;
+                    vr.AddPoints(-210);
+                    Network::FinishRatedMatch();
                 }
             }
 

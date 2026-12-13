@@ -1,9 +1,6 @@
 #include <IO/IO.hpp>
 #include <IO/RRRating.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
-#include <MarioKartWii/Race/RaceData.hpp>
-#include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
-#include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <PulsarSystem.hpp>
 #include <core/nw4r/ut/Misc.hpp>
 
@@ -16,8 +13,6 @@ static const char path[] = "/RRRating/RRRating.pul";
 IO *ratingIO;
 OS::Mutex ratingMutex;
 bool checkedPendingRace;
-bool raceRecorded;
-bool raceActive;
 
 void Init(IO &io) {
     OS::InitMutex(&ratingMutex);
@@ -141,52 +136,15 @@ static bool WriteRatingToFile(IO &io, u32 pid, u32 vr, u32 br) {
     return entryWritten == sizeof(entry);
 }
 
-static bool RecordPendingRace(u32 pid, u32 penalizedVR) {
+static bool ClearPendingRace() {
     if (!ratingIO->OpenFile(path, FILE_MODE_READ_WRITE))
         return false;
-    alignas(0x20) const PendingRace pending = {pid, penalizedVR};
+    alignas(0x20) const PendingRace pending = {};
     ratingIO->Seek(sizeof(File));
     const s32 written = ratingIO->Write(sizeof(pending), &pending);
     ratingIO->Close();
     return written == sizeof(pending);
 }
-
-static void ClearPendingRace() {
-    raceActive = false;
-    if (!raceRecorded)
-        return;
-    nw4r::ut::AutoMutexLock lock(ratingMutex);
-    raceRecorded = !RecordPendingRace(0, 0);
-}
-static SectionLoadHook ClearPendingRaceOnSectionLoad(ClearPendingRace);
-
-static void TrackPendingRace() {
-    const RKNet::Controller *controller = RKNet::Controller::sInstance;
-    const bool isRacing = controller != nullptr && Raceinfo::sInstance->stage == RACESTAGE_RACE && Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_VS
-      && controller->connectionState == RKNet::CONNECTIONSTATE_ROOM && !controller->shutdownScheduled;
-    if (!isRacing) {
-        if (raceActive)
-            ClearPendingRace();
-        return;
-    }
-    if (raceActive || ratingIO == nullptr)
-        return;
-    raceActive = true;
-
-    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-    const s32 pid = license.dwcAccUserData.gsProfileId;
-    if (pid <= 0)
-        return;
-    nw4r::ut::AutoMutexLock lock(ratingMutex);
-    if (CreateRatingFile(*ratingIO, System::sInstance->GetModFolder(), *save.rawRKSYS) && WriteRatingToFile(*ratingIO, pid, license.vr.points, license.br.points)) {
-        const u32 vr = license.vr.points;
-        raceRecorded = RecordPendingRace(pid, vr > 210 ? vr - 210 : 1);
-        if (raceRecorded)
-            checkedPendingRace = true;
-    }
-}
-static RaceFrameHook TrackPendingRaceDuringRace(TrackPendingRace);
 
 static void ReadLicenseRating(const RKSYS::Binary &raw, RKSYS::LicenseMgr &dest, u32 licenseId) {
     const RKSYS::RKPD &license = raw.core.licenses[licenseId];
@@ -212,7 +170,7 @@ static void ReadLicenseRating(const RKSYS::Binary &raw, RKSYS::LicenseMgr &dest,
                 checkedPendingRace = WriteRatingToFile(*ratingIO, pending.pid, pending.penalizedVR, br);
             }
             if (checkedPendingRace)
-                checkedPendingRace = RecordPendingRace(0, 0);
+                checkedPendingRace = ClearPendingRace();
         }
     }
 
