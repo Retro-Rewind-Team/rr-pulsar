@@ -362,8 +362,8 @@ static void RetrySoon(u64 now) {
 static u32 RetryDelay(u32 errorLifetime) {
     if (errorLifetime < MIN_RETRY_SEC)
         return MIN_RETRY_SEC;
-    if (errorLifetime > REQUESTED_LIFETIME_SEC)
-        return REQUESTED_LIFETIME_SEC;
+    if (errorLifetime > MAX_RETRY_SEC)
+        return MAX_RETRY_SEC;
     return errorLifetime;
 }
 
