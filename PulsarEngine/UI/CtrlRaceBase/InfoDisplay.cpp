@@ -101,7 +101,7 @@ void CtrlRaceMusicInfoDisplay::Load() {
 
 bool CtrlRaceMusicInfoDisplay::IsDisplayActive() {
     if (!Settings::Mgr::IsCreated() || Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_CTMUSIC) != CTMUSIC_ENABLED
-      || Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_MUSIC) != MUSIC_DEFAULT)
+      || Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_RACEMUSICVOLUME) == VOLUME_STEP_COUNT)
         return false;
 
     Raceinfo *raceInfo = Raceinfo::sInstance;

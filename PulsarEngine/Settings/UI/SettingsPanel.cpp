@@ -30,6 +30,11 @@ static u8 GetFroomCCOption(u8 settingValue) {
     return 0;
 }
 
+static u8 GetScrollerOption(Settings::SettingId id, u8 value) {
+    const bool isVolume = id == Settings::SETTING_RACEMUSICVOLUME || id == Settings::SETTING_MENUMUSICVOLUME || id == Settings::SETTING_ENGINEVOLUME || id == Settings::SETTING_VOICEVOLUME;
+    return isVolume ? VOLUME_STEP_COUNT - value : value;
+}
+
 static bool IsVotingSection(SectionId id) {
     return (id >= SECTION_P1_WIFI_FROOM_VS_VOTING && id <= SECTION_P2_WIFI_FROOM_COIN_VOTING) || id == SECTION_P1_WIFI_VS_VOTING || id == SECTION_P2_WIFI_VS_VOTING
       || id == SECTION_P1_WIFI_BATTLE_VOTING || id == SECTION_P2_WIFI_BATTLE_VOTING;
@@ -226,7 +231,8 @@ void SettingsPanel::LoadCurrentValues() {
     }
     for (u32 i = 0; i < page.scrollerCount; ++i) {
         const Settings::SettingId id = page.scrollerSettings[i];
-        scrollerValues[i] = s_votingSettingsPreviewActive ? s_hostPreviewValues[Settings::Params::GetSettingIndex(id)] : mgr.GetSettingValue(id);
+        const u8 value = s_votingSettingsPreviewActive ? s_hostPreviewValues[Settings::Params::GetSettingIndex(id)] : mgr.GetSettingValue(id);
+        scrollerValues[i] = GetScrollerOption(id, value);
     }
 }
 
@@ -365,7 +371,7 @@ void SettingsPanel::SaveSettings(bool) {
         const u8 value = id == Settings::SETTING_FROOMCC ? GetFroomCCSettingValue(radioValues[i]) : radioValues[i];
         mgr->SetSettingValue(id, value);
     }
-    for (u32 i = 0; i < page.scrollerCount; ++i) mgr->SetSettingValue(page.scrollerSettings[i], scrollerValues[i]);
+    for (u32 i = 0; i < page.scrollerCount; ++i) mgr->SetSettingValue(page.scrollerSettings[i], GetScrollerOption(page.scrollerSettings[i], scrollerValues[i]));
     mgr->Update();
 }
 
