@@ -17,7 +17,6 @@ static_assert(HOST_SETTINGS_PREVIEW_COUNT == 31, "Update settings preview capaci
 static void ConvertROOMPacketToData(const PulROOM &packet) {
     System *system = System::sInstance;
     FroomCPUs::roster.count = 0;
-    FroomCPUs::lastSelectId = 0;
     system->netMgr.hostContext = packet.hostSystemContext;
     system->netMgr.hostContext2 = packet.hostSystemContext2;
     system->netMgr.customItemsBitfield = packet.customItemsBitfield;
@@ -285,6 +284,8 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM> *packetHolder, PulROOM *
 
         ConvertROOMPacketToData(*destPacket);
         (void)ApplyHostContextLocally(destPacket->hostSystemContext, destPacket->hostSystemContext2);
+        if (destPacket->hostSystemContext2 & (1 << PULSAR_FROOMCPUS))
+            FroomCPUs::GenerateRoster(sub.playerCount);
 
         if (extendedTeams) {
             UI::ExtendedTeamManager::sInstance->hasFriendRoomStarted = true;

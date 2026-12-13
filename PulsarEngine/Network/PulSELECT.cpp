@@ -66,7 +66,7 @@ void BeforeSELECTSend(RKNet::PacketHolder<PulSELECT> *packetHolder, PulSELECT *s
         if (character < Driver::CHARACTER_COUNT)
             src->reserved |= Driver::selectedSlots[i][character] << (8 * (1 - i));
     }
-    FroomCPUs::WriteSELECT(src->cpuRoster, src->selectId);
+    FroomCPUs::WriteSELECT(src->cpuRoster);
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     src->vr = license.vr.points;

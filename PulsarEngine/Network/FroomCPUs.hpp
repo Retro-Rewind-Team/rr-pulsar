@@ -60,7 +60,6 @@ struct RacePacket {
 #pragma pack(pop)
 
 extern Roster roster;
-extern u32 lastSelectId;
 extern u8 playerSlots[12];
 extern RKNet::RACEDATAPacket racePackets[12];
 extern Progress progress[12];
@@ -68,7 +67,7 @@ extern u32 packetFrames[12];
 extern u16 validPackets;
 
 void GenerateRoster(u32 humanCount);
-void WriteSELECT(Roster &dest, u32 selectId);
+void WriteSELECT(Roster &dest);
 void ReadSELECT(const Roster &src, u32 aid);
 void PrepareRace(RacedataScenario &scenario);
 void SaveResults();

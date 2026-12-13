@@ -187,8 +187,6 @@ void ExtendedTeamSelect::BeforeControlUpdate() {
     this->cpuCount = 0;
     // The full context isn't rebuilt until the race starts, so read the host's ROOM context here.
     if ((System::sInstance->netMgr.hostContext2 & (1 << PULSAR_FROOMCPUS)) && this->manager->hasFriendRoomStarted) {
-        if (this->isHost)
-            FroomCPUs::GenerateRoster(count);
         const u32 cpuCount = this->isHost ? FroomCPUs::roster.count : 12 - count;
         for (u32 i = 0; i < cpuCount && count < 12; ++i) {
             wchar_t name[16];

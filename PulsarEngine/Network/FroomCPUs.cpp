@@ -25,7 +25,6 @@ namespace FroomCPUs {
 
 Roster roster;
 u8 playerSlots[12] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-u32 lastSelectId;
 
 static_assert(sizeof(CPUHeader) <= Network::PulRH1SizeFroomCPUs, "CPU RH1 buffer capacity");
 
@@ -109,7 +108,7 @@ void GenerateRoster(u32 humanCount) {
     }
 }
 
-void WriteSELECT(Roster &dest, u32 selectId) {
+void WriteSELECT(Roster &dest) {
     memset(&dest, 0, sizeof(dest));
     if (!System::sInstance->IsContext(PULSAR_FROOMCPUS))
         return;
@@ -117,13 +116,6 @@ void WriteSELECT(Roster &dest, u32 selectId) {
     const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
     if (sub.localAid != sub.hostAid)
         return;
-
-    if (selectId != lastSelectId) {
-        // Zero CPUs is a valid initial field; GP knockout must not refill it later.
-        if (roster.count == 0 && (lastSelectId == 0 || !System::sInstance->IsContext(PULSAR_MODE_KO)))
-            GenerateRoster(sub.playerCount);
-        lastSelectId = selectId;
-    }
     memcpy(&dest, &roster, sizeof(dest));
 }
 
