@@ -53,8 +53,12 @@ void UpdateObjectFreezeToggle(Item::Player &player) {
         return;
 
     u16 toggleInput = PAD::PAD_BUTTON_DOWN;
+    u16 respawnInputs = 0;
     switch (holder.curController->GetType()) {
         case WHEEL:
+            toggleInput = WHEEL_PRACTICE_BUTTON;
+            respawnInputs = WHEEL_LOAD_BUTTON | WHEEL_SAVE_BUTTON;
+            break;
         case NUNCHUCK:
             toggleInput = WPAD::WPAD_BUTTON_MINUS;
             break;
@@ -62,7 +66,8 @@ void UpdateObjectFreezeToggle(Item::Player &player) {
             toggleInput = WPAD::WPAD_CL_BUTTON_DOWN;
             break;
     }
-    const bool isHeld = (holder.inputStates[0].buttonRaw & toggleInput) != 0;
+    const u16 buttons = holder.inputStates[0].buttonRaw;
+    const bool isHeld = (buttons & toggleInput) != 0 && (buttons & respawnInputs) == 0;
     if (UpdateHoldTimer(playerStates[player.hudSlotId].freezeTimer, isHeld)) {
         isFreezeToggledOff = !isFreezeToggledOff;
         Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_NEW_RECORD, 0);

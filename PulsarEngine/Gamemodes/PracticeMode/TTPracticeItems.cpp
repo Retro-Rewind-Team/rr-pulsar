@@ -37,10 +37,21 @@ static bool IsItemUsePressed(Item::Player &player) {
     return (holder.inputStates[0].buttonActions & ~holder.inputStates[1].buttonActions & INPUT_ITEM_USE) != 0;
 }
 
-// Wii Wheel/Nunchuck: D-pad left/right. Classic/GCN: right stick left/right, once per flick
+static s8 GetWiiWheelDirection(PlayerState &state, u16 buttons) {
+    const bool isHeld = (buttons & WHEEL_PRACTICE_BUTTON) != 0;
+    const bool isTap = !isHeld && state.itemTimer != 0 && state.itemTimer < RESPAWN_HOLD_FRAMES;
+    UpdateHoldTimer(state.itemTimer, isHeld);
+    return isTap ? 1 : 0;
+}
+
+// Wii Wheel: tap minus. Nunchuck: D-pad left/right. Classic/GCN: right stick left/right, once per flick
 static s8 GetWheelDirection(Item::Player &player) {
     PlayerState &state = playerStates[player.hudSlotId];
     Input::ControllerHolder &holder = player.GetControllerHolder();
+    if (holder.curController != nullptr && holder.curController->GetType() == WHEEL) {
+        state.stickDirection = 0;
+        return GetWiiWheelDirection(state, holder.uiinputStates[0].rawButtons);
+    }
     if (holder.curController != nullptr && holder.curController->GetType() == NUNCHUCK) {
         state.stickDirection = 0;
         const u16 pressed = holder.uiinputStates[0].rawButtons & ~holder.uiinputStates[1].rawButtons;
