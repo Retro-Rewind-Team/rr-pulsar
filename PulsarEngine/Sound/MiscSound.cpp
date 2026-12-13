@@ -22,6 +22,8 @@ const char wifilobbyMusicFile[] = "/sound/strm/wifi_lobby_bg.brstm";
 const char wifiMusicFile[] = "/sound/strm/wifi_globe_bg.brstm";
 const char offlineMusicFile[] = "/sound/strm/offline_bg.brstm";
 const char titleMusicFile[] = "/sound/strm/title_bg.brstm";
+const char starMusicFile[] = "/sound/strm/star_bg.brstm";
+const char megaMusicFile[] = "/sound/strm/mega_bg.brstm";
 
 static bool IsOnlineRaceSection(SectionId sectionId) {
     switch (sectionId) {

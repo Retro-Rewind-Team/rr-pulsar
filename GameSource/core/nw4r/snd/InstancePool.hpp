@@ -16,7 +16,12 @@ public:
 };
 
 template <typename T>
-class MemoryPool : private detail::PoolImpl {};
+class MemoryPool : private detail::PoolImpl {
+public:
+    bool IsEmpty() const {
+        return this->next == nullptr;
+    }
+};
 
 template <typename T>
 class InstancePool : private detail::PoolImpl {};

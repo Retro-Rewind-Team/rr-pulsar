@@ -14,6 +14,8 @@ extern const char wifilobbyMusicFile[];
 extern const char wifiMusicFile[];
 extern const char offlineMusicFile[];
 extern const char titleMusicFile[];
+extern const char starMusicFile[];
+extern const char megaMusicFile[];
 
 // Returns true when the player is in an online lobby/voting section
 // (i.e. connected to a room), as opposed to the initial wifi menu screens.

@@ -118,6 +118,7 @@ public:
     bool detail_ReadFileInfo(SoundArchive::FileId fileId, SoundArchive::FileInfo *info) const;  // 8009ff0
     bool detail_ReadFilePos(SoundArchive::FileId fileId, u32 index, SoundArchive::FilePos *info) const;  // 8009e000
     u32 ConvertLabelStringToId(const void *stringTree, const char *str) const;  // 8009f740
+    ut::FileStream *detail_OpenFileStream(FileId fileId, void *buffer, int size) const;  // 8009e010
     ut::FileStream *detail_OpenFileWaveDataStream(FileId fileId, void *buffer, int size) const;  // 8009e240
 
     detail::SoundArchiveFileReader *fileReader;

@@ -3,6 +3,9 @@
 #include <MarioKartWii/Audio/RaceMgr.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
+#include <core/nw4r/snd/SoundThread.hpp>
+#include <core/nw4r/snd/Voice.hpp>
+#include <core/rvl/OS/OS.hpp>
 #include <Sound/MiscSound.hpp>
 #include <IO/Patches.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -13,9 +16,102 @@ namespace Pulsar {
 namespace Sound {
 
 static char pulPath[0x100];
+static const char *itemMusicPath;
+static u32 itemMusicLength;
 
 u16 GetCheckpointMusicIndex();
 bool IsCheckpointFinalLap();
+
+static snd::SoundArchive::SoundType GetItemMusicType(const snd::SoundArchive &archive, u32 soundId) {
+    return itemMusicPath != nullptr ? snd::SoundArchive::SOUND_TYPE_STRM : archive.GetSoundType(soundId);
+}
+kmCall(0x800a1a3c, GetItemMusicType);
+kmCall(0x800a1fa8, GetItemMusicType);
+
+static bool ReadItemMusicStreamInfo(const snd::SoundArchive &archive, u32 soundId, snd::SoundArchive::StrmSoundInfo &info) {
+    return archive.detail_ReadStrmSoundInfo(itemMusicPath != nullptr ? SOUND_ID_MC : soundId, &info);
+}
+kmCall(0x800a2078, ReadItemMusicStreamInfo);
+
+static nw4r::ut::FileStream *OpenItemMusicStream(const snd::SoundArchive &archive, u32 fileId, void *buffer, int size) {
+    if (itemMusicPath != nullptr)
+        return archive.OpenExtStream(buffer, size, itemMusicPath, 0, itemMusicLength);
+    return archive.detail_OpenFileStream(fileId, buffer, size);
+}
+kmCall(0x800a26c8, OpenItemMusicStream);
+
+static bool ReserveItemMusicStreams(const snd::SoundArchive &archive, snd::SoundArchive::SoundArchivePlayerInfo &info) {
+    const bool read = archive.ReadSoundArchivePlayerInfo(&info);
+    const Audio::Manager *manager = Audio::Manager::sInstance;
+    if (read && manager != nullptr && &archive == &manager->EGG::ArcPlayer::dvdSoundArchive && info.strmSoundCount < 4)
+        info.strmSoundCount = 4;
+    return read;
+}
+kmCall(0x800a0c0c, ReserveItemMusicStreams);
+kmCall(0x800a0dc8, ReserveItemMusicStreams);
+
+static bool AllocItemMusicVoices(snd::detail::StrmPlayer &player, int voiceOutCount) {
+    const bool allocated = player.AllocVoices(voiceOutCount);
+    // Stream refill follows the first voice output, so all outputs must stay in sync.
+    if (allocated && voiceOutCount == 1 && (player.id == SOUND_ID_STAR || player.id == SOUND_ID_MEGA)) {
+        const int level = OS::DisableInterrupts();
+        for (u32 i = 0; i < player.trackCount; ++i) {
+            snd::detail::Voice *voice = player.tracks[i].voice;
+            if (voice != nullptr)
+                voice->voiceOutParamPitchDisableFlag = false;
+        }
+        OS::RestoreInterrupts(level);
+    }
+    return allocated;
+}
+kmCall(0x800a5f08, AllocItemMusicVoices);
+
+static snd::SoundStartable::StartResult HoldItemMusic(snd::SoundStartable &startable, snd::SoundHandle &handle, u32 soundId) {
+    if (soundId != SOUND_ID_STAR && soundId != SOUND_ID_MEGA)
+        return startable.detail_HoldSound(&handle, soundId, nullptr);
+
+    snd::SoundArchivePlayer &player = *Audio::Manager::sInstance->soundArchivePlayer;
+    OS::Mutex &mutex = snd::detail::SoundThread::GetInstance().mutex;
+    OS::LockMutex(&mutex);
+
+    snd::SoundStartable::StartResult result = snd::SoundStartable::START_ERR_USER;
+    const char *path = soundId == SOUND_ID_STAR ? starMusicFile : megaMusicFile;
+    DVD::FileInfo file;
+    if ((handle.basicSound == nullptr || handle.basicSound->soundId != soundId) && DVD::Open(path, &file)) {
+        DVD::Close(&file);
+
+        const snd::SoundArchive &archive = *player.soundArchive;
+        snd::SoundArchive::SoundInfo itemInfo;
+        snd::SoundArchive::StrmSoundInfo streamInfo;
+        if (file.length != 0 && archive.ReadSoundInfo(soundId, &itemInfo) && archive.detail_ReadStrmSoundInfo(SOUND_ID_MC, &streamInfo)) {
+            if (handle.basicSound != nullptr)
+                handle.basicSound->Stop(0);
+
+            const snd::detail::StrmBufferPool &buffers = player.strmBufferPool;
+            const snd::SoundPlayer &itemPlayer = player.soundPlayerArray[itemInfo.playerId];
+            if (itemPlayer.soundList.GetSize() < itemPlayer.playableCount && !player.strmSoundInstanceManager.pool.IsEmpty()
+              && buffers.blockCount - buffers.allocCount >= streamInfo.allocChannelCount) {
+                snd::SoundStartable::StartInfo startInfo;
+                if (&startable == &player) {
+                    startInfo.enableFlag = snd::SoundStartable::StartInfo::ENABLE_PLAYER_PRIORITY;
+                    startInfo.playerPriority = 1;
+                }
+                // Keep the item ID so the kart actor still finds and positions the sound.
+                itemMusicPath = path;
+                itemMusicLength = file.length;
+                result = startable.detail_HoldSound(&handle, soundId, &startInfo);
+                itemMusicPath = nullptr;
+            }
+        }
+    }
+
+    if (result != snd::SoundStartable::START_SUCCESS)
+        result = startable.detail_HoldSound(&handle, soundId, nullptr);
+    OS::UnlockMutex(&mutex);
+    return result;
+}
+kmCall(0x807082ac, HoldItemMusic);
+kmCall(0x807177b8, HoldItemMusic);
 
 static bool ResolveKCMenuMusicPath(const SectionId section, const char *&extFilePath) {
     if (section >= SECTION_MAIN_MENU_FROM_BOOT && section <= SECTION_MAIN_MENU_FROM_LICENSE) {
