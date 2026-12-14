@@ -28,6 +28,7 @@ static const u8 RESPONSE_BIT = 0x80;
 static const u8 OPCODE_MASK = 0x7f;
 static const u8 PROTOCOL_UDP = 17;
 static const u32 RESULT_SUCCESS = 0;
+static const u32 RESULT_UNSUPPORTED_VERSION = 1;
 static const u32 VERSION_AND_OPCODE_SIZE = 2;
 static const u32 PCP_MAX_MESSAGE_SIZE = 1100;
 static const u32 NONCE_SIZE = 12;
@@ -496,6 +497,12 @@ static void HandleNatPmp(u64 now, u32 size, bool waiting) {
 }
 
 static void Handle(u64 now, u32 size) {
+    const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING;
+    if (mapping.protocol == PROTOCOL_PCP && size >= sizeof(NatPmpResponseHeader) && received.natPmp.version == NATPMP_VERSION && received.natPmp.result == RESULT_UNSUPPORTED_VERSION) {
+        if (waiting)
+            SwitchToNatPmp(now);
+        return;
+    }
     if (size < VERSION_AND_OPCODE_SIZE || (received.raw[1] & RESPONSE_BIT) == 0)
         return;
     const bool announce = received.raw[1] == RESPONSE_BIT && (received.raw[0] == PCP_VERSION || received.raw[0] == NATPMP_VERSION);
@@ -503,13 +510,8 @@ static void Handle(u64 now, u32 size) {
         RetrySoon(now);
     if (mapping.state == STATE_FAILED)
         return;
-    const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING;
     if (!waiting && mapping.state != STATE_MAPPED)
         return;
-    if (waiting && mapping.protocol == PROTOCOL_PCP && received.natPmp.version == NATPMP_VERSION && received.natPmp.opcode == (RESPONSE_BIT | PCP_OPCODE_MAP)) {
-        SwitchToNatPmp(now);
-        return;
-    }
     if (mapping.protocol == PROTOCOL_PCP)
         HandlePcp(now, size, waiting);
     else
