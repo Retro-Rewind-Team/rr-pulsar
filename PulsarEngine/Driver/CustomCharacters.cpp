@@ -1,5 +1,7 @@
 #include <Driver/CustomCharacters.hpp>
+#include <Driver/HoloCharacters.hpp>
 #include <IO/Patches.hpp>
+#include <IO/RRCharacter.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <Settings/Settings.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
@@ -40,6 +42,9 @@ static u32 authorTextBmgIds[4];
 static MenuDriverModel *customModels[4];
 static EGG::ExpHeap *customHeaps[4];
 static ToadetteHair *customHair[4];
+static u8 menuKartCharacters[4];
+static u8 menuKartSlots[4];
+static DriverLoad driverLoads[4];
 
 void CreateCharacterTable() {
     char path[0x80];
@@ -54,7 +59,8 @@ void CreateCharacterTable() {
             characterTables[character][slot] = IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) >= 0;
         }
         for (u32 player = 0; player < 4; ++player) {
-            if (!characterTables[character][selectedSlots[player][character]])
+            const u32 slot = selectedSlots[player][character] & ~HOLO_SLOT_FLAG;
+            if (slot > MAX_CUSTOM_CHARACTER_SLOTS || !characterTables[character][slot])
                 selectedSlots[player][character] = 0;
         }
     }
@@ -68,7 +74,12 @@ static s32 LoadKartArchive(char *path, u32 size, const char *format, const char 
         ++character;
     }
 
-    const u32 slot = character < CHARACTER_COUNT && !Restrictions::IsCharacterRestrictionConfigActive() && !Restrictions::IsVehicleRestrictionConfigActive() ? selectedSlots[player][character] : 0;
+    const u32 selected = character < CHARACTER_COUNT && !Restrictions::IsCharacterRestrictionConfigActive() && !Restrictions::IsVehicleRestrictionConfigActive() ? selectedSlots[player][character] : 0;
+    const u32 slot = selected & ~HOLO_SLOT_FLAG;
+    if (player < 4) {
+        menuKartCharacters[player] = character;
+        menuKartSlots[player] = selected;
+    }
     const char *battleSuffix = strstr(format, "_BT") != nullptr ? "_BT" : "";
     if (slot != 0) {
         char archivePath[0x80];
@@ -94,7 +105,32 @@ kmWrite32(0x80541f9c, 0x7fc7f378);  // mr r7, r30
 kmWrite32(0x8054213c, 0x7fc7f378);  // mr r7, r30
 kmWrite32(0x8054217c, 0x7fc7f378);  // mr r7, r30
 
+static bool RecolorMenuKartArchive(const ArchivesHolder *archive) {
+    if (!archive->HasArchives())
+        return false;
+    ArchiveMgr *manager = ArchiveMgr::sInstance;
+    const u32 player = archive - manager->kartModelsHolders;
+    if (player >= 4 || (menuKartSlots[player] & HOLO_SLOT_FLAG) == 0)
+        return true;
+    static const char *const teamSuffixes[] = {"", "_blue", "_red"};
+    for (u32 kart = STANDARD_KART_S; kart <= PHANTOM; ++kart) {
+        for (u32 team = 0; team < sizeof(teamSuffixes) / sizeof(teamSuffixes[0]); ++team) {
+            char name[0x40];
+            snprintf(name, sizeof(name), "%s%s.brres", ArchiveMgr::GetKartArchivePrefix(static_cast<KartId>(kart)), teamSuffixes[team]);
+            void *model = manager->GetKartArchiveFile(player, name);
+            if (model != nullptr)
+                RecolorHoloModel(model, menuKartCharacters[player], menuKartSlots[player] & ~HOLO_SLOT_FLAG, manager->allkartsModelsLoaders[player].dumpHeap);
+        }
+    }
+    return true;
+}
+kmCall(0x80541ffc, RecolorMenuKartArchive);
+
 static void UnloadDriverBRRES(u32 player) {
+    if (driverLoads[player].state != DRIVER_LOAD_IDLE) {
+        driverLoads[player].hasRequest = true;
+        driverLoads[player].requestCharacter = CHARACTER_COUNT;
+    }
     if (customModels[player] == nullptr)
         return;
 
@@ -129,31 +165,7 @@ static void UnloadDriverBRRES(u32 player) {
     customHeaps[player] = nullptr;
 }
 
-bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
-    if (Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
-        slot = 0;
-    const u32 character = static_cast<u32>(characterId);
-    if (character >= CHARACTER_COUNT || slot > MAX_CUSTOM_CHARACTER_SLOTS || !characterTables[character][slot])
-        return false;
-    if (customModels[player] != nullptr && customModels[player]->id == character && loadedSlots[player] == slot)
-        return true;
-
-    UnloadDriverBRRES(player);
-    if (slot == 0 && SectionMgr::sInstance->sectionParams->localPlayerCount == 1)
-        return true;
-
-    char path[0x80];
-    u32 fileSize = 0;
-    if (slot != 0) {
-        snprintf(path, sizeof(path), "/Scene/Model/Driver/%s-%u.brres", ArchiveMgr::GetKartArchivePostfix(characterId), slot);
-        const s32 entryNum = IOOverrides::ConvertPathToEntryNumWithLooseOverride(path);
-        DVD::FileInfo fileInfo = {};
-        if (entryNum < 0 || !DVD::FastOpen(entryNum, &fileInfo))
-            return false;
-        fileSize = fileInfo.length;
-        DVD::Close(&fileInfo);
-    }
-
+static EGG::ExpHeap *CreateDriverHeap(u32 fileSize) {
     GameScene *scene = const_cast<GameScene *>(GameScene::GetCurrent());
     // GameScene locks its dynamic heaps after setup, so briefly allow this child heap allocation.
     EGG::Heap *parentHeap = scene->structsHeaps.heaps[0];
@@ -163,9 +175,11 @@ bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
     parentHeap->dameFlag &= ~1;
     EGG::ExpHeap *heap = EGG::ExpHeap::Create(fileSize + 0xe1000, parentHeap, 0);
     parentHeap->dameFlag = heapFlags;
-    if (heap == nullptr)
-        return false;
+    return heap;
+}
 
+static bool BindDriverModel(u8 player, CharacterId characterId, u32 slot, EGG::ExpHeap *heap, void *data, const char *path) {
+    const u32 character = static_cast<u32>(characterId);
     EGG::Allocator *allocator = new (heap) EGG::Allocator(heap, 0x20);
     ScnMgr *scnMgr = ScnMgr::sInstance[0];
     EGG::Heap *oldHeap = scnMgr->curHeap;
@@ -183,8 +197,8 @@ bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
         // BindDriverBRRES also resolves the stock menu versions of Peach, Daisy and Rosalina.
         bound = brresHandle.BindDriverBRRES(characterId);
     } else {
-        brresHandle.menuModelBRRES.data = static_cast<g3d::ResFileData *>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, nullptr));
-        bound = brresHandle.menuModelBRRES.data != nullptr;
+        brresHandle.menuModelBRRES.data = static_cast<g3d::ResFileData *>(data);
+        bound = data != nullptr;
         if (bound)
             ModelDirector::BindBRRESImpl(brresHandle.menuModelBRRES, path, nullptr, 0);
     }
@@ -218,13 +232,93 @@ bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
     if (customHair[player] != nullptr)
         customHair[player]->Update(scnMgr->curScnRootIdx);
     heap->adjust();
+    MenuDriverModelMgr *manager = MenuModelMgr::sInstance->driverModels;
+    if (manager->players[player].id == characterId)
+        manager->players[player].playerModel = driverModel;
     return true;
+}
+
+static void LoadDriverInBackground(u32 player) {
+    DriverLoad &load = driverLoads[player];
+    load.data = EGG::DvdRipper::LoadToMainRAM(load.path, nullptr, load.heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, nullptr);
+    const u32 base = load.slot & ~HOLO_SLOT_FLAG;
+    if (load.data != nullptr && load.slot != base) {
+        ChooseHoloColors(load.character, base, load.data, load.heap);
+        RecolorHoloModel(load.data, load.character, base, load.heap);
+    }
+    load.state = DRIVER_LOAD_READY;
+}
+
+bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
+    if (Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
+        slot = 0;
+    const u32 character = static_cast<u32>(characterId);
+    const u32 base = slot & ~HOLO_SLOT_FLAG;
+    if (character >= CHARACTER_COUNT || base > MAX_CUSTOM_CHARACTER_SLOTS || !characterTables[character][base])
+        return false;
+    if (customModels[player] != nullptr && customModels[player]->id == character && loadedSlots[player] == slot)
+        return true;
+    DriverLoad &load = driverLoads[player];
+    if (load.state != DRIVER_LOAD_IDLE) {
+        load.hasRequest = load.character != character || load.slot != slot;
+        load.requestCharacter = character;
+        load.requestSlot = slot;
+        return true;
+    }
+
+    UnloadDriverBRRES(player);
+    if (slot == 0 && SectionMgr::sInstance->sectionParams->localPlayerCount == 1)
+        return true;
+    if (slot == 0) {
+        EGG::ExpHeap *heap = CreateDriverHeap(0);
+        return heap != nullptr && BindDriverModel(player, characterId, 0, heap, nullptr, nullptr);
+    }
+
+    snprintf(load.path, sizeof(load.path), "/Scene/Model/Driver/%s-%u.brres", ArchiveMgr::GetKartArchivePostfix(characterId), base);
+    const s32 entryNum = IOOverrides::ConvertPathToEntryNumWithLooseOverride(load.path);
+    DVD::FileInfo fileInfo = {};
+    if (entryNum < 0 || !DVD::FastOpen(entryNum, &fileInfo))
+        return false;
+    const u32 fileSize = fileInfo.length;
+    DVD::Close(&fileInfo);
+    load.heap = CreateDriverHeap(fileSize);
+    if (load.heap == nullptr)
+        return false;
+    load.character = character;
+    load.slot = slot;
+    load.hasRequest = false;
+    load.state = DRIVER_LOAD_RUNNING;
+    if (!ArchiveMgr::sInstance->RequestTask(reinterpret_cast<EGG::TaskThread::TaskFunction>(LoadDriverInBackground), reinterpret_cast<void *>(player), 0)) {
+        load.state = DRIVER_LOAD_IDLE;
+        load.heap->destroy();
+        return false;
+    }
+    return true;
+}
+
+static void FinishDriverLoads() {
+    for (u32 player = 0; player < 4; ++player) {
+        DriverLoad &load = driverLoads[player];
+        if (load.state != DRIVER_LOAD_READY)
+            continue;
+        load.state = DRIVER_LOAD_IDLE;
+        if (load.hasRequest) {
+            load.hasRequest = false;
+            load.heap->destroy();
+            if (load.requestCharacter < CHARACTER_COUNT && !LoadDriverBRRES(player, static_cast<CharacterId>(load.requestCharacter), load.requestSlot))
+                selectedSlots[player][load.requestCharacter] = 0;
+            continue;
+        }
+        if (!BindDriverModel(player, static_cast<CharacterId>(load.character), load.slot, load.heap, load.data, load.path))
+            selectedSlots[player][load.character] = 0;
+    }
 }
 
 // Stock character buttons are exclusive; Miis already allow multiple players.
 kmWrite32(0x807e29fc, 0x39000000);  // li r8, 0
 
 static void UpdateDriverModels(MenuDriverModelMgr *manager) {
+    FinishDriverLoads();
     for (u32 player = 0; player < manager->playerCount; ++player) {
         if (customModels[player] != nullptr) {
             customModels[player]->Update();
@@ -271,6 +365,13 @@ static void DrawDriverModels(MenuDriverModelMgr *manager, u8 playerId) {
             customHair[player]->ToggleTransparent(false);
     }
     manager->Draw(playerId);
+    if (driverLoads[playerId].state != DRIVER_LOAD_IDLE) {
+        manager->players[playerId].playerModel->ToggleTransparent(false);
+        if (manager->bangs != nullptr)
+            manager->bangs->ToggleTransparent(false);
+        if (manager->secondBangs != nullptr)
+            manager->secondBangs->ToggleTransparent(false);
+    }
     if (manager->players[playerId].playerModel == customModels[playerId]) {
         // The stock renderer otherwise shows its second Toadette hair on any duplicate model.
         if (manager->secondBangs != nullptr)
@@ -360,14 +461,21 @@ static void PageAfterControlUpdate(Page *page) {
         if (characterSelectPage->controlsManipulatorManager.inaccessible || !characterSelectPage->controlsManipulatorManager.holders[player].info.enabled)
             continue;
 
-        u32 slot = selectedSlots[player][character];
-        for (u32 tries = 0; tries <= MAX_CUSTOM_CHARACTER_SLOTS; ++tries) {
-            if (direction < 0)
-                slot = slot == 0 ? MAX_CUSTOM_CHARACTER_SLOTS : slot - 1;
-            else
-                slot = slot == MAX_CUSTOM_CHARACTER_SLOTS ? 0 : slot + 1;
-            if (characterTables[character][slot])
-                break;
+        const u32 selected = selectedSlots[player][character];
+        u32 slot = selected & ~HOLO_SLOT_FLAG;
+        if (direction > 0 && slot == selected && RRCharacter::IsHoloUnlocked(character, slot)) {
+            slot |= HOLO_SLOT_FLAG;
+        } else if (direction > 0 || slot == selected) {
+            for (u32 tries = 0; tries <= MAX_CUSTOM_CHARACTER_SLOTS; ++tries) {
+                if (direction < 0)
+                    slot = slot == 0 ? MAX_CUSTOM_CHARACTER_SLOTS : slot - 1;
+                else
+                    slot = slot == MAX_CUSTOM_CHARACTER_SLOTS ? 0 : slot + 1;
+                if (characterTables[character][slot])
+                    break;
+            }
+            if (direction < 0 && RRCharacter::IsHoloUnlocked(character, slot))
+                slot |= HOLO_SLOT_FLAG;
         }
         if (slot == selectedSlots[player][character])
             continue;
@@ -377,9 +485,16 @@ static void PageAfterControlUpdate(Page *page) {
         else
             Audio::RSARPlayer::PlaySoundById(direction < 0 ? SOUND_ID_LEFT_ARROW_PRESS : SOUND_ID_RIGHT_ARROW_PRESS, 0, 0);
         if (player == 0) {
-            UI::SetCharacterSelectIcon(
-              characterSelectPage->ctrlMenuCharSelect.GetButtonDriver(static_cast<CharacterId>(character)), "chara_c_down", GetCharacterIconPaneName(static_cast<CharacterId>(character)));
+            driverLoads[0].refreshIcon = true;
+            driverLoads[0].iconCharacter = character;
         }
+    }
+
+    // The icon waits for the background driver load so both change together.
+    if (driverLoads[0].refreshIcon && driverLoads[0].state == DRIVER_LOAD_IDLE) {
+        const CharacterId iconCharacter = static_cast<CharacterId>(driverLoads[0].iconCharacter);
+        driverLoads[0].refreshIcon = false;
+        UI::SetCharacterSelectIcon(characterSelectPage->ctrlMenuCharSelect.GetButtonDriver(iconCharacter), "chara_c_down", GetCharacterIconPaneName(iconCharacter));
     }
 
     for (u32 player = 0; player < 4; ++player) {
@@ -402,7 +517,17 @@ static void PageAfterControlUpdate(Page *page) {
             selectedSlots[player][character] = 0;
         else if (customModels[player] != nullptr)
             manager->players[player].playerModel = customModels[player];
-        characterSelectPage->names[player].SetMessage(UI::GetCharacterNameBMGId(character, false, 12 + player));
+        const u32 nameBmgId = UI::GetCharacterNameBMGId(character, false, 12 + player);
+        if ((selectedSlots[player][character] & HOLO_SLOT_FLAG) == 0 || Restrictions::IsCharacterRestrictionConfigActive()) {
+            characterSelectPage->names[player].SetMessage(nameBmgId);
+            continue;
+        }
+        // Gold "*", colour reset, then the normal name passed as a message argument.
+        static const wchar_t holoName[] = {0x1a, 0x0800, 0x0001, HOLO_NAME_COLOR, L'*', 0x1a, 0x0800, 0x0001, 0x0000, 0x1a, 0x0802, 0x0011, 0x0000, 0};
+        Text::Info info;
+        info.bmgToPass[0] = nameBmgId;
+        info.strings[0] = const_cast<wchar_t *>(holoName);
+        characterSelectPage->names[player].SetMessage(UI::BMG_TEXT, &info);
     }
 
     for (u32 player = 0; player < 4; ++player) {
@@ -415,7 +540,7 @@ static void PageAfterControlUpdate(Page *page) {
             continue;
         }
         const u32 character = static_cast<u32>(characterSelectPage->models[player].curCharacter);
-        const u32 authorBmgId = character < CHARACTER_COUNT ? UI::GetCharacterAuthorBMGId(character, selectedSlots[player][character]) : 0;
+        const u32 authorBmgId = character < CHARACTER_COUNT ? UI::GetCharacterAuthorBMGId(character, selectedSlots[player][character] & ~HOLO_SLOT_FLAG) : 0;
         if (authorTextBmgIds[player] == authorBmgId)
             continue;
         author->isHidden = authorBmgId == 0 || !UI::SetCustomCharacterAuthorMessage(*author, authorBmgId);
@@ -478,7 +603,15 @@ kmCall(0x805f5918, RequestDriverModel);
 kmBranch(0x805f5704, RequestDriverModel);
 
 static void ResetScnMgr() {
-    for (u32 player = 0; player < 4; ++player) UnloadDriverBRRES(player);
+    ArchiveMgr::sInstance->ProcessRequestsAndShutdown();
+    for (u32 player = 0; player < 4; ++player) {
+        if (driverLoads[player].state == DRIVER_LOAD_READY)
+            driverLoads[player].heap->destroy();
+        driverLoads[player].state = DRIVER_LOAD_IDLE;
+        driverLoads[player].hasRequest = false;
+        driverLoads[player].refreshIcon = false;
+        UnloadDriverBRRES(player);
+    }
     ScnMgr::Reset();
 }
 kmCall(0x8051b118, ResetScnMgr);

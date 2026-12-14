@@ -37,6 +37,7 @@ class AsyncCourseArchiveLoader : public EGG::Disposer {  //+0x588
 size_assert(AsyncCourseArchiveLoader, 0x24);
 
 class AllkartArchivesLoader {
+public:
     enum State {
         ALLKARTARCHIVES_HASREQUEST,
         ALLKARTARCHIVES_ABOUTTOLOAD = 1,

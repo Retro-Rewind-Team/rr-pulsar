@@ -9,6 +9,7 @@
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/Scene/GameScene.hpp>
 #include <core/rvl/DWC/DWCAccount.hpp>
+#include <Driver/CustomCharacters.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 
@@ -408,7 +409,7 @@ void DiscordRichPresence(Section *_this) {
     CharacterId localCharId = CHARACTER_NONE;
     if (GetFirstLocalRacePlayer(localPlayerId, localCharId)) {
         charID = localCharId;
-        const u32 slot = Pulsar::Race::GetPlayerCustomCharacterSlot(localPlayerId, localCharId);
+        const u32 slot = Pulsar::Race::GetPlayerCustomCharacterSlot(localPlayerId, localCharId) & ~Pulsar::Driver::HOLO_SLOT_FLAG;
         SetCharacterSmallImage(localCharId, slot);
     } else {
         charID = CHARACTER_NONE;

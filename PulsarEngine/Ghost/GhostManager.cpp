@@ -233,7 +233,7 @@ bool Mgr::SaveGhost(const RKSYS::LicenseLdbEntry &entry, u32 ldbPosition, bool i
 
     const bool createdRkg = data.CreateRKG(buffer);
     if (createdRkg)
-        buffer.header.unknown_6 = Race::GetPlayerCustomCharacterSlot(0, Racedata::sInstance->racesScenario.players[0].characterId);
+        buffer.header.unknown_6 = Race::GetPlayerCustomCharacterSlot(0, Racedata::sInstance->racesScenario.players[0].characterId) & ~Driver::HOLO_SLOT_FLAG;
     if (createdRkg && buffer.CompressTo(this->rkg)) {
         if (this->cb != nullptr) {
             this->cb(buffer, IS_SAVING_GHOST, -1);

@@ -1,3 +1,4 @@
+#include <Driver/CustomCharacters.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
@@ -24,7 +25,7 @@ bool FindLooseSoundEffectPath(u32 fileId, const char *extension, char *path, u32
         if (playerId >= scenario.playerCount || playerId >= 12)
             continue;
         const CharacterId character = scenario.players[playerId].characterId;
-        const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, character);
+        const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, character) & ~Driver::HOLO_SLOT_FLAG;
         if (slot == 0)
             continue;
 
