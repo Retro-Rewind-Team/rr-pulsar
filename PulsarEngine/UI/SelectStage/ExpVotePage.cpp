@@ -1,4 +1,5 @@
 #include <UI/SelectStage/ExpVotePage.hpp>
+#include <Driver/HoloCharacters.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
@@ -7,6 +8,12 @@
 
 namespace Pulsar {
 namespace UI {
+
+void ExpVotePage::BeforeEntranceAnimations() {
+    const SectionParams *params = SectionMgr::sInstance->sectionParams;
+    for (u32 hud = 0; hud < params->localPlayerCount; ++hud) Driver::RollHolo(hud, params->combos[hud].selCharacter);
+    Pages::Vote::BeforeEntranceAnimations();
+}
 
 void ExpVotePage::BeforeControlUpdate() {
     if (this->currentState == STATE_ACTIVE && this->connectionState != 3) {

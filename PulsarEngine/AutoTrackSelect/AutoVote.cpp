@@ -2,6 +2,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <PulsarSystem.hpp>
 #include <AutoTrackSelect/AutoVote.hpp>
+#include <Driver/HoloCharacters.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <Network/PulSELECT.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -13,6 +14,8 @@ AutoVote::AutoVote() : readyDuration(0) {
 }
 
 void AutoVote::OnActivate() {
+    const SectionParams *params = SectionMgr::sInstance->sectionParams;
+    for (u32 hud = 0; hud < params->localPlayerCount; ++hud) Driver::RollHolo(hud, params->combos[hud].selCharacter);
     Pages::AutoEnding *msg = SectionMgr::sInstance->curSection->Get<Pages::AutoEnding>(PAGE_AUTO_ENDING2);
     msg->SetMessageWindowText(BMG_READY_TO_RACE, nullptr);
     this->AddPageLayer(PAGE_AUTO_ENDING2, 0);
