@@ -19,21 +19,6 @@
 namespace Pulsar {
 namespace UI {
 
-static Page *GetActiveOnlinePausePage(Section *section) {
-    if (section == nullptr)
-        return nullptr;
-
-    Page *pausePage = section->pages[PAGE_VS_RACE_PAUSE_MENU];
-    if (pausePage && pausePage->currentState != STATE_DEACTIVATED)
-        return pausePage;
-
-    pausePage = section->pages[PAGE_BATTLE_PAUSE_MENU];
-    if (pausePage && pausePage->currentState != STATE_DEACTIVATED)
-        return pausePage;
-
-    return nullptr;
-}
-
 // Allow pausing online in RaceHUD::initInputs
 kmWrite32(0x808567d4, 0x60000000);
 
@@ -132,33 +117,6 @@ static void OnOnlineQuitConfirm_DisconnectAndStopSound(void *sceneSoundManager) 
     reinterpret_cast<void (*)(void *)>(kmRuntimeAddr(0x80715ff0))(sceneSoundManager);
 }
 kmCall(0x8085a2d0, OnOnlineQuitConfirm_DisconnectAndStopSound);
-
-// The default quit-confirmation cancel path restores the previous page.
-// For online pause, cancel should dismiss the whole pause stack instead.
-static void CloseOnlineQuitConfirmation(Pages::RaceMenu *page, PageId nextPage) {
-    if (page && page->pageId == PAGE_QUIT_CONFIRMATION && (Racedata::sInstance != nullptr && IsOnlineMode(Racedata::sInstance->menusScenario.settings.gamemode))) {
-        Section *section = SectionMgr::sInstance ? SectionMgr::sInstance->curSection : 0;
-        Page *pausePage = GetActiveOnlinePausePage(section);
-
-        // Online quit confirmation should dismiss the full pause stack instead of resuming the pause page.
-        if (pausePage && pausePage != page && pausePage->currentState != STATE_DEACTIVATED) {
-            pausePage->EndStateAnimated(1, 0.0f);
-        }
-        page->SetNextPage(static_cast<PageId>(-1));
-
-        Pages::RacePauseMgr *pauseMgr = Pages::RacePauseMgr::sInstance;
-        if (pauseMgr)
-            pauseMgr->RequestUnpause();
-        else {
-            SetRaceHUDVisibility(true);
-            SetInputPaused(false);
-        }
-        return;
-    }
-
-    page->SetNextPage(nextPage);
-}
-kmCall(0x8085bbc8, CloseOnlineQuitConfirmation);
 
 void OnlineHUDVisibilityHook() {
     if (Racedata::sInstance != nullptr && IsOnlineMode(Racedata::sInstance->menusScenario.settings.gamemode)) {
