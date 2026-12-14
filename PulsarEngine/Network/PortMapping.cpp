@@ -165,6 +165,7 @@ struct Mapping {
     u32 nonceGateway;
     u32 localAddress;
     u16 internalPort;
+    u16 externalPort;
     u32 requestLifetime;
     u32 leaseMs;
     u32 renewals;
@@ -284,7 +285,7 @@ static void SendMap(u64 now) {
         memcpy(request.map.nonce, mapping.nonce, NONCE_SIZE);
         request.map.protocol = PROTOCOL_UDP;
         request.map.internalPort = mapping.internalPort;
-        request.map.externalPort = mapping.internalPort;
+        request.map.externalPort = mapping.externalPort;
         SetMappedAddress(request.map.externalAddress, 0);
         SendToGateway(&request, sizeof(request));
     } else {
@@ -293,7 +294,7 @@ static void SendMap(u64 now) {
         request.version = NATPMP_VERSION;
         request.opcode = NATPMP_OPCODE_MAP_UDP;
         request.internalPort = mapping.internalPort;
-        request.externalPort = mapping.requestLifetime == DELETE_LIFETIME ? 0 : mapping.internalPort;
+        request.externalPort = mapping.requestLifetime == DELETE_LIFETIME ? 0 : mapping.externalPort;
         request.lifetime = mapping.requestLifetime;
         SendToGateway(&request, sizeof(request));
     }
@@ -369,6 +370,8 @@ static u32 RetryDelay(u32 errorLifetime) {
 }
 
 static void Start(u64 now, u16 port) {
+    if (mapping.state == STATE_IDLE)
+        mapping.externalPort = port;
     mapping.internalPort = port;
     mapping.localAddress = SOGetHostID();
     mapping.gateway = FindGateway();
@@ -437,6 +440,7 @@ static void Mapped(u64 now, u32 lifetime, u16 externalPort) {
     }
     const u32 leaseSec = lifetime < REQUESTED_LIFETIME_SEC ? lifetime : REQUESTED_LIFETIME_SEC;
     mapping.state = STATE_MAPPED;
+    mapping.externalPort = externalPort;
     mapping.mappedAt = now;
     mapping.leaseMs = leaseSec * 1000;
     mapping.renewals = 0;
