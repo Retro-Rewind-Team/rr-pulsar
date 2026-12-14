@@ -46,13 +46,13 @@ static void ResetObjectFreeze() {
 }
 static SectionLoadHook ResetObjectFreezeOnSectionLoad(ResetObjectFreeze);
 
-// Wii Wheel/Nunchuck: hold minus. Classic/GCN: hold D-pad down
+// Wii Wheel/Nunchuck: hold minus. Classic/GCN: hold Y
 void UpdateObjectFreezeToggle(Item::Player &player) {
     Input::ControllerHolder &holder = player.GetControllerHolder();
     if (holder.curController == nullptr)
         return;
 
-    u16 toggleInput = PAD::PAD_BUTTON_DOWN;
+    u16 toggleInput = PAD::PAD_BUTTON_Y;
     u16 respawnInputs = 0;
     switch (holder.curController->GetType()) {
         case WHEEL:
@@ -63,7 +63,7 @@ void UpdateObjectFreezeToggle(Item::Player &player) {
             toggleInput = WPAD::WPAD_BUTTON_MINUS;
             break;
         case CLASSIC:
-            toggleInput = WPAD::WPAD_CL_BUTTON_DOWN;
+            toggleInput = WPAD::WPAD_CL_BUTTON_Y;
             break;
     }
     const u16 buttons = holder.inputStates[0].buttonRaw;
