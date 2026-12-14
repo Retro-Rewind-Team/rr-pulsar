@@ -31,6 +31,8 @@ static const u32 RESULT_SUCCESS = 0;
 static const u32 RESULT_UNSUPPORTED_VERSION = 1;
 static const u32 VERSION_AND_OPCODE_SIZE = 2;
 static const u32 PCP_MAX_MESSAGE_SIZE = 1100;
+static const u32 PCP_SIZE_MULTIPLE = 4;
+static const u32 RECEIVE_BUFFER_SIZE = PCP_MAX_MESSAGE_SIZE + 1;
 static const u32 NONCE_SIZE = 12;
 static const u32 REQUESTED_LIFETIME_SEC = 7200;
 static const u32 DELETE_LIFETIME = 0;
@@ -41,6 +43,7 @@ static const u32 NATPMP_FIRST_TIMEOUT_MS = 250;
 static const u32 NATPMP_MAX_SENDS = 9;
 static const u32 MIN_RETRY_SEC = 30;
 static const u32 MAX_RETRY_SEC = 300;
+static const u32 UNSUPPORTED_VERSION_RETRY_SEC = 1800;
 static const u32 RENEWAL_WINDOW_DIVISOR = 4;
 static const u32 MIN_RENEWAL_SPACING_SEC = 4;
 static const u32 EPOCH_SLACK_SEC = 2;
@@ -54,6 +57,13 @@ static const u32 ROUTE_FLAG_GATEWAY = 1;
 static const u32 ROUTE_TABLE_ENTRIES = 32;
 static const char NET_IP_TOP[] = "/dev/net/ip/top";
 static const IOS::IOCtlType IOCTLV_GET_INTERFACE_OPT = static_cast<IOS::IOCtlType>(0x1c);
+
+struct AddressRange {
+    u32 network;
+    u32 mask;
+};
+
+static const AddressRange PRIVATE_RANGES[] = {{0x0a000000, 0xff000000}, {0xac100000, 0xfff00000}, {0xc0a80000, 0xffff0000}};
 
 struct MappedAddress {
     u8 zeros[10];
@@ -137,7 +147,7 @@ struct NatPmpMapResponse {
 size_assert(NatPmpMapResponse, 0x10);
 
 union Response {
-    u8 raw[PCP_MAX_MESSAGE_SIZE];
+    u8 raw[RECEIVE_BUFFER_SIZE];
     PcpResponseHeader pcp;
     PcpMapResponse pcpMap;
     NatPmpResponseHeader natPmp;
@@ -285,7 +295,7 @@ static void SendMap(u64 now) {
         memcpy(request.map.nonce, mapping.nonce, NONCE_SIZE);
         request.map.protocol = PROTOCOL_UDP;
         request.map.internalPort = mapping.internalPort;
-        request.map.externalPort = mapping.externalPort;
+        request.map.externalPort = mapping.requestLifetime == DELETE_LIFETIME ? 0 : mapping.externalPort;
         SetMappedAddress(request.map.externalAddress, 0);
         SendToGateway(&request, sizeof(request));
     } else {
@@ -352,6 +362,11 @@ static u64 SoonAfter(u64 now) {
     return at < earliest ? earliest : at;
 }
 
+static void Remap(u64 now) {
+    mapping.state = STATE_FAILED;
+    mapping.retryAt = SoonAfter(now);
+}
+
 static void RetrySoon(u64 now) {
     const u64 earliest = mapping.sentAt + Seconds(MIN_RETRY_SEC);
     u64 retryAt = SoonAfter(now);
@@ -361,11 +376,11 @@ static void RetrySoon(u64 now) {
         mapping.retryAt = retryAt;
 }
 
-static u32 RetryDelay(u32 errorLifetime) {
+static u32 RetryDelay(u32 errorLifetime, u32 longest) {
     if (errorLifetime < MIN_RETRY_SEC)
         return MIN_RETRY_SEC;
-    if (errorLifetime > MAX_RETRY_SEC)
-        return MAX_RETRY_SEC;
+    if (errorLifetime > longest)
+        return longest;
     return errorLifetime;
 }
 
@@ -416,7 +431,7 @@ static void CheckEpoch(u64 now, u32 epoch) {
     mapping.lastEpoch = epoch;
     mapping.lastEpochAt = now;
     if (!valid && (mapping.state == STATE_MAPPED || mapping.state == STATE_RENEWING))
-        mapping.renewAt = SoonAfter(now);
+        Remap(now);
 }
 
 static bool ScheduleRenewal() {
@@ -449,16 +464,33 @@ static void Mapped(u64 now, u32 lifetime, u16 externalPort) {
         Fail(now, MAX_RETRY_SEC);
 }
 
+static bool IsPrivate(u32 address) {
+    for (u32 i = 0; i < sizeof(PRIVATE_RANGES) / sizeof(PRIVATE_RANGES[0]); ++i) {
+        if ((address & PRIVATE_RANGES[i].mask) == PRIVATE_RANGES[i].network)
+            return true;
+    }
+    return false;
+}
+
 static void SwitchToNatPmp(u64 now) {
     mapping.protocol = PROTOCOL_NATPMP;
     mapping.lastEpochAt = 0;
     Request(now, mapping.state, mapping.requestLifetime);
 }
 
+static bool PcpSizeValid(u32 size) {
+    return size >= sizeof(PcpResponseHeader) && size <= PCP_MAX_MESSAGE_SIZE && size % PCP_SIZE_MULTIPLE == 0;
+}
+
 static void HandlePcp(u64 now, u32 size, bool waiting) {
     const PcpResponseHeader &header = received.pcp;
-    if (size < sizeof(PcpResponseHeader) || header.version != PCP_VERSION)
+    if (!PcpSizeValid(size))
         return;
+    if (header.version != PCP_VERSION) {
+        if (waiting && header.result == RESULT_UNSUPPORTED_VERSION)
+            Fail(now, RetryDelay(header.lifetime, UNSUPPORTED_VERSION_RETRY_SEC));
+        return;
+    }
     const u8 opcode = header.opcode & OPCODE_MASK;
     if (opcode == PCP_OPCODE_ANNOUNCE) {
         CheckEpoch(now, header.epoch);
@@ -469,11 +501,12 @@ static void HandlePcp(u64 now, u32 size, bool waiting) {
         return;
     CheckEpoch(now, header.epoch);
     if (!waiting && (header.result != RESULT_SUCCESS || header.lifetime == 0)) {
-        mapping.renewAt = SoonAfter(now);
+        if (mapping.state == STATE_MAPPED)
+            Remap(now);
         return;
     }
     if (header.result != RESULT_SUCCESS) {
-        Fail(now, RetryDelay(header.lifetime));
+        Fail(now, RetryDelay(header.lifetime, MAX_RETRY_SEC));
         return;
     }
     Mapped(now, header.lifetime, map.externalPort);
@@ -503,19 +536,15 @@ static void HandleNatPmp(u64 now, u32 size, bool waiting) {
 static void Handle(u64 now, u32 size) {
     const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING;
     if (mapping.protocol == PROTOCOL_PCP && size >= sizeof(NatPmpResponseHeader) && received.natPmp.version == NATPMP_VERSION && received.natPmp.result == RESULT_UNSUPPORTED_VERSION) {
-        if (waiting)
+        if (waiting && IsPrivate(mapping.localAddress))
             SwitchToNatPmp(now);
         return;
     }
     if (size < VERSION_AND_OPCODE_SIZE || (received.raw[1] & RESPONSE_BIT) == 0)
         return;
-    const bool announce = received.raw[1] == RESPONSE_BIT && (received.raw[0] == PCP_VERSION || received.raw[0] == NATPMP_VERSION);
+    const bool announce = received.raw[1] == RESPONSE_BIT && ((received.raw[0] == PCP_VERSION && PcpSizeValid(size)) || received.raw[0] == NATPMP_VERSION);
     if (announce && (mapping.state == STATE_FAILED || mapping.state == STATE_REQUESTING))
         RetrySoon(now);
-    if (mapping.state == STATE_FAILED)
-        return;
-    if (!waiting && mapping.state != STATE_MAPPED)
-        return;
     if (mapping.protocol == PROTOCOL_PCP)
         HandlePcp(now, size, waiting);
     else
@@ -553,6 +582,10 @@ static void CheckTimeout(u64 now) {
 }
 
 static void Renew(u64 now) {
+    if (mapping.protocol == PROTOCOL_NATPMP) {
+        mapping.protocol = PROTOCOL_PCP;
+        mapping.lastEpochAt = 0;
+    }
     const u64 expiry = mapping.mappedAt + Milliseconds(mapping.leaseMs);
     if (now >= expiry) {
         Request(now, STATE_REQUESTING, REQUESTED_LIFETIME_SEC);
@@ -572,6 +605,7 @@ static void Release() {
 }
 
 static void Update() {
+    randomState = NextRandom() ^ static_cast<u32>(OS::GetTime());
     const DWC::FriendsMatchControl *control = DWC::FriendsMatchControl::sInstance;
     if (control == nullptr || control->gt2Socket == nullptr || control->gt2Socket->port == 0)
         return;
