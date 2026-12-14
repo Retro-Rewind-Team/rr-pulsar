@@ -307,7 +307,7 @@ static void LoadCharacterVoices() {
         if (character >= Driver::CHARACTER_COUNT)
             continue;
 
-        sPlayerVoiceSlots[playerId] = GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character));
+        sPlayerVoiceSlots[playerId] = GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character)) & ~Driver::HOLO_SLOT_FLAG;
         if (sPlayerVoiceSlots[playerId] == 0
           || !FindCustomVoiceSource(
             static_cast<CharacterId>(character), sPlayerVoiceSlots[playerId], sPlayerVoiceSources[playerId], sPlayerVoiceSourceSuffixes[playerId], sizeof(sPlayerVoiceSourceSuffixes[playerId]))) {
@@ -640,7 +640,7 @@ static bool PlayCustomMenuVoice(Audio::DriverSoundManager *manager, s32 type, s3
     using namespace nw4r::snd::detail;
     if (character < 0 || character >= Driver::CHARACTER_COUNT)
         return manager->PlayMenuVoice(type, static_cast<CharacterId>(character), hud);
-    const u32 slot = Driver::selectedSlots[hud][character];
+    const u32 slot = Driver::selectedSlots[hud][character] & ~Driver::HOLO_SLOT_FLAG;
     if (slot == 0)
         return manager->PlayMenuVoice(type, static_cast<CharacterId>(character), hud);
     Audio::Manager *audio = Audio::Manager::sInstance;

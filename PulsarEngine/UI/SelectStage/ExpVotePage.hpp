@@ -8,6 +8,7 @@ namespace Pulsar {
 namespace UI {
 
 class ExpVotePage : public Pages::Vote {
+    void BeforeEntranceAnimations() override;
     void BeforeControlUpdate() override;
 };
 

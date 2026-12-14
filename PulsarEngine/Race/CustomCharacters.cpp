@@ -1,4 +1,5 @@
 #include <Driver/CustomCharacters.hpp>
+#include <Driver/HoloCharacters.hpp>
 #include <IO/Patches.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <Network/FroomCPUs.hpp>
@@ -37,11 +38,13 @@ u32 GetPlayerCustomCharacterSlot(u32 playerId, CharacterId character, bool isAwa
     if (player.playerType != PLAYER_REAL_LOCAL && (scenario.localPlayerCount > 1 || Settings::Mgr::Get().GetSettingValue(Settings::SETTING_DISPLAYCUSTOMSKINS) == DISPLAYCUSTOMSKINS_DISABLED))
         return 0;
     const u32 slot = racePlayerSlots[playerId];
-    return slot <= Driver::MAX_CUSTOM_CHARACTER_SLOTS && Driver::characterTables[characterId][slot] ? slot : 0;
+    const u32 base = slot & ~Driver::HOLO_SLOT_FLAG;
+    return base <= Driver::MAX_CUSTOM_CHARACTER_SLOTS && Driver::characterTables[characterId][base] ? slot : 0;
 }
 
 void RandomizeCPUCharacterTables(const RacedataScenario &scenario) {
     Random random;
+    const GameMode mode = scenario.settings.gamemode;
     for (u32 player = 0; player < scenario.playerCount; ++player) {
         const RacedataPlayer &entry = scenario.players[player];
         const u32 character = static_cast<u32>(entry.characterId);
@@ -50,6 +53,8 @@ void RandomizeCPUCharacterTables(const RacedataScenario &scenario) {
         if (entry.playerType == PLAYER_REAL_ONLINE)
             continue;
         if (entry.playerType != PLAYER_CPU) {
+            if (entry.playerType == PLAYER_REAL_LOCAL && scenario.settings.gametype != GAMETYPE_REPLAY && (mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE || mode == MODE_BATTLE))
+                Driver::RollHolo(entry.hudSlotId, character);
             racePlayerSlots[player] = entry.playerType == PLAYER_REAL_LOCAL ? Driver::selectedSlots[entry.hudSlotId][character] : 0;
             continue;
         }
@@ -86,7 +91,7 @@ static s32 LoadCustomCharactersForPlayer(char *path, u32 size, const char *forma
     while (character < Driver::CHARACTER_COUNT && strcmp(characterName, ArchiveMgr::GetKartArchivePostfix(static_cast<CharacterId>(character))) != 0) {
         ++character;
     }
-    const u32 slot = character < Driver::CHARACTER_COUNT ? GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character)) : 0;
+    const u32 slot = character < Driver::CHARACTER_COUNT ? GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character)) & ~Driver::HOLO_SLOT_FLAG : 0;
     if (slot != 0) {
         char archivePath[0x80];
         snprintf(archivePath, sizeof(archivePath), "/Race/Kart/%s%s-%s-%u%s.szs", vehicleName, teamSuffix, characterName, slot, modeSuffix);
@@ -121,6 +126,34 @@ static s32 LoadCustomCharactersForRacePlayerHolder2(char *path, u32 size, const 
 }
 kmCall(0x80541048, LoadCustomCharactersForRacePlayerHolder2);
 
+static void *CopyHoloRaceModel(void *model, u8 player) {
+    if (model == nullptr || player >= 12)
+        return model;
+    const CharacterId character = Racedata::sInstance->racesScenario.players[player].characterId;
+    const u32 skin = GetPlayerCustomCharacterSlot(player, character);
+    if ((skin & Driver::HOLO_SLOT_FLAG) == 0)
+        return model;
+    // Race kart archives stay mounted across races and restarts, so never recolor the archive's own file.
+    const u32 size = static_cast<g3d::ResFileData *>(model)->fileHeader.fileSize;
+    void *copy = EGG::Heap::alloc(size, 0x20, ScnMgr::sInstance[0]->curHeap);
+    if (copy == nullptr)
+        return model;
+    memcpy(copy, model, size);
+    Driver::RecolorHoloModel(copy, character, skin & ~Driver::HOLO_SLOT_FLAG);
+    return copy;
+}
+
+static void *LoadRaceKartModel(const ArchiveMgr *manager, u8 player, const char *name, u32 *size) {
+    return CopyHoloRaceModel(manager->GetKartArchiveFile(player, name, size), player);
+}
+kmCall(0x80576dc8, LoadRaceKartModel);
+kmCall(0x80576ecc, LoadRaceKartModel);
+
+static void *LoadRaceKartModelHolder2(const ArchiveMgr *manager, u8 player, const char *name, u32 *size) {
+    return CopyHoloRaceModel(manager->GetKartArchiveFileHolder2(player, name, size), player);
+}
+kmCall(0x80576e2c, LoadRaceKartModelHolder2);
+
 static void BindAwardCharacterBRRES(g3d::ResFile &file, ArchiveSource source, const char *name) {
     register const CharacterId *character;
     register const Mii *mii;
@@ -134,12 +167,15 @@ static void BindAwardCharacterBRRES(g3d::ResFile &file, ArchiveSource source, co
             // Award models use spare character IDs for duplicates; r17 identifies their original player.
             if (mii != nullptr && mii != &scenario.players[player].mii)
                 continue;
-            const u32 slot = GetPlayerCustomCharacterSlot(player, *character, true);
+            const u32 skin = GetPlayerCustomCharacterSlot(player, *character, true);
+            const u32 slot = skin & ~Driver::HOLO_SLOT_FLAG;
             if (slot != 0) {
                 char path[0x80];
                 snprintf(path, sizeof(path), "/Scene/Model/Driver/%s-%u.brres", ArchiveMgr::GetKartArchivePostfix(*character), slot);
                 if (IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) >= 0) {
                     ModelDirector::RipAndBindBRRES(file, path, static_cast<EGG::ExpHeap *>(ScnMgr::sInstance[0]->curHeap), true);
+                    if (skin != slot)
+                        Driver::RecolorHoloModel(file.data, *character, slot);
                     return;
                 }
             }
@@ -227,7 +263,8 @@ static bool IsValidCharacterIcon(const TPLPalette *icon, u32 size) {
     return true;
 }
 
-void LoadCustomCharacterIcon(CharacterId character, u32 slot, nw4r::lyt::Pane *pane, nw4r::lyt::Pane *shadow0, nw4r::lyt::Pane *shadow1, bool minimap) {
+void LoadCustomCharacterIcon(CharacterId character, u32 skin, nw4r::lyt::Pane *pane, nw4r::lyt::Pane *shadow0, nw4r::lyt::Pane *shadow1, bool minimap) {
+    const u32 slot = skin & ~Driver::HOLO_SLOT_FLAG;
     if (static_cast<u32>(character) >= Driver::CHARACTER_COUNT || slot == 0)
         return;
 
@@ -248,6 +285,8 @@ void LoadCustomCharacterIcon(CharacterId character, u32 slot, nw4r::lyt::Pane *p
     heap->dameFlag = heapFlags;
     if (icon == nullptr)
         return;
+    if (skin != slot)
+        Driver::RecolorHoloIcon(icon, size, character, slot);
 
     // TPLBind relocates every descriptor in place without checking the file size.
     if (!IsValidCharacterIcon(icon, size)) {

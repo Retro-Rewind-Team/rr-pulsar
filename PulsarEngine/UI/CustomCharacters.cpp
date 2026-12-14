@@ -34,7 +34,7 @@ kmCall(0x807e2b38, SetCharacterSelectIcon);
 
 u32 GetCharacterNameBMGId(u32 character, bool useGenericMiiName, u32 playerId, bool isAward) {
     if (character < Driver::CHARACTER_COUNT && (playerId >= 12 || FroomCPUs::IsCPU(playerId) || !IsOnlineMode(Racedata::sInstance->racesScenario.settings.gamemode))) {
-        const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character), isAward);
+        const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, static_cast<CharacterId>(character), isAward) & ~Driver::HOLO_SLOT_FLAG;
         if (slot != 0) {
             const u32 customBmgId = (character << 16) | BMG_CUSTOM_CHARACTER_NAME_START | slot;
             const wchar_t *customName = GetCustomMsg(customBmgId);
