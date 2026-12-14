@@ -168,17 +168,14 @@ void OnlineHUDVisibilityHook() {
             if (SectionMgr::sInstance)
                 section = SectionMgr::sInstance->curSection;
             if (section) {
-                // If the player finishes while paused, the underlying race UI can transition/dispose.
-                // Force-close pause layers to prevent stale pages from being updated during section layer processing.
-                Page *vsPause = section->pages[PAGE_VS_RACE_PAUSE_MENU];
-                Page *btPause = section->pages[PAGE_BATTLE_PAUSE_MENU];
-                Page *quitConf = section->pages[PAGE_QUIT_CONFIRMATION];
-                if (vsPause && vsPause->currentState != STATE_DEACTIVATED)
-                    vsPause->EndState();
-                if (btPause && btPause->currentState != STATE_DEACTIVATED)
-                    btPause->EndState();
-                if (quitConf && quitConf->currentState != STATE_DEACTIVATED)
-                    quitConf->EndState();
+                const PageId pausePageIds[3] = {PAGE_VS_RACE_PAUSE_MENU, PAGE_BATTLE_PAUSE_MENU, PAGE_QUIT_CONFIRMATION};
+                for (int i = 0; i < 3; ++i) {
+                    Pages::RaceMenu *page = static_cast<Pages::RaceMenu *>(section->pages[pausePageIds[i]]);
+                    if (page && page->currentState != STATE_DEACTIVATED) {
+                        page->SetNextPage(static_cast<PageId>(-1));
+                        page->EndState();
+                    }
+                }
             }
 
             // Always release input pause at race finish and restore music volume
