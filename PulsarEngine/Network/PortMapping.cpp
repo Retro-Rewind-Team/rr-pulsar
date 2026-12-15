@@ -457,8 +457,10 @@ static bool ScheduleRenewal() {
 }
 
 static void Mapped(u64 now, u32 lifetime, u16 externalPort, const MappedAddress &externalAddress) {
-    if (lifetime == 0 || externalPort == 0) {
-        Fail(now, MAX_RETRY_SEC);
+    const bool answersDelete = lifetime == 0 || externalPort == 0;
+    if (answersDelete) {
+        if (mapping.state == STATE_RENEWING)
+            Fail(now, MAX_RETRY_SEC);
         return;
     }
     const u32 leaseSec = lifetime < REQUESTED_LIFETIME_SEC ? lifetime : REQUESTED_LIFETIME_SEC;
