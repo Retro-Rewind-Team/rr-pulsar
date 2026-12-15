@@ -50,7 +50,7 @@ static const u32 EPOCH_SLACK_SEC = 2;
 static const u32 EPOCH_MAX_BACKWARDS_SEC = 1;
 static const u32 PCP_EPOCH_DRIFT_DIVISOR = 16;
 static const u32 NATPMP_EPOCH_DRIFT_DIVISOR = 8;
-static const u32 EPOCH_CHECK_SEC = 60;
+static const u32 CHECK_SEC = 60;
 static const u32 POLL_MS = 1000;
 static const u32 MAX_READS_PER_POLL = 8;
 static const u32 REMAP_DELAY_MAX_MS = 5000;
@@ -338,7 +338,7 @@ static void SendMap(u64 now) {
     ++mapping.sends;
 }
 
-static void SendEpochCheck(u64 now) {
+static void SendEpochCheck() {
     if (mapping.protocol == PROTOCOL_PCP) {
         PcpRequestHeader request;
         memset(&request, 0, sizeof(request));
@@ -346,11 +346,10 @@ static void SendEpochCheck(u64 now) {
         request.opcode = PCP_OPCODE_ANNOUNCE;
         SetMappedAddress(request.clientAddress, SOGetHostID());
         SendToGateway(&request, sizeof(request));
-    } else {
+    } else if (mapping.state != STATE_RENEWING) {
         const NatPmpAddressRequest request = {NATPMP_VERSION, NATPMP_OPCODE_ADDRESS};
         SendToGateway(&request, sizeof(request));
     }
-    mapping.checkAt = now + Seconds(EPOCH_CHECK_SEC);
 }
 
 static void Request(u64 now, State state, u32 lifetime) {
@@ -368,12 +367,19 @@ static void Finish() {
 }
 
 static void Fail(u64 now, u32 retrySec) {
+    const u64 retryAt = now + Seconds(retrySec);
     if (mapping.state == STATE_DELETING) {
         Finish();
         return;
     }
+    if (mapping.state == STATE_RENEWING) {
+        mapping.state = STATE_MAPPED;
+        if (mapping.renewAt < retryAt)
+            mapping.renewAt = retryAt;
+        return;
+    }
     mapping.state = STATE_FAILED;
-    mapping.retryAt = now + Seconds(retrySec);
+    mapping.retryAt = retryAt;
 }
 
 static u64 SoonAfter(u64 now) {
@@ -404,25 +410,32 @@ static u32 RetryDelay(u32 errorLifetime, u32 longest) {
     return errorLifetime;
 }
 
+static bool NetworkChanged() {
+    const u32 gateway = FindGateway();
+    return SOGetHostID() != mapping.localAddress || (gateway != 0 && gateway != mapping.gateway);
+}
+
 static void Start(u64 now, u16 port) {
-    if (mapping.state == STATE_IDLE) {
-        mapping.externalPort = port;
-        mapping.externalAddress = NO_ADDRESS;
-    }
     mapping.internalPort = port;
     mapping.localAddress = SOGetHostID();
     mapping.gateway = FindGateway();
+    if (mapping.state == STATE_IDLE || (mapping.gateway != 0 && mapping.gateway != mapping.nonceGateway)) {
+        mapping.externalPort = port;
+        mapping.externalAddress = NO_ADDRESS;
+    }
+    mapping.state = STATE_REQUESTING;
     mapping.protocol = PROTOCOL_PCP;
     mapping.lastEpochAt = 0;
+    mapping.checkAt = now + Seconds(CHECK_SEC);
     if (mapping.gateway == 0 || mapping.localAddress == 0) {
         CloseSocket();
-        Fail(now, MAX_RETRY_SEC);
+        Fail(now, MIN_RETRY_SEC);
         return;
     }
     if (mapping.socket < 0)
         OpenSocket();
     if (mapping.socket < 0) {
-        Fail(now, MAX_RETRY_SEC);
+        Fail(now, MIN_RETRY_SEC);
         return;
     }
     if (mapping.nonceGateway != mapping.gateway)
@@ -447,14 +460,25 @@ static bool NatPmpEpochValid(u64 now, u32 epoch) {
     return epoch + EPOCH_SLACK_SEC >= expected;
 }
 
+static bool Held() {
+    return mapping.state == STATE_MAPPED || mapping.state == STATE_RENEWING;
+}
+
+static void AskAgain(u64 now) {
+    if (Held())
+        Remap(now);
+    else if (mapping.state == STATE_FAILED || mapping.state == STATE_REQUESTING)
+        RetrySoon(now);
+}
+
 static void CheckEpoch(u64 now, u32 epoch) {
     bool valid = true;
     if (mapping.lastEpochAt != 0)
         valid = mapping.protocol == PROTOCOL_PCP ? PcpEpochValid(now, epoch) : NatPmpEpochValid(now, epoch);
     mapping.lastEpoch = epoch;
     mapping.lastEpochAt = now;
-    if (!valid && (mapping.state == STATE_MAPPED || mapping.state == STATE_RENEWING))
-        Remap(now);
+    if (!valid)
+        AskAgain(now);
 }
 
 static bool ScheduleRenewal() {
@@ -472,12 +496,12 @@ static bool ScheduleRenewal() {
 }
 
 static void Mapped(u64 now, u32 lifetime, u16 externalPort, const MappedAddress &externalAddress) {
-    const bool answersDelete = lifetime == 0 || externalPort == 0;
-    if (answersDelete) {
-        if (mapping.state == STATE_RENEWING)
-            Fail(now, MAX_RETRY_SEC);
-        else if (mapping.state == STATE_DELETING)
+    const bool removed = lifetime == 0 || externalPort == 0;
+    if (removed) {
+        if (mapping.state == STATE_DELETING)
             Finish();
+        else if (Held())
+            Remap(now);
         return;
     }
     if (mapping.state == STATE_DELETING)
@@ -489,7 +513,7 @@ static void Mapped(u64 now, u32 lifetime, u16 externalPort, const MappedAddress 
     mapping.mappedAt = now;
     mapping.leaseMs = leaseSec * 1000;
     mapping.renewals = 0;
-    mapping.checkAt = now + Seconds(EPOCH_CHECK_SEC);
+    mapping.checkAt = now + Seconds(CHECK_SEC);
     if (!ScheduleRenewal())
         Fail(now, MAX_RETRY_SEC);
 }
@@ -530,11 +554,6 @@ static void HandlePcp(u64 now, u32 size, bool waiting) {
     if (opcode != PCP_OPCODE_MAP || size < sizeof(PcpMapResponse) || map.protocol != PROTOCOL_UDP || map.internalPort != mapping.internalPort || memcmp(map.nonce, mapping.nonce, NONCE_SIZE) != 0)
         return;
     CheckEpoch(now, header.epoch);
-    if (!waiting && (header.result != RESULT_SUCCESS || header.lifetime == 0)) {
-        if (mapping.state == STATE_MAPPED)
-            Remap(now);
-        return;
-    }
     if (header.result != RESULT_SUCCESS) {
         Fail(now, RetryDelay(header.lifetime, MAX_RETRY_SEC));
         return;
@@ -544,8 +563,13 @@ static void HandlePcp(u64 now, u32 size, bool waiting) {
 
 static void HandleNatPmp(u64 now, u32 size, bool waiting) {
     const NatPmpResponseHeader &header = received.natPmp;
-    if (size < sizeof(NatPmpResponseHeader) || header.version != NATPMP_VERSION)
+    if (size < sizeof(NatPmpResponseHeader))
         return;
+    if (header.version != NATPMP_VERSION) {
+        if (Held() && received.pcp.result == RESULT_UNSUPPORTED_VERSION)
+            Remap(now);
+        return;
+    }
     const u8 opcode = header.opcode & OPCODE_MASK;
     if (opcode == NATPMP_OPCODE_ADDRESS) {
         CheckEpoch(now, header.epoch);
@@ -566,15 +590,20 @@ static void HandleNatPmp(u64 now, u32 size, bool waiting) {
 static void Handle(u64 now, u32 size) {
     const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING || mapping.state == STATE_DELETING;
     if (mapping.protocol == PROTOCOL_PCP && size >= sizeof(NatPmpResponseHeader) && received.natPmp.version == NATPMP_VERSION && received.natPmp.result == RESULT_UNSUPPORTED_VERSION) {
-        if (waiting && IsPrivate(mapping.localAddress))
+        if (mapping.state == STATE_MAPPED)
+            Remap(now);
+        else if (waiting && IsPrivate(mapping.localAddress))
             SwitchToNatPmp(now);
+        else if (waiting)
+            Fail(now, UNSUPPORTED_VERSION_RETRY_SEC);
         return;
     }
     if (size < VERSION_AND_OPCODE_SIZE || (received.raw[1] & RESPONSE_BIT) == 0)
         return;
     const bool announce = received.raw[1] == RESPONSE_BIT && ((received.raw[0] == PCP_VERSION && PcpSizeValid(size)) || received.raw[0] == NATPMP_VERSION);
-    if (announce && (mapping.state == STATE_FAILED || mapping.state == STATE_REQUESTING))
-        RetrySoon(now);
+    const bool firstContact = mapping.lastEpochAt == 0;
+    if (announce && firstContact)
+        AskAgain(now);
     if (mapping.protocol == PROTOCOL_PCP)
         HandlePcp(now, size, waiting);
     else
@@ -582,8 +611,10 @@ static void Handle(u64 now, u32 size) {
 }
 
 static void Receive(u64 now) {
-    SOPollFD poll = {mapping.socket, SO_POLLRDNORM, 0};
-    for (u32 reads = 0; reads < MAX_READS_PER_POLL && mapping.socket >= 0 && SOPoll(&poll, 1, 0) > 0 && (poll.revents & SO_POLLRDNORM); ++reads) {
+    for (u32 reads = 0; reads < MAX_READS_PER_POLL && mapping.socket >= 0; ++reads) {
+        SOPollFD poll = {mapping.socket, SO_POLLRDNORM, 0};
+        if (SOPoll(&poll, 1, 0) <= 0 || (poll.revents & SO_POLLRDNORM) == 0)
+            return;
         SOSockAddrIn from;
         from.len = sizeof(from);
         const s32 size = SORecvFrom(mapping.socket, received.raw, sizeof(received.raw), 0, &from);
@@ -591,7 +622,6 @@ static void Receive(u64 now) {
             return;
         if (from.addr == mapping.gateway && from.port == SERVER_PORT)
             Handle(now, size);
-        poll.revents = 0;
     }
 }
 
@@ -603,7 +633,8 @@ static void Poll(u64 now) {
 }
 
 static void CheckTimeout(u64 now) {
-    if ((mapping.state != STATE_REQUESTING && mapping.state != STATE_DELETING) || now < mapping.retryAt)
+    const bool natPmpRenewal = mapping.state == STATE_RENEWING && mapping.protocol == PROTOCOL_NATPMP;
+    if ((mapping.state != STATE_REQUESTING && mapping.state != STATE_DELETING && !natPmpRenewal) || now < mapping.retryAt)
         return;
     if (mapping.protocol == PROTOCOL_PCP) {
         const u32 doubled = mapping.timeoutMs * 2;
@@ -673,9 +704,10 @@ static void Update() {
         Start(now, port);
         return;
     }
-    const bool held = mapping.state == STATE_MAPPED || mapping.state == STATE_RENEWING;
-    const bool sendDue = held ? now >= mapping.renewAt || now >= mapping.checkAt : now >= mapping.retryAt;
-    if (sendDue && SOGetHostID() != mapping.localAddress) {
+    const bool held = Held();
+    const bool checkDue = now >= mapping.checkAt;
+    const bool sendDue = now >= (held ? mapping.renewAt : mapping.retryAt);
+    if ((checkDue || sendDue) && NetworkChanged()) {
         Start(now, port);
         return;
     }
@@ -683,8 +715,11 @@ static void Update() {
         Renew(now);
         return;
     }
-    if (held && now >= mapping.checkAt)
-        SendEpochCheck(now);
+    if (checkDue) {
+        mapping.checkAt = now + Seconds(CHECK_SEC);
+        if (held)
+            SendEpochCheck();
+    }
     Poll(now);
     CheckTimeout(now);
 }
