@@ -296,7 +296,7 @@ static void SendMap(u64 now) {
         request.header.version = PCP_VERSION;
         request.header.opcode = PCP_OPCODE_MAP;
         request.header.lifetime = mapping.requestLifetime;
-        SetMappedAddress(request.header.clientAddress, mapping.localAddress);
+        SetMappedAddress(request.header.clientAddress, SOGetHostID());
         memcpy(request.map.nonce, mapping.nonce, NONCE_SIZE);
         request.map.protocol = PROTOCOL_UDP;
         request.map.internalPort = mapping.internalPort;
@@ -323,7 +323,7 @@ static void SendEpochCheck(u64 now) {
         memset(&request, 0, sizeof(request));
         request.version = PCP_VERSION;
         request.opcode = PCP_OPCODE_ANNOUNCE;
-        SetMappedAddress(request.clientAddress, mapping.localAddress);
+        SetMappedAddress(request.clientAddress, SOGetHostID());
         SendToGateway(&request, sizeof(request));
     } else {
         const NatPmpAddressRequest request = {NATPMP_VERSION, NATPMP_OPCODE_ADDRESS};
@@ -632,6 +632,11 @@ static void Update() {
         return;
     }
     const bool held = mapping.state == STATE_MAPPED || mapping.state == STATE_RENEWING;
+    const bool sendDue = held ? now >= mapping.renewAt || now >= mapping.checkAt : now >= mapping.retryAt;
+    if (sendDue && SOGetHostID() != mapping.localAddress) {
+        Start(now, port);
+        return;
+    }
     if (held && now >= mapping.renewAt) {
         Renew(now);
         return;
