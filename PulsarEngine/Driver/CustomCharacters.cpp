@@ -249,6 +249,20 @@ static void UpdateDriverModels(MenuDriverModelMgr *manager) {
 }
 kmCall(0x8059e4cc, UpdateDriverModels);
 
+// A failed Mii setup can leave an empty scene wrapper in either buffer.
+static void SetMenuMiiHeadVisible(ModelDirector *head, bool visible) {
+    for (u32 i = 0; i < 2; ++i) {
+        EGG::ScnMdlEx *model = head->scnMdlEx[i];
+        if (model == nullptr || model->scnObj == nullptr)
+            continue;
+        g3d::ScnObj *obj = model->scnObj;
+        obj->SetScnObjOption(g3d::ScnObj::OPTID_DISABLE_DRAW_OPA, !visible);
+        obj->SetScnObjOption(g3d::ScnObj::OPTID_DISABLE_DRAW_XLU, !visible);
+    }
+}
+kmCall(0x80830ac0, SetMenuMiiHeadVisible);
+kmCall(0x80830ba8, SetMenuMiiHeadVisible);
+
 static void DrawDriverModels(MenuDriverModelMgr *manager, u8 playerId) {
     for (u32 player = 0; player < manager->playerCount; ++player) {
         if (customModels[player] != nullptr)
