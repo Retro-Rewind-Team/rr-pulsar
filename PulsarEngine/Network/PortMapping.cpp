@@ -47,6 +47,7 @@ static const u32 UNSUPPORTED_VERSION_RETRY_SEC = 1800;
 static const u32 RENEWAL_WINDOW_DIVISOR = 4;
 static const u32 MIN_RENEWAL_SPACING_SEC = 4;
 static const u32 EPOCH_SLACK_SEC = 2;
+static const u32 EPOCH_MAX_BACKWARDS_SEC = 1;
 static const u32 PCP_EPOCH_DRIFT_DIVISOR = 16;
 static const u32 NATPMP_EPOCH_DRIFT_DIVISOR = 8;
 static const u32 EPOCH_CHECK_SEC = 60;
@@ -409,11 +410,12 @@ static void Start(u64 now, u16 port) {
 }
 
 static bool PcpEpochValid(u64 now, u32 epoch) {
-    if (epoch < mapping.lastEpoch)
-        return epoch + 1 >= mapping.lastEpoch;
+    const bool backwards = epoch < mapping.lastEpoch;
+    if (backwards && mapping.lastEpoch - epoch > EPOCH_MAX_BACKWARDS_SEC)
+        return false;
     const u32 clientDelta = OS::TicksToSeconds(now - mapping.lastEpochAt);
     const u32 serverDelta = epoch - mapping.lastEpoch;
-    const bool serverTooFast = clientDelta + EPOCH_SLACK_SEC < serverDelta - serverDelta / PCP_EPOCH_DRIFT_DIVISOR;
+    const bool serverTooFast = !backwards && clientDelta + EPOCH_SLACK_SEC < serverDelta - serverDelta / PCP_EPOCH_DRIFT_DIVISOR;
     const bool serverTooSlow = serverDelta + EPOCH_SLACK_SEC < clientDelta - clientDelta / PCP_EPOCH_DRIFT_DIVISOR;
     return !serverTooFast && !serverTooSlow;
 }
