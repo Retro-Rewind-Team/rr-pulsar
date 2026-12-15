@@ -285,9 +285,28 @@ static u32 FindGateway() {
     return 0;
 }
 
+static void CloseSocket() {
+    if (mapping.socket >= 0) {
+        SOClose(mapping.socket);
+        mapping.socket = -1;
+    }
+}
+
+static void OpenSocket() {
+    mapping.socket = SOSocket(SO_PF_INET, SO_SOCK_DGRAM, 0);
+    if (mapping.socket < 0)
+        return;
+    const SOSockAddrIn local = {sizeof(SOSockAddrIn), SO_PF_INET, CLIENT_PORT, 0};
+    SOBind(mapping.socket, &local);
+}
+
 static void SendToGateway(const void *message, u32 size) {
     const SOSockAddrIn to = {sizeof(SOSockAddrIn), SO_PF_INET, SERVER_PORT, mapping.gateway};
-    SOSendTo(mapping.socket, message, size, 0, &to);
+    if (SOSendTo(mapping.socket, message, size, 0, &to) < 0) {
+        CloseSocket();
+        OpenSocket();
+        SOSendTo(mapping.socket, message, size, 0, &to);
+    }
 }
 
 static void SendMap(u64 now) {
@@ -341,21 +360,6 @@ static void Request(u64 now, State state, u32 lifetime) {
     mapping.timeoutMs = mapping.protocol == PROTOCOL_PCP ? Jitter(PCP_FIRST_TIMEOUT_MS) : NATPMP_FIRST_TIMEOUT_MS;
     SendMap(now);
     mapping.retryAt = now + Milliseconds(mapping.timeoutMs);
-}
-
-static void CloseSocket() {
-    if (mapping.socket >= 0) {
-        SOClose(mapping.socket);
-        mapping.socket = -1;
-    }
-}
-
-static void OpenSocket() {
-    mapping.socket = SOSocket(SO_PF_INET, SO_SOCK_DGRAM, 0);
-    if (mapping.socket < 0)
-        return;
-    const SOSockAddrIn local = {sizeof(SOSockAddrIn), SO_PF_INET, CLIENT_PORT, 0};
-    SOBind(mapping.socket, &local);
 }
 
 static void Finish() {
