@@ -73,6 +73,8 @@ struct MappedAddress {
 };
 size_assert(MappedAddress, 0x10);
 
+static const MappedAddress NO_ADDRESS = {{0}, 0xffff, 0};
+
 struct PcpRequestHeader {
     u8 version;
     u8 opcode;
@@ -177,6 +179,7 @@ struct Mapping {
     u32 localAddress;
     u16 internalPort;
     u16 externalPort;
+    MappedAddress externalAddress;
     u32 requestLifetime;
     u32 leaseMs;
     u32 renewals;
@@ -286,6 +289,7 @@ static void SendToGateway(const void *message, u32 size) {
 }
 
 static void SendMap(u64 now) {
+    const bool deleting = mapping.requestLifetime == DELETE_LIFETIME;
     if (mapping.protocol == PROTOCOL_PCP) {
         PcpMapRequest request;
         memset(&request, 0, sizeof(request));
@@ -296,8 +300,8 @@ static void SendMap(u64 now) {
         memcpy(request.map.nonce, mapping.nonce, NONCE_SIZE);
         request.map.protocol = PROTOCOL_UDP;
         request.map.internalPort = mapping.internalPort;
-        request.map.externalPort = mapping.requestLifetime == DELETE_LIFETIME ? 0 : mapping.externalPort;
-        SetMappedAddress(request.map.externalAddress, 0);
+        request.map.externalPort = deleting ? 0 : mapping.externalPort;
+        request.map.externalAddress = deleting ? NO_ADDRESS : mapping.externalAddress;
         SendToGateway(&request, sizeof(request));
     } else {
         NatPmpMapRequest request;
@@ -305,7 +309,7 @@ static void SendMap(u64 now) {
         request.version = NATPMP_VERSION;
         request.opcode = NATPMP_OPCODE_MAP_UDP;
         request.internalPort = mapping.internalPort;
-        request.externalPort = mapping.requestLifetime == DELETE_LIFETIME ? 0 : mapping.externalPort;
+        request.externalPort = deleting ? 0 : mapping.externalPort;
         request.lifetime = mapping.requestLifetime;
         SendToGateway(&request, sizeof(request));
     }
@@ -386,8 +390,10 @@ static u32 RetryDelay(u32 errorLifetime, u32 longest) {
 }
 
 static void Start(u64 now, u16 port) {
-    if (mapping.state == STATE_IDLE)
+    if (mapping.state == STATE_IDLE) {
         mapping.externalPort = port;
+        mapping.externalAddress = NO_ADDRESS;
+    }
     mapping.internalPort = port;
     mapping.localAddress = SOGetHostID();
     mapping.gateway = FindGateway();
@@ -450,7 +456,7 @@ static bool ScheduleRenewal() {
     return true;
 }
 
-static void Mapped(u64 now, u32 lifetime, u16 externalPort) {
+static void Mapped(u64 now, u32 lifetime, u16 externalPort, const MappedAddress &externalAddress) {
     if (lifetime == 0 || externalPort == 0) {
         Fail(now, MAX_RETRY_SEC);
         return;
@@ -458,6 +464,7 @@ static void Mapped(u64 now, u32 lifetime, u16 externalPort) {
     const u32 leaseSec = lifetime < REQUESTED_LIFETIME_SEC ? lifetime : REQUESTED_LIFETIME_SEC;
     mapping.state = STATE_MAPPED;
     mapping.externalPort = externalPort;
+    mapping.externalAddress = externalAddress;
     mapping.mappedAt = now;
     mapping.leaseMs = leaseSec * 1000;
     mapping.renewals = 0;
@@ -511,7 +518,7 @@ static void HandlePcp(u64 now, u32 size, bool waiting) {
         Fail(now, RetryDelay(header.lifetime, MAX_RETRY_SEC));
         return;
     }
-    Mapped(now, header.lifetime, map.externalPort);
+    Mapped(now, header.lifetime, map.externalPort, map.externalAddress);
 }
 
 static void HandleNatPmp(u64 now, u32 size, bool waiting) {
@@ -532,7 +539,7 @@ static void HandleNatPmp(u64 now, u32 size, bool waiting) {
             Fail(now, MAX_RETRY_SEC);
         return;
     }
-    Mapped(now, map.lifetime, map.externalPort);
+    Mapped(now, map.lifetime, map.externalPort, NO_ADDRESS);
 }
 
 static void Handle(u64 now, u32 size) {
