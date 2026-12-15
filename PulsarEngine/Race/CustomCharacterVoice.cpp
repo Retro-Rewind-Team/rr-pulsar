@@ -286,6 +286,7 @@ static void ResetVoiceAssignments() {
     for (u32 character = 0; character < Driver::CHARACTER_COUNT; ++character) sAliasPlayers[character] = -1;
     sVoiceAssignmentsReady = false;
 }
+static SectionLoadHook ResetVoiceAssignmentsOnSectionLoadHook(ResetVoiceAssignments);
 
 static void LoadCharacterVoices() {
     ResetVoiceAssignments();
