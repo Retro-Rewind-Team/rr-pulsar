@@ -225,6 +225,10 @@ int GetOnlineBTPausePageId() {
     if (raceInfo && !raceInfo->IsAtLeastStage(RACESTAGE_RACE)) {
         return -1;
     }
+    const Section *section = SectionMgr::sInstance->curSection;
+    if (section && section->pages[PAGE_TT_PAUSE_MENU]) {
+        return PAGE_TT_PAUSE_MENU;
+    }
     return PAGE_BATTLE_PAUSE_MENU;
 }
 
