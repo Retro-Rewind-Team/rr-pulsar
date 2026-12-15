@@ -162,6 +162,7 @@ enum State {
     STATE_REQUESTING,
     STATE_MAPPED,
     STATE_RENEWING,
+    STATE_DELETING,
     STATE_FAILED
 };
 
@@ -191,6 +192,7 @@ struct Mapping {
     u64 mappedAt;
     u64 renewAt;
     u64 retryAt;
+    u64 deleteUntil;
     u64 checkAt;
     u64 pollAt;
     u8 nonce[NONCE_SIZE];
@@ -356,7 +358,16 @@ static void OpenSocket() {
     SOBind(mapping.socket, &local);
 }
 
+static void Finish() {
+    CloseSocket();
+    mapping.state = STATE_IDLE;
+}
+
 static void Fail(u64 now, u32 retrySec) {
+    if (mapping.state == STATE_DELETING) {
+        Finish();
+        return;
+    }
     mapping.state = STATE_FAILED;
     mapping.retryAt = now + Seconds(retrySec);
 }
@@ -461,8 +472,12 @@ static void Mapped(u64 now, u32 lifetime, u16 externalPort, const MappedAddress 
     if (answersDelete) {
         if (mapping.state == STATE_RENEWING)
             Fail(now, MAX_RETRY_SEC);
+        else if (mapping.state == STATE_DELETING)
+            Finish();
         return;
     }
+    if (mapping.state == STATE_DELETING)
+        return;
     const u32 leaseSec = lifetime < REQUESTED_LIFETIME_SEC ? lifetime : REQUESTED_LIFETIME_SEC;
     mapping.state = STATE_MAPPED;
     mapping.externalPort = externalPort;
@@ -545,7 +560,7 @@ static void HandleNatPmp(u64 now, u32 size, bool waiting) {
 }
 
 static void Handle(u64 now, u32 size) {
-    const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING;
+    const bool waiting = mapping.state == STATE_REQUESTING || mapping.state == STATE_RENEWING || mapping.state == STATE_DELETING;
     if (mapping.protocol == PROTOCOL_PCP && size >= sizeof(NatPmpResponseHeader) && received.natPmp.version == NATPMP_VERSION && received.natPmp.result == RESULT_UNSUPPORTED_VERSION) {
         if (waiting && IsPrivate(mapping.localAddress))
             SwitchToNatPmp(now);
@@ -576,8 +591,15 @@ static void Receive(u64 now) {
     }
 }
 
+static void Poll(u64 now) {
+    if (now - mapping.sentAt < Milliseconds(POLL_MS) || now >= mapping.pollAt) {
+        Receive(now);
+        mapping.pollAt = now + Milliseconds(POLL_MS);
+    }
+}
+
 static void CheckTimeout(u64 now) {
-    if (mapping.state != STATE_REQUESTING || now < mapping.retryAt)
+    if ((mapping.state != STATE_REQUESTING && mapping.state != STATE_DELETING) || now < mapping.retryAt)
         return;
     if (mapping.protocol == PROTOCOL_PCP) {
         const u32 doubled = mapping.timeoutMs * 2;
@@ -611,8 +633,20 @@ static void Renew(u64 now) {
 static void Release() {
     if (mapping.socket >= 0)
         Request(OS::GetTime(), STATE_IDLE, DELETE_LIFETIME);
-    CloseSocket();
-    mapping.state = STATE_IDLE;
+    Finish();
+}
+
+static void Delete(u64 now) {
+    if (mapping.socket >= 0 && mapping.state != STATE_DELETING) {
+        Request(now, STATE_DELETING, DELETE_LIFETIME);
+        mapping.deleteUntil = now + Seconds(REQUESTED_LIFETIME_SEC);
+    }
+    if (mapping.socket < 0 || now >= mapping.deleteUntil) {
+        Finish();
+        return;
+    }
+    Poll(now);
+    CheckTimeout(now);
 }
 
 static void Update() {
@@ -620,12 +654,14 @@ static void Update() {
     const DWC::FriendsMatchControl *control = DWC::FriendsMatchControl::sInstance;
     if (control == nullptr || control->gt2Socket == nullptr || control->gt2Socket->port == 0)
         return;
+    const u64 now = OS::GetTime();
     if (Settings::Mgr::Get().GetSettingValue(Settings::SETTING_PORTMAPPING) == PORTMAPPING_DISABLED) {
         if (mapping.state != STATE_IDLE)
-            Release();
+            Delete(now);
         return;
     }
-    const u64 now = OS::GetTime();
+    if (mapping.state == STATE_DELETING)
+        mapping.state = STATE_IDLE;
     const u16 port = control->gt2Socket->port;
     if (mapping.state != STATE_IDLE && port != mapping.internalPort)
         Release();
@@ -645,10 +681,7 @@ static void Update() {
     }
     if (held && now >= mapping.checkAt)
         SendEpochCheck(now);
-    if (now - mapping.sentAt < Milliseconds(POLL_MS) || now >= mapping.pollAt) {
-        Receive(now);
-        mapping.pollAt = now + Milliseconds(POLL_MS);
-    }
+    Poll(now);
     CheckTimeout(now);
 }
 
