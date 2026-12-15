@@ -1260,6 +1260,11 @@ static bool ModsRootExists() {
     return sModsRootPresent;
 }
 
+// decodeSZS uses a signed output length.
+static bool IsValidExpandSize(u32 size) {
+    return size >= sizeof(ARC::Header) && size <= 0x7fffffffu;
+}
+
 static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntryNum, u32 dataOffset, void *dest, u32 size, u32 readOffset) {
     if (dest == nullptr || fullPath == nullptr || fullPath[0] == '\0')
         return false;
@@ -1274,13 +1279,13 @@ static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntr
     u32 compressedSize = 0;
     if (!ReadDVDFileFromSource(fullPath, sourceEntryNum, compressed, compressedSize, heap))
         return false;
-    if (!(compressed != nullptr && compressedSize >= 0x10 && ReadBE32(compressed) == kYaz0Magic)) {
+    if (!(compressed != nullptr && compressedSize > 0x10 && ReadBE32(compressed) == kYaz0Magic)) {
         EGG::Heap::free(compressed, heap);
         return false;
     }
 
     const u32 decodedSize = ReadBE32(compressed + 4);
-    if (decodedSize < dataOffset || readOffset > decodedSize - dataOffset || size > decodedSize - dataOffset - readOffset) {
+    if (!IsValidExpandSize(decodedSize) || decodedSize < dataOffset || readOffset > decodedSize - dataOffset || size > decodedSize - dataOffset - readOffset) {
         EGG::Heap::free(compressed, heap);
         return false;
     }
@@ -1696,6 +1701,25 @@ static void AddModdingArchiveMember(ScanBuildState &state, u32 maxTaggedCount, u
     AddBundledTaggedEntry(state, maxTaggedCount, bundleSourcePathOffset, sourceEntryNum, matchPath, dataOffset, size, archiveTagLower, sourceFlags);
 }
 
+static bool HasValidArchiveHeader(const u8 *data, u32 size) {
+    if (size < sizeof(ARC::Header) || ReadBE32(data) != kU8Magic)
+        return false;
+
+    const u32 nodeOffset = ReadBE32(data + 4);
+    const u32 nodeSize = ReadBE32(data + 8);
+    const u32 fileOffset = ReadBE32(data + 12);
+    return nodeOffset >= sizeof(ARC::Header) && nodeOffset <= fileOffset && fileOffset <= size && nodeSize >= sizeof(U8Node) && nodeSize <= fileOffset - nodeOffset;
+}
+
+static bool HasValidArchiveRoot(const u8 *nodes, u32 nodeSize) {
+    const u32 count = ReadBE32(nodes + 8);
+    return nodes[0] == 1 && count != 0 && count <= nodeSize / sizeof(U8Node);
+}
+
+static bool IsValidArchive(const u8 *data, u32 size) {
+    return data != nullptr && HasValidArchiveHeader(data, size) && HasValidArchiveRoot(data + ReadBE32(data + 4), ReadBE32(data + 8));
+}
+
 static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u32 maxBRSARCount, const char *relativePath, s32 sourceEntryNum, u32 fileSize) {
     char archiveTagLower[OVERRIDE_MAX_NAME];
     if (!TryParseModdingArchiveName(relativePath, archiveTagLower, sizeof(archiveTagLower)))
@@ -1725,13 +1749,13 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         u32 compressedSize = 0;
         if (!ReadDVDFileFromSource(fullPath, sourceEntryNum, compressed, compressedSize, heap))
             return false;
-        if (!(compressed != nullptr && compressedSize >= 0x10 && ReadBE32(compressed) == kYaz0Magic)) {
+        if (!(compressed != nullptr && compressedSize > 0x10 && ReadBE32(compressed) == kYaz0Magic)) {
             EGG::Heap::free(compressed, heap);
             return false;
         }
 
         archiveSize = ReadBE32(compressed + 4);
-        if (archiveSize < sizeof(headerBytes)) {
+        if (!IsValidExpandSize(archiveSize)) {
             EGG::Heap::free(compressed, heap);
             return false;
         }
@@ -1753,7 +1777,7 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         return false;
     }
 
-    if (ReadBE32(headerBytes) != kU8Magic) {
+    if (!HasValidArchiveHeader(headerBytes, archiveSize)) {
         if (decodedArchive != nullptr)
             EGG::Heap::free(decodedArchive, heap);
         return false;
@@ -1761,12 +1785,6 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
 
     const u32 nodeOffset = ReadBE32(headerBytes + 4);
     const u32 combinedNodeSize = ReadBE32(headerBytes + 8);
-    if (nodeOffset < sizeof(headerBytes) || combinedNodeSize < sizeof(U8Node) || nodeOffset + combinedNodeSize > archiveSize) {
-        if (decodedArchive != nullptr)
-            EGG::Heap::free(decodedArchive, heap);
-        return false;
-    }
-
     u8 *meta = EGG::Heap::alloc<u8>(combinedNodeSize, 0x20, heap);
     if (meta == nullptr) {
         if (decodedArchive != nullptr)
@@ -1782,22 +1800,15 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         }
     }
 
+    if (!HasValidArchiveRoot(meta, combinedNodeSize)) {
+        EGG::Heap::free(meta, heap);
+        if (decodedArchive != nullptr)
+            EGG::Heap::free(decodedArchive, heap);
+        return false;
+    }
+
     const U8Node *nodes = reinterpret_cast<const U8Node *>(meta);
-    if (!((nodes[0].typeName >> 24) != 0)) {
-        EGG::Heap::free(meta, heap);
-        if (decodedArchive != nullptr)
-            EGG::Heap::free(decodedArchive, heap);
-        return false;
-    }
-
     const u32 nodeCount = nodes[0].dataSize;
-    if (nodeCount == 0 || sizeof(U8Node) * nodeCount > combinedNodeSize) {
-        EGG::Heap::free(meta, heap);
-        if (decodedArchive != nullptr)
-            EGG::Heap::free(decodedArchive, heap);
-        return false;
-    }
-
     const char *stringTable = reinterpret_cast<const char *>(nodes + nodeCount);
     const u32 stringTableSize = combinedNodeSize - sizeof(U8Node) * nodeCount;
 
@@ -3908,6 +3919,29 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     return appliedOverrides > 0;
 }
 
+static void RejectArchive(ArchiveFile *file, const char *path, const char *reason) {
+    OS::Report("[Pulsar] Cannot load %s: %s\n", path != nullptr ? path : "(unknown)", reason);
+    if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
+        EGG::Heap::free(file->compressedArchive, file->dumpHeap);
+    }
+    file->compressedArchive = nullptr;
+    file->compressedArchiveSize = 0;
+    file->dumpHeap = nullptr;
+    file->archive = nullptr;
+    file->rawArchive = nullptr;
+    file->archiveSize = 0;
+    file->archiveHeap = nullptr;
+    file->status = ARCHIVE_STATUS_NONE;
+}
+
+static void MountLoadedArchive(ArchiveFile *file, EGG::Heap *heap) {
+    file->archive = nullptr;
+    if (file->rawArchive != nullptr) {
+        file->archive = EGG::Archive::Mount(file->rawArchive, heap, 4);
+    }
+    file->status = file->archive != nullptr ? ARCHIVE_STATUS_MOUNTED : ARCHIVE_STATUS_NONE;
+}
+
 static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::Heap *mountHeap, bool isCompressed, s32 allocDirection, EGG::Heap *dumpHeap, EGG::Archive::FileInfo *info) {
     // Normalize MKW's UI fallback quirk: a localized UI request can be followed by suffix-only `.szs`.
     // Whole-file redirects happen before rip/decompress so plain loose replacements skip member patching.
@@ -3969,6 +4003,8 @@ static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::He
         void *rippedData = EGG::DvdRipper::LoadToMainRAM(ripPath, nullptr, dumpHeap, ripAlloc, 0, nullptr, &file->compressedArchiveSize);
         if (rippedData == nullptr && redirected && requestedPath != nullptr) {
             file->compressedArchiveSize = 0;
+            redirected = false;
+            finalPath = requestedPath;
             rippedData = EGG::DvdRipper::LoadToMainRAM(requestedPath, nullptr, dumpHeap, ripAlloc, 0, nullptr, &file->compressedArchiveSize);
         }
         file->compressedArchive = rippedData;
@@ -3983,8 +4019,16 @@ static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::He
         file->status = ripped ? ARCHIVE_STATUS_DUMPED : ARCHIVE_STATUS_NONE;
     }
 
-    if (file->status >= ARCHIVE_STATUS_DUMPED) {
-        if (isCompressed == 0) {
+    if (file->status == ARCHIVE_STATUS_DUMPED) {
+        if (isCompressed) {
+            file->Decompress(requestedPath, mountHeap, info);
+            if (file->status == ARCHIVE_STATUS_NONE && redirected)
+                OS::Report("[Pulsar] Archive override: %s\n", finalPath);
+        } else {
+            if (!IsValidArchive(static_cast<const u8 *>(file->compressedArchive), file->compressedArchiveSize)) {
+                RejectArchive(file, finalPath, "invalid U8 header");
+                return;
+            }
             file->rawArchive = file->compressedArchive;
             file->archiveSize = file->compressedArchiveSize;
             file->archiveHeap = file->dumpHeap;
@@ -3992,27 +4036,10 @@ static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::He
             file->compressedArchiveSize = 0;
             file->dumpHeap = nullptr;
             file->status = ARCHIVE_STATUS_DECOMPRESSED;
-        } else {
-            if (file->compressedArchive == nullptr || file->compressedArchiveSize == 0) {
-                file->status = ARCHIVE_STATUS_NONE;
-            } else {
-                file->Decompress(requestedPath, mountHeap, info);
-            }
-            if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
-                EGG::Heap::free(file->compressedArchive, file->dumpHeap);
-                file->compressedArchive = nullptr;
-                file->compressedArchiveSize = 0;
-                file->dumpHeap = nullptr;
-            }
         }
-
-        EGG::Archive *mounted = nullptr;
-        if (file->rawArchive != nullptr) {
-            mounted = EGG::Archive::Mount(file->rawArchive, mountHeap, 4);
-        }
-        file->archive = mounted;
-        file->status = mounted ? ARCHIVE_STATUS_MOUNTED : ARCHIVE_STATUS_NONE;
     }
+    if (file->status == ARCHIVE_STATUS_DECOMPRESSED)
+        MountLoadedArchive(file, mountHeap);
 }
 kmBranch(0x80518e10, ArchiveFileLoadOverride);
 
@@ -4092,32 +4119,14 @@ static EGG::Heap *SelectStructuralDecodeScratchHeap(const char *archiveBaseLower
 
 static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap, EGG::Archive::FileInfo *info) {
     u8 *compressedData = static_cast<u8 *>(file->compressedArchive);
-    if (compressedData == nullptr) {
-        if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
-            EGG::Heap::free(file->compressedArchive, file->dumpHeap);
-        }
-        file->compressedArchive = nullptr;
-        file->compressedArchiveSize = 0;
-        file->dumpHeap = nullptr;
-        file->rawArchive = nullptr;
-        file->archiveSize = 0;
-        file->archiveHeap = nullptr;
-        file->status = ARCHIVE_STATUS_NONE;
+    if (compressedData == nullptr || file->compressedArchiveSize <= 0x10 || memcmp(compressedData, "Yaz", 3) != 0) {
+        RejectArchive(file, path, "invalid Yaz header");
         return;
     }
 
-    u32 expandSize = EGG::Decomp::getExpandSize(compressedData);
-    if (expandSize == 0) {
-        if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
-            EGG::Heap::free(file->compressedArchive, file->dumpHeap);
-        }
-        file->compressedArchive = nullptr;
-        file->compressedArchiveSize = 0;
-        file->dumpHeap = nullptr;
-        file->rawArchive = nullptr;
-        file->archiveSize = 0;
-        file->archiveHeap = nullptr;
-        file->status = ARCHIVE_STATUS_NONE;
+    const u32 expandSize = EGG::Decomp::getExpandSize(compressedData);
+    if (!IsValidExpandSize(expandSize)) {
+        RejectArchive(file, path, "invalid expanded size");
         return;
     }
 
@@ -4147,21 +4156,16 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
     }
 
     if (decompressedBuffer == nullptr) {
-        OS::Report("[Pulsar] ArchiveFile::Decompress allocation failed! Size: 0x%X\n", allocSize);
-        if (file->compressedArchive != nullptr && file->dumpHeap != nullptr) {
-            EGG::Heap::free(file->compressedArchive, file->dumpHeap);
-        }
-        file->compressedArchive = nullptr;
-        file->compressedArchiveSize = 0;
-        file->dumpHeap = nullptr;
-        file->rawArchive = nullptr;
-        file->archiveSize = 0;
-        file->archiveHeap = nullptr;
-        file->status = ARCHIVE_STATUS_NONE;
+        RejectArchive(file, path, "decompression allocation failed");
         return;
     }
 
     EGG::Decomp::decodeSZS(compressedData, decompressedBuffer);
+    if (!IsValidArchive(decompressedBuffer, expandSize)) {
+        EGG::Heap::free(decompressedBuffer, sourceArchiveHeap);
+        RejectArchive(file, path, "invalid U8 header");
+        return;
+    }
 
     u32 appliedOverrides = 0;
     u32 patchedNodes = 0;
@@ -4172,6 +4176,10 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
     if (canApplyOverrides) {
         // `ApplyLooseOverrides()` may swap `archiveBase` to a repacked buffer on another heap.
         ApplyLooseOverrides(archiveBaseLower, archiveBase, finalSize, sourceArchiveHeap, archiveHeap, &appliedOverrides, &patchedNodes, &missingOverrides, compressedData);
+    }
+    if (archiveBase == nullptr) {
+        RejectArchive(file, path, "archive repack failed");
+        return;
     }
     if (archiveBase == decompressedBuffer) {
         archiveHeap = sourceArchiveHeap;
@@ -4192,6 +4200,25 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
     file->status = ARCHIVE_STATUS_DECOMPRESSED;
 }
 kmBranch(0x80519508, SafeDecompress);
+
+// Preloaded archives borrow their input from the holder.
+static void LoadPreloadedArchive(ArchiveFile *file, void *data, u32 size, EGG::Heap *heap) {
+    file->compressedArchive = data;
+    file->compressedArchiveSize = size;
+    file->dumpHeap = nullptr;
+    SafeDecompress(file, "buffer_data", heap, nullptr);
+    MountLoadedArchive(file, heap);
+}
+kmCall(0x8052aa5c, LoadPreloadedArchive);
+
+static void LoadDumpedArchive(ArchiveFile *file, const ArchiveFile *source, EGG::Heap *heap) {
+    if (source->status != ARCHIVE_STATUS_DUMPED) {
+        file->status = ARCHIVE_STATUS_NONE;
+        return;
+    }
+    LoadPreloadedArchive(file, source->compressedArchive, source->compressedArchiveSize, heap);
+}
+kmCall(0x8052ab34, LoadDumpedArchive);
 
 }  // namespace IOOverrides
 }  // namespace Pulsar
