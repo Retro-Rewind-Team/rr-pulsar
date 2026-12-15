@@ -91,95 +91,97 @@ static void SpawnItemRain() {
         return;
 
     const RacedataScenario &scenario = Racedata::sInstance->racesScenario;
-    const u8 playerId = scenario.settings.hudPlayerIds[0];
-    if (playerId >= scenario.playerCount || scenario.players[playerId].playerType != PLAYER_REAL_LOCAL)
-        return;
-    Kart::Player *kart = Kart::Manager::sInstance->GetKartPlayer(playerId);
-    const Mtx34 &matrix = kart->pointers.kartBody->kartPhysicsHolder->transforMtx;
-    Vec3 facing(matrix.n02, 0.0f, matrix.n22);
-    if (facing.x * facing.x + facing.z * facing.z < 0.000001f)
-        return;
-    facing.Normalize();
-    const float x = facing.x;
-    const float z = facing.z;
+    for (u32 hud = 0; hud < scenario.localPlayerCount; ++hud) {
+        const u8 playerId = scenario.settings.hudPlayerIds[hud];
+        if (playerId >= scenario.playerCount || scenario.players[playerId].playerType != PLAYER_REAL_LOCAL)
+            continue;
+        Kart::Player *kart = Kart::Manager::sInstance->GetKartPlayer(playerId);
+        const Mtx34 &matrix = kart->pointers.kartBody->kartPhysicsHolder->transforMtx;
+        Vec3 facing(matrix.n02, 0.0f, matrix.n22);
+        if (facing.x * facing.x + facing.z * facing.z < 0.000001f)
+            continue;
+        facing.Normalize();
+        const float x = facing.x;
+        const float z = facing.z;
 
-    Random &random = race->timerMgr->random;
-    const Timer &raceTime = race->timerMgr->timers[0];
-    const bool beforeThirtySeconds = frame < 1800 || (raceTime.minutes == 0 && raceTime.seconds < 30);
-    u32 availableWeight = 0;
-    for (u32 i = 0; i < sizeof(itemOdds) / sizeof(itemOdds[0]); ++i) {
-        const ItemObjId item = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
-        const Item::ObjHolder &holder = manager->itemObjHolders[item];
-        if (holder.GetTotalItemCount() < static_cast<int>(holder.capacity2) && holder.bodyCount < holder.capacity)
-            availableWeight += itemOdds[i].weight;
-    }
-    while (availableWeight == 0) {
-        Item::Obj *oldest = nullptr;
-        SpawnedItem *oldestSpawn = nullptr;
-        for (u32 type = 0; type < 15; ++type) {
-            if (type == OBJ_LIGHTNING && beforeThirtySeconds)
-                continue;
-            Item::ObjHolder &holder = manager->itemObjHolders[type];
-            for (u32 i = 0; i < holder.spawnedCount; ++i) {
-                Item::Obj *obj = holder.itemObj[i];
-                if ((obj->bitfield78 & 0xc0) != 0)
+        Random &random = race->timerMgr->random;
+        const Timer &raceTime = race->timerMgr->timers[0];
+        const bool beforeThirtySeconds = frame < 1800 || (raceTime.minutes == 0 && raceTime.seconds < 30);
+        u32 availableWeight = 0;
+        for (u32 i = 0; i < sizeof(itemOdds) / sizeof(itemOdds[0]); ++i) {
+            const ItemObjId item = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
+            const Item::ObjHolder &holder = manager->itemObjHolders[item];
+            if (holder.GetTotalItemCount() < static_cast<int>(holder.capacity2) && holder.bodyCount < holder.capacity)
+                availableWeight += itemOdds[i].weight;
+        }
+        while (availableWeight == 0) {
+            Item::Obj *oldest = nullptr;
+            SpawnedItem *oldestSpawn = nullptr;
+            for (u32 type = 0; type < 15; ++type) {
+                if (type == OBJ_LIGHTNING && beforeThirtySeconds)
                     continue;
-                for (u32 j = 0; j < sizeof(spawnedItems) / sizeof(spawnedItems[0]); ++j) {
-                    SpawnedItem &spawned = spawnedItems[j];
-                    if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && (oldestSpawn == nullptr || spawned.frame < oldestSpawn->frame)) {
-                        oldest = obj;
-                        oldestSpawn = &spawned;
+                Item::ObjHolder &holder = manager->itemObjHolders[type];
+                for (u32 i = 0; i < holder.spawnedCount; ++i) {
+                    Item::Obj *obj = holder.itemObj[i];
+                    if ((obj->bitfield78 & 0xc0) != 0)
+                        continue;
+                    for (u32 j = 0; j < sizeof(spawnedItems) / sizeof(spawnedItems[0]); ++j) {
+                        SpawnedItem &spawned = spawnedItems[j];
+                        if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && (oldestSpawn == nullptr || spawned.frame < oldestSpawn->frame)) {
+                            oldest = obj;
+                            oldestSpawn = &spawned;
+                        }
                     }
                 }
             }
+            if (oldest == nullptr)
+                return;
+            Item::ObjHolder &holder = manager->itemObjHolders[oldest->itemObjId];
+            oldest->DisappearDueToExcess(false);
+            holder.OnObjKillFinish(oldest);
+            oldestSpawn->obj = nullptr;
+            for (u32 i = 0; i < sizeof(itemOdds) / sizeof(itemOdds[0]); ++i) {
+                const ItemObjId item = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
+                const Item::ObjHolder &candidate = manager->itemObjHolders[item];
+                if (candidate.GetTotalItemCount() < static_cast<int>(candidate.capacity2) && candidate.bodyCount < candidate.capacity)
+                    availableWeight += itemOdds[i].weight;
+            }
         }
-        if (oldest == nullptr)
-            return;
-        Item::ObjHolder &holder = manager->itemObjHolders[oldest->itemObjId];
-        oldest->DisappearDueToExcess(false);
-        holder.OnObjKillFinish(oldest);
-        oldestSpawn->obj = nullptr;
+
+        u32 roll = random.NextLimited(availableWeight);
+        ItemObjId item = OBJ_MUSHROOM;
         for (u32 i = 0; i < sizeof(itemOdds) / sizeof(itemOdds[0]); ++i) {
-            const ItemObjId item = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
-            const Item::ObjHolder &candidate = manager->itemObjHolders[item];
-            if (candidate.GetTotalItemCount() < static_cast<int>(candidate.capacity2) && candidate.bodyCount < candidate.capacity)
-                availableWeight += itemOdds[i].weight;
+            const ItemObjId candidate = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
+            const Item::ObjHolder &holder = manager->itemObjHolders[candidate];
+            if (holder.GetTotalItemCount() >= static_cast<int>(holder.capacity2) || holder.bodyCount >= holder.capacity)
+                continue;
+            if (roll < itemOdds[i].weight) {
+                item = candidate;
+                break;
+            }
+            roll -= itemOdds[i].weight;
         }
-    }
+        Item::ObjHolder &holder = manager->itemObjHolders[item];
 
-    u32 roll = random.NextLimited(availableWeight);
-    ItemObjId item = OBJ_MUSHROOM;
-    for (u32 i = 0; i < sizeof(itemOdds) / sizeof(itemOdds[0]); ++i) {
-        const ItemObjId candidate = itemOdds[i].item == OBJ_LIGHTNING && beforeThirtySeconds ? OBJ_MUSHROOM : itemOdds[i].item;
-        const Item::ObjHolder &holder = manager->itemObjHolders[candidate];
-        if (holder.GetTotalItemCount() >= static_cast<int>(holder.capacity2) || holder.bodyCount >= holder.capacity)
-            continue;
-        if (roll < itemOdds[i].weight) {
-            item = candidate;
-            break;
-        }
-        roll -= itemOdds[i].weight;
+        const Vec3 &playerPos = kart->GetPosition();
+        const float forward = 3000.0f + random.NextFloatLimited(8500.0f);
+        const float sideways = random.NextFloatLimited(16000.0f) - 8000.0f;
+        Vec3 pos(playerPos.x + x * forward + z * sideways, playerPos.y + 2500.0f, playerPos.z + z * forward - x * sideways);
+        Vec3 direction(0.0f, 0.0f, 0.0f);
+        const u32 previousCount = holder.spawnedCount;
+        spawningRain = true;
+        manager->CreateItemDirect(item, &pos, &direction, playerId);
+        spawningRain = false;
+        Item::Obj *obj = holder.itemObj[previousCount];
+        // Direct spawns are local: do not send an EVENT for an object other consoles do not have.
+        obj->bitfield7c &= ~0x20;
+        if (BattleRoyale::ShouldApplyBattleRoyale() && obj->item_light != nullptr)
+            obj->item_light->ToggleVisible(true);
+        spawnedItems[nextSpawnedItem].obj = obj;
+        spawnedItems[nextSpawnedItem].frame = frame;
+        spawnedItems[nextSpawnedItem].eventBitfield = obj->eventBitfield;
+        nextSpawnedItem = (nextSpawnedItem + 1) % (sizeof(spawnedItems) / sizeof(spawnedItems[0]));
     }
-    Item::ObjHolder &holder = manager->itemObjHolders[item];
-
-    const Vec3 &playerPos = kart->GetPosition();
-    const float forward = 3000.0f + random.NextFloatLimited(8500.0f);
-    const float sideways = random.NextFloatLimited(16000.0f) - 8000.0f;
-    Vec3 pos(playerPos.x + x * forward + z * sideways, playerPos.y + 2500.0f, playerPos.z + z * forward - x * sideways);
-    Vec3 direction(0.0f, 0.0f, 0.0f);
-    const u32 previousCount = holder.spawnedCount;
-    spawningRain = true;
-    manager->CreateItemDirect(item, &pos, &direction, playerId);
-    spawningRain = false;
-    Item::Obj *obj = holder.itemObj[previousCount];
-    // Direct spawns are local: do not send an EVENT for an object other consoles do not have.
-    obj->bitfield7c &= ~0x20;
-    if (BattleRoyale::ShouldApplyBattleRoyale() && obj->item_light != nullptr)
-        obj->item_light->ToggleVisible(true);
-    spawnedItems[nextSpawnedItem].obj = obj;
-    spawnedItems[nextSpawnedItem].frame = frame;
-    spawnedItems[nextSpawnedItem].eventBitfield = obj->eventBitfield;
-    nextSpawnedItem = (nextSpawnedItem + 1) % (sizeof(spawnedItems) / sizeof(spawnedItems[0]));
 }
 static RaceFrameHook spawnItemRainHook(SpawnItemRain);
 
