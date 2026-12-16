@@ -182,9 +182,10 @@ kmCall(0x80857860, CheckFanfare);
 
 static void SetPlayerVolume(snd::SoundPlayer &player, float volume) {
     const snd::SoundPlayer &musicPlayer = Audio::Manager::sInstance->soundArchivePlayer->soundPlayerArray[Audio::AUDIO_TRACK_BRSTM];
-    if (&player == &musicPlayer) {
-        const bool isRace = GameScene::GetCurrent()->id == SCENE_ID_RACE;
-        volume *= GetVolumeScale(isRace ? Pulsar::Settings::SETTING_RACEMUSICVOLUME : Pulsar::Settings::SETTING_MENUMUSICVOLUME);
+    if (&player == &musicPlayer && Settings::Mgr::IsCreated()) {
+        const GameScene *scene = GameScene::GetCurrent();
+        if (scene != nullptr)
+            volume *= GetVolumeScale(scene->id == SCENE_ID_RACE ? Settings::SETTING_RACEMUSICVOLUME : Settings::SETTING_MENUMUSICVOLUME);
     }
     player.SetVolume(volume);
 }
@@ -195,7 +196,7 @@ static void PlayEngineSound(Audio::KartActor &kartActor, u32 engineSoundId, floa
 }
 kmCall(0x806fb2d4, PlayEngineSound);
 
-static void SetVoiceVolume(snd::detail::BasicSound &sound, int frames, float volume) {
+void SetVoiceVolume(snd::detail::BasicSound &sound, int frames, float volume) {
     sound.SetVolume(frames, volume * GetVolumeScale(Pulsar::Settings::SETTING_VOICEVOLUME));
 }
 kmCall(0x8086587c, SetVoiceVolume);

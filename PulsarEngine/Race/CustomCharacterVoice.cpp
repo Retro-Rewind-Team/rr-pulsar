@@ -3,6 +3,7 @@
 #include <Race/CustomCharacters.hpp>
 #include <Race/CustomCharacterVoice.hpp>
 #include <Sound/BRSARPatches.hpp>
+#include <Sound/MiscSound.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 #include <MarioKartWii/Audio/AudioManager.hpp>
 #include <MarioKartWii/Audio/Actors/CharacterActor.hpp>
@@ -790,7 +791,7 @@ static bool PlayCustomMenuVoice(Audio::DriverSoundManager *manager, s32 type, s3
     // Match Audio::Manager::StartSound directly; the header's virtual slot differs in this binary.
     if (audio->isLocked || audio->soundArchivePlayer->detail_StartSound(&handle, voice->firstSound + random.NextLimited(voice->soundCount), nullptr) != nw4r::snd::SoundStartable::START_SUCCESS)
         return manager->PlayMenuVoice(type, static_cast<CharacterId>(character), hud);
-    handle.basicSound->SetVolume(0, 0.85f);
+    Sound::SetVoiceVolume(*handle.basicSound, 0, 0.85f);
     return true;
 }
 kmBranch(0x808689d4, PlayCustomMenuVoice);

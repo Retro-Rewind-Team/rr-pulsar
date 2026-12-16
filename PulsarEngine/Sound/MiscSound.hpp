@@ -10,6 +10,7 @@ namespace Pulsar {
 namespace Sound {
 
 snd::SoundStartable::StartResult PlayExtBRSEQ(snd::SoundStartable &startable, Audio::Handle &handle, const char *fileName, const char *labelName, bool hold);
+void SetVoiceVolume(snd::detail::BasicSound &sound, int frames, float volume);
 extern const char wifilobbyMusicFile[];
 extern const char wifiMusicFile[];
 extern const char offlineMusicFile[];
