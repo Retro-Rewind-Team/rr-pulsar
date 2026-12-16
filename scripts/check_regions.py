@@ -67,5 +67,8 @@ def check_regions(versions, binaries):
                 sites[command, target] -= count
                 if sites[command, target] < 0:
                     errors.append(f"[{region}] PAL patch {address:#010x} did not link at {target:#010x}")
+        for (command, address), count in sorted(sites.items()):
+            if count > 0:
+                errors.append(f"[{region}] {count} unexpected write(s) at {address:#010x} (command {command})")
     if errors:
         raise ValueError("\n".join(errors))
