@@ -126,6 +126,7 @@ void SafeResizeSphere(float radius, float maxSpeed, Entity *entity) {
         entity->Resize(radius, maxSpeed);
     }
 }
+kmCall(0x807a4714, SafeResizeSphere);
 kmCall(0x807ae32c, SafeResizeSphere);
 
 // Resetting the surface contact also invalidates the item's attachment flag.
