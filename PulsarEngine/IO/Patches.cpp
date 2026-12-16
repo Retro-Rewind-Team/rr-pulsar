@@ -1701,23 +1701,68 @@ static void AddModdingArchiveMember(ScanBuildState &state, u32 maxTaggedCount, u
     AddBundledTaggedEntry(state, maxTaggedCount, bundleSourcePathOffset, sourceEntryNum, matchPath, dataOffset, size, archiveTagLower, sourceFlags);
 }
 
-static bool HasValidArchiveHeader(const u8 *data, u32 size) {
-    if (size < sizeof(ARC::Header) || ReadBE32(data) != kU8Magic)
-        return false;
+static u32 GetArchiveNodeSize(const u8 *data, u32 size) {
+    if (data == nullptr || size < sizeof(ARC::Header) || ReadBE32(data) != kU8Magic)
+        return 0;
 
     const u32 nodeOffset = ReadBE32(data + 4);
     const u32 nodeSize = ReadBE32(data + 8);
     const u32 fileOffset = ReadBE32(data + 12);
-    return nodeOffset >= sizeof(ARC::Header) && nodeOffset <= fileOffset && fileOffset <= size && nodeSize >= sizeof(U8Node) && nodeSize <= fileOffset - nodeOffset;
+    if (nodeOffset < sizeof(ARC::Header) || nodeOffset > fileOffset || fileOffset > size || nodeSize < sizeof(U8Node))
+        return 0;
+    if (nodeSize <= fileOffset - nodeOffset)
+        return nodeSize;
+
+    // Some packers store the end offset instead of the table length.
+    if (nodeOffset != sizeof(ARC::Header) || nodeSize > fileOffset || nodeSize <= nodeOffset + sizeof(U8Node))
+        return 0;
+    return nodeSize - nodeOffset;
 }
 
-static bool HasValidArchiveRoot(const u8 *nodes, u32 nodeSize) {
+static bool ValidateArchiveNodes(const u8 *header, const u8 *nodes, u32 nodeSize, u32 archiveSize) {
     const u32 count = ReadBE32(nodes + 8);
-    return nodes[0] == 1 && count != 0 && count <= nodeSize / sizeof(U8Node);
+    if (nodes[0] != 1 || count == 0 || count > nodeSize / sizeof(U8Node))
+        return false;
+    if (nodeSize == ReadBE32(header + 8))
+        return true;
+
+    // Only repair a packed table whose last name ends exactly at the claimed offset.
+    const u32 fileOffset = ReadBE32(header + 12);
+    const u32 stringStart = count * sizeof(U8Node);
+    u32 nextName = stringStart;
+    u32 parent = 0;
+    for (u32 i = 0; i < count; ++i) {
+        const u8 *node = nodes + i * sizeof(U8Node);
+        const u32 offset = ReadBE32(node + 4);
+        const u32 length = ReadBE32(node + 8);
+        if ((ReadBE32(node) & 0x00FFFFFF) != nextName - stringStart || nextName >= nodeSize || (nodes[nextName] == 0) != (i == 0))
+            return false;
+        while (nextName < nodeSize && nodes[nextName] != 0)
+            ++nextName;
+        if (nextName == nodeSize)
+            return false;
+        ++nextName;
+
+        while (parent != 0 && i == ReadBE32(nodes + parent * sizeof(U8Node) + 8))
+            parent = ReadBE32(nodes + parent * sizeof(U8Node) + 4);
+        if (node[0] == 1) {
+            if (offset != parent || length <= i || length > ReadBE32(nodes + parent * sizeof(U8Node) + 8))
+                return false;
+            parent = i;
+        } else if (node[0] != 0 || offset < fileOffset || offset > archiveSize || length > archiveSize - offset) {
+            return false;
+        }
+    }
+    return nextName == nodeSize;
 }
 
-static bool IsValidArchive(const u8 *data, u32 size) {
-    return data != nullptr && HasValidArchiveHeader(data, size) && HasValidArchiveRoot(data + ReadBE32(data + 4), ReadBE32(data + 8));
+static bool PrepareArchive(u8 *data, u32 size) {
+    const u32 nodeSize = GetArchiveNodeSize(data, size);
+    if (nodeSize == 0 || !ValidateArchiveNodes(data, data + ReadBE32(data + 4), nodeSize, size))
+        return false;
+    if (nodeSize != ReadBE32(data + 8))
+        reinterpret_cast<ARC::Header *>(data)->combinedNodeSize = nodeSize;
+    return true;
 }
 
 static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u32 maxBRSARCount, const char *relativePath, s32 sourceEntryNum, u32 fileSize) {
@@ -1777,14 +1822,14 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         return false;
     }
 
-    if (!HasValidArchiveHeader(headerBytes, archiveSize)) {
+    const u32 combinedNodeSize = GetArchiveNodeSize(headerBytes, archiveSize);
+    if (combinedNodeSize == 0) {
         if (decodedArchive != nullptr)
             EGG::Heap::free(decodedArchive, heap);
         return false;
     }
 
     const u32 nodeOffset = ReadBE32(headerBytes + 4);
-    const u32 combinedNodeSize = ReadBE32(headerBytes + 8);
     u8 *meta = EGG::Heap::alloc<u8>(combinedNodeSize, 0x20, heap);
     if (meta == nullptr) {
         if (decodedArchive != nullptr)
@@ -1800,7 +1845,7 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         }
     }
 
-    if (!HasValidArchiveRoot(meta, combinedNodeSize)) {
+    if (!ValidateArchiveNodes(headerBytes, meta, combinedNodeSize, archiveSize)) {
         EGG::Heap::free(meta, heap);
         if (decodedArchive != nullptr)
             EGG::Heap::free(decodedArchive, heap);
@@ -4025,7 +4070,7 @@ static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::He
             if (file->status == ARCHIVE_STATUS_NONE && redirected)
                 OS::Report("[Pulsar] Archive override: %s\n", finalPath);
         } else {
-            if (!IsValidArchive(static_cast<const u8 *>(file->compressedArchive), file->compressedArchiveSize)) {
+            if (!PrepareArchive(static_cast<u8 *>(file->compressedArchive), file->compressedArchiveSize)) {
                 RejectArchive(file, finalPath, "invalid U8 header");
                 return;
             }
@@ -4161,7 +4206,7 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
     }
 
     EGG::Decomp::decodeSZS(compressedData, decompressedBuffer);
-    if (!IsValidArchive(decompressedBuffer, expandSize)) {
+    if (!PrepareArchive(decompressedBuffer, expandSize)) {
         EGG::Heap::free(decompressedBuffer, sourceArchiveHeap);
         RejectArchive(file, path, "invalid U8 header");
         return;
