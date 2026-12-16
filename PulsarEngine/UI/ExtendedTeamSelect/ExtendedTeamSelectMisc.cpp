@@ -1,6 +1,7 @@
 #include <UI/ExtendedTeamSelect/ExtendedTeamSelect.hpp>
 #include <UI/CustomItems/CustomItemPage.hpp>
 #include <Race/CustomItems.hpp>
+#include <Network/FroomCPUs.hpp>
 #include <MarioKartWii/UI/Page/Other/Award.hpp>
 #include <MarioKartWii/3D/Model/Awards.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -372,6 +373,8 @@ void SetBroadcastROOMPacket(RKNet::ROOMHandler *_this, u32 pkt) {
 
     UI::ExtendedTeamSelect *extendedTeamSelect = SectionMgr::sInstance->curSection->Get<UI::ExtendedTeamSelect>();
     Pages::FriendRoomManager *friendRoomBackPage = SectionMgr::sInstance->curSection->Get<Pages::FriendRoomManager>();
+    // Reset once when the host starts the room, before the per-peer ROOM exports.
+    FroomCPUs::roster.count = 0;
     pkt = (messageType << 24) | (message << 8) | messageSequence;
     for (int i = 0; i < 12; ++i) {
         if (i != sub->localAid) {

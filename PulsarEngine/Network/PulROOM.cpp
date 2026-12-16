@@ -16,7 +16,6 @@ static_assert(HOST_SETTINGS_PREVIEW_COUNT == 31, "Update settings preview capaci
 
 static void ConvertROOMPacketToData(const PulROOM &packet) {
     System *system = System::sInstance;
-    FroomCPUs::roster.count = 0;
     system->netMgr.hostContext = packet.hostSystemContext;
     system->netMgr.hostContext2 = packet.hostSystemContext2;
     system->netMgr.customItemsBitfield = packet.customItemsBitfield;
@@ -333,6 +332,7 @@ static void AfterROOMReception(const RKNet::PacketHolder<PulROOM> *packetHolder,
 
     // START msg sent by the host, size check should always be guaranteed in theory
     if (src.messageType == 1 && !isHost && isFromHost && packetHolder->packetSize == sizeof(PulROOM)) {
+        FroomCPUs::roster.count = 0;
         ConvertROOMPacketToData(src);
 
         // Get context from host packet (no need to read local settings - host values take precedence)
