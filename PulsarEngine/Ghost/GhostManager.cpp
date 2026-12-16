@@ -15,6 +15,15 @@ Mgr::RKGCallback Mgr::cb = nullptr;
 
 char Mgr::folderPath[IOS::ipcMaxPath] = "";
 
+static GhostGroup *FinishGhostGroup() {
+    register GhostGroup *group;
+    asm(mr group, r29;);
+    if (group->files == nullptr || group->hasLoaded == nullptr)
+        group->count = 0;
+    return group;
+}
+kmCall(0x8051cf70, FinishGhostGroup);
+
 Mgr *Mgr::CreateInstance() {
     Mgr *self = Mgr::sInstance;
     if (self == nullptr) {
