@@ -102,3 +102,114 @@ copy_repeated_bytes_small:
 return_decompressed_size:
     mr      r3, r0
     blr
+
+# Based on the original FastSZS by Rambo.
+.global decodeSZSCheckedAsm
+.align 0x20
+decodeSZSCheckedAsm:
+    cmplwi r5, 0x10
+    ble checked_error
+    cmpwi r6, 0
+    ble checked_error
+    lwz r9, 4(r4)
+    cmplw r9, r6
+    bne checked_error
+    add r5, r4, r5
+    cmplw r5, r4
+    ble checked_error
+    addi r4, r4, 0x10
+    mr r11, r3
+    li r7, 0
+
+checked_next:
+    cmplw r4, r5
+    bge checked_error
+    srwi. r7, r7, 1
+    bne checked_token
+    lbz r8, 0(r4)
+    addi r4, r4, 1
+    cmplw r4, r5
+    bge checked_error
+    li r7, 0x80
+    cmplwi r8, 0xff
+    bne checked_token
+    cmplwi r6, 8
+    blt checked_token
+    subf r0, r4, r5
+    cmplwi r0, 8
+    blt checked_error
+    lwz r9, 0(r4)
+    lwz r10, 4(r4)
+    stw r9, 0(r3)
+    stw r10, 4(r3)
+    addi r3, r3, 8
+    addi r4, r4, 8
+    li r7, 0
+    addic. r6, r6, -8
+    bne checked_next
+    b checked_done
+
+checked_token:
+    and. r0, r8, r7
+    lbz r9, 0(r4)
+    addi r4, r4, 1
+    beq checked_repeat
+    stb r9, 0(r3)
+    addi r3, r3, 1
+    addic. r6, r6, -1
+    bne checked_next
+    b checked_done
+
+checked_repeat:
+    cmplw r4, r5
+    bge checked_error
+    lbz r12, 0(r4)
+    addi r4, r4, 1
+    srwi. r10, r9, 4
+    insrwi r12, r9, 4, 20
+    bne checked_length
+    cmplw r4, r5
+    bge checked_error
+    lbz r10, 0(r4)
+    addi r4, r4, 1
+    addi r10, r10, 0x10
+checked_length:
+    addi r10, r10, 2
+    subf. r6, r10, r6
+    blt checked_error
+    addi r12, r12, 1
+    subf r9, r11, r3
+    cmplw r12, r9
+    bgt checked_error
+    subf r9, r12, r3
+
+    cmplwi r12, 4
+    blt checked_bytes
+    srwi. r12, r10, 2
+    beq checked_bytes
+    mtctr r12
+checked_copy_words:
+    lwz r0, 0(r9)
+    addi r9, r9, 4
+    stw r0, 0(r3)
+    addi r3, r3, 4
+    bdnz checked_copy_words
+    andi. r10, r10, 3
+    beq checked_copied
+checked_bytes:
+    mtctr r10
+checked_copy_bytes:
+    lbz r0, 0(r9)
+    addi r9, r9, 1
+    stb r0, 0(r3)
+    addi r3, r3, 1
+    bdnz checked_copy_bytes
+checked_copied:
+    cmpwi r6, 0
+    bne checked_next
+checked_done:
+    subf r3, r11, r3
+    blr
+checked_error:
+    li r3, 0
+    blr
