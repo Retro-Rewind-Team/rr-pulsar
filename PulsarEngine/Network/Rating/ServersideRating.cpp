@@ -26,10 +26,15 @@ void ReportRating(u32 vr, u32 br) {
     Report("wl:mkw_vrbr", report);
 }
 
-static void StoreLicenseRating(const RKSYS::Mgr &save, const RKSYS::LicenseMgr &license) {
+static void StoreLicenseRating(const RKSYS::Mgr &save, const RKSYS::LicenseMgr &license, u32 attempts) {
     const s32 pid = license.dwcAccUserData.gsProfileId;
-    if (pid > 0)
-        RRRating::StoreRating(*save.rawRKSYS, pid, license.vr.points, license.br.points);
+    if (pid <= 0)
+        return;
+    for (u32 i = 0; i < attempts; ++i) {
+        if (RRRating::StoreRating(*save.rawRKSYS, pid, license.vr.points, license.br.points))
+            return;
+    }
+    OS::Report("[Pulsar] Failed to save license rating\n");
 }
 
 static void SaveRaceStartRating(RKSYSRequester &requester) {
@@ -44,7 +49,7 @@ static void SaveRaceStartRating(RKSYSRequester &requester) {
         const bool isBattle = Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE;
         Rating &rating = isBattle ? license.br : license.vr;
         rating.AddPoints(-1);
-        StoreLicenseRating(save, license);
+        StoreLicenseRating(save, license, 1);
     }
     requester.RequestSaveLicense();
 }
@@ -56,8 +61,8 @@ void FinishRatedMatch() {
 
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[ratedMatch.licenseId];
+    StoreLicenseRating(save, license, 2);
     ratedMatch.licenseId = 4;
-    StoreLicenseRating(save, license);
     if (license.vr.points != ratedMatch.startingVR || license.br.points != ratedMatch.startingBR)
         ReportRating(license.vr.points, license.br.points);
 }
