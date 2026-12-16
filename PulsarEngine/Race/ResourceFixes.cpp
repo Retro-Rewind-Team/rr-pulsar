@@ -40,6 +40,46 @@ static void ResetAndDrainGpu(GameScene &scene) {
 }
 kmCall(0x8051b7cc, ResetAndDrainGpu);
 
+static const char *GetLinkedTextureName(const nw4r::g3d::ResTexPlttInfoData *info) {
+    register const nw4r::g3d::ResMdl *model;
+    asm(mr model, r23;);
+
+    const u32 mdl = reinterpret_cast<u32>(model->data);
+    const u32 offset = reinterpret_cast<u32>(info) - mdl;
+    const u32 size = model->data->header.size;
+    if ((offset & 3) != 0 || offset >= size || size - offset < sizeof(*info))
+        return nullptr;
+
+    // Texture names can live in the BRRES string pool outside the MDL0 block.
+    const u32 archive = mdl + model->data->offsetToBRRES;
+    const u32 bankStart = mdl & 0xf0000000;
+    const u32 bankEnd = bankStart == 0x80000000 ? 0x81800000 : 0x94000000;
+    if ((archive & 3) != 0 || archive < bankStart || archive > mdl - sizeof(nw4r::g3d::ResFileHeaderData))
+        return nullptr;
+
+    const u32 end = archive + reinterpret_cast<const nw4r::g3d::ResFileHeaderData *>(archive)->fileSize;
+    if (end <= mdl || end > bankEnd || size > end - mdl)
+        return nullptr;
+
+    if (info->offsetToTexName == 0)
+        return nullptr;
+    const u32 name = reinterpret_cast<u32>(info) + info->offsetToTexName;
+    if (name < archive || name >= end)
+        return nullptr;
+
+    for (u32 i = name; i < end; ++i) {
+        if (*reinterpret_cast<const char *>(i) == '\0')
+            return reinterpret_cast<const char *>(name);
+    }
+    return nullptr;
+}
+kmCall(0x80228a44, GetLinkedTextureName);
+
+// Skip invalid links and keep the resolved name in r22 for the original comparison.
+kmWrite32(0x80228a48, 0x2c030000);
+kmWrite32(0x80228a4c, 0x4182008c);
+kmWrite32(0x80228a50, 0x7c761b78);
+
 static u16 missingEmitterFlags = 0;
 
 static asmFunc SafeReadEmitterFlags() {
