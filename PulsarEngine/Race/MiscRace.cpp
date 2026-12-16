@@ -128,6 +128,18 @@ void SafeResizeSphere(float radius, float maxSpeed, Entity *entity) {
 }
 kmCall(0x807ae32c, SafeResizeSphere);
 
+// Resetting the surface contact also invalidates the item's attachment flag.
+static asmFunc ClearItemSurfaceAttachment() {
+    ASM(
+        nofralloc;
+        lwz r0, 0x78(r30);
+        rlwinm r0, r0, 0, 28, 26;
+        stw r0, 0x78(r30);
+        blr;
+    )
+}
+kmCall(0x8079e100, ClearItemSurfaceAttachment);
+
 // Coloured Minimap
 kmWrite32(0x807DFC24, 0x60000000);
 
