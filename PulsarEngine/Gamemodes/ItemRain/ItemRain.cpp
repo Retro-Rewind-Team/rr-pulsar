@@ -22,7 +22,6 @@ struct SpawnedItem {
 };
 
 static SpawnedItem spawnedItems[256];
-static u32 nextSpawnedItem;
 static u32 lastRaceFrame;
 static bool spawningRain;
 
@@ -53,15 +52,12 @@ static void SpawnItemRain() {
     const System *system = System::sInstance;
     if (race->stage < RACESTAGE_RACE || !race->timerMgr->hasRaceStarted) {
         memset(spawnedItems, 0, sizeof(spawnedItems));
-        nextSpawnedItem = 0;
         lastRaceFrame = 0;
         return;
     }
     const u32 frame = race->timerMgr->raceFrameCounter;
-    if (frame < lastRaceFrame) {
+    if (frame < lastRaceFrame)
         memset(spawnedItems, 0, sizeof(spawnedItems));
-        nextSpawnedItem = 0;
-    }
     lastRaceFrame = frame;
     const bool storm = system->IsContext(PULSAR_ITEMMODESTORM);
     if (!IsItemRainEnabled())
@@ -72,18 +68,12 @@ static void SpawnItemRain() {
         Item::ObjHolder &holder = manager->itemObjHolders[type];
         for (u32 i = 0; i < holder.spawnedCount;) {
             Item::Obj *obj = holder.itemObj[i];
-            bool removed = false;
-            for (u32 j = 0; j < sizeof(spawnedItems) / sizeof(spawnedItems[0]); ++j) {
-                SpawnedItem &spawned = spawnedItems[j];
-                if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && frame - spawned.frame >= maxFrames && (obj->bitfield78 & 0xc0) == 0) {
-                    obj->DisappearDueToExcess(false);
-                    holder.OnObjKillFinish(obj);
-                    spawned.obj = nullptr;
-                    removed = true;
-                    break;
-                }
-            }
-            if (!removed)
+            SpawnedItem &spawned = spawnedItems[obj->idx];
+            if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && frame - spawned.frame >= maxFrames && (obj->bitfield78 & 0xc0) == 0) {
+                obj->DisappearDueToExcess(false);
+                holder.OnObjKillFinish(obj);
+                spawned.obj = nullptr;
+            } else
                 ++i;
         }
     }
@@ -125,12 +115,10 @@ static void SpawnItemRain() {
                     Item::Obj *obj = holder.itemObj[i];
                     if ((obj->bitfield78 & 0xc0) != 0)
                         continue;
-                    for (u32 j = 0; j < sizeof(spawnedItems) / sizeof(spawnedItems[0]); ++j) {
-                        SpawnedItem &spawned = spawnedItems[j];
-                        if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && (oldestSpawn == nullptr || spawned.frame < oldestSpawn->frame)) {
-                            oldest = obj;
-                            oldestSpawn = &spawned;
-                        }
+                    SpawnedItem &spawned = spawnedItems[obj->idx];
+                    if (spawned.obj == obj && spawned.eventBitfield == obj->eventBitfield && (oldestSpawn == nullptr || spawned.frame < oldestSpawn->frame)) {
+                        oldest = obj;
+                        oldestSpawn = &spawned;
                     }
                 }
             }
@@ -177,10 +165,10 @@ static void SpawnItemRain() {
         obj->bitfield7c &= ~0x20;
         if (BattleRoyale::ShouldApplyBattleRoyale() && obj->item_light != nullptr)
             obj->item_light->ToggleVisible(true);
-        spawnedItems[nextSpawnedItem].obj = obj;
-        spawnedItems[nextSpawnedItem].frame = frame;
-        spawnedItems[nextSpawnedItem].eventBitfield = obj->eventBitfield;
-        nextSpawnedItem = (nextSpawnedItem + 1) % (sizeof(spawnedItems) / sizeof(spawnedItems[0]));
+        SpawnedItem &spawned = spawnedItems[obj->idx];
+        spawned.obj = obj;
+        spawned.frame = frame;
+        spawned.eventBitfield = obj->eventBitfield;
     }
 }
 static RaceFrameHook spawnItemRainHook(SpawnItemRain);
