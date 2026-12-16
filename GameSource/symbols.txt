@@ -799,6 +799,7 @@ Load__11ArchiveFileFPCcPQ23EGG4HeapbiPQ23EGG4HeapPQ33EGG7Archive8FileInfo = 0x80
 MountFromRawArchive__11ArchiveFileFPvUiPQ23EGG4Heapb = 0x80518fbc
 Dump__11ArchiveFileFPCcPQ23EGG4Heapi = 0x805190f0
 Decompress__11ArchiveFileFPCcPQ23EGG4HeapPQ33EGG7Archive8FileInfo = 0x80519508
+SetDumpToDecompressed__11ArchiveFileFv = 0x805195a4
 Unmount__11ArchiveFileFv = 0x805192cc
 GetFile__11ArchiveFileCFPCcPUi = 0x80519420
 Unmount__10ArchiveMgrFP14ArchivesHolder = 0x805411e4

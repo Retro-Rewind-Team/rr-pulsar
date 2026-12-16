@@ -1188,7 +1188,7 @@ static bool ReadDVDFileRangeFromSource(const char *path, s32 sourceEntryNum, voi
     return read == static_cast<s32>(size);
 }
 
-static bool ReadDVDFileFromSource(const char *path, s32 sourceEntryNum, u8 *&outData, u32 &outSize, EGG::Heap *heap) {
+static bool ReadDVDFileFromSource(const char *path, s32 sourceEntryNum, u8 *&outData, u32 &outSize, EGG::Heap *heap, s32 alignment = 0x20) {
     outData = nullptr;
     outSize = 0;
     if (path == nullptr || path[0] == '\0' || heap == nullptr)
@@ -1203,7 +1203,7 @@ static bool ReadDVDFileFromSource(const char *path, s32 sourceEntryNum, u8 *&out
     }
 
     const u32 readSize = nw4r::ut::RoundUp(info.length, 0x20);
-    u8 *data = EGG::Heap::alloc<u8>(readSize, 0x20, heap);
+    u8 *data = EGG::Heap::alloc<u8>(readSize, alignment, heap);
     if (data == nullptr) {
         DVD::Close(&info);
         return false;
@@ -1265,6 +1265,44 @@ static bool IsValidExpandSize(u32 size) {
     return size >= sizeof(ARC::Header) && size <= 0x7fffffffu;
 }
 
+static bool DecodeArchive(const u8 *src, u32 size, u8 *dest, u32 expandedSize) {
+    u32 input = 0x10;
+    u32 output = 0;
+    while (output < expandedSize) {
+        if (input >= size)
+            return false;
+        const u8 flags = src[input++];
+        for (u32 mask = 0x80; mask && output < expandedSize; mask >>= 1) {
+            if (flags & mask) {
+                if (input >= size)
+                    return false;
+                dest[output++] = src[input++];
+                continue;
+            }
+
+            if (size - input < 2)
+                return false;
+            const u32 pair = (src[input] << 8) | src[input + 1];
+            input += 2;
+            const u32 distance = (pair & 0xfff) + 1;
+            u32 length = (pair >> 12) + 2;
+            if (length == 2) {
+                if (input >= size)
+                    return false;
+                length = src[input++] + 0x12;
+            }
+            if (distance > output || length > expandedSize - output)
+                return false;
+            // Yaz backreferences can overlap the bytes being written.
+            for (u32 i = 0; i < length; ++i) {
+                dest[output] = dest[output - distance];
+                ++output;
+            }
+        }
+    }
+    return true;
+}
+
 static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntryNum, u32 dataOffset, void *dest, u32 size, u32 readOffset) {
     if (dest == nullptr || fullPath == nullptr || fullPath[0] == '\0')
         return false;
@@ -1296,7 +1334,11 @@ static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntr
         return false;
     }
 
-    EGG::Decomp::decodeSZS(compressed, decoded);
+    if (!DecodeArchive(compressed, compressedSize, decoded, decodedSize)) {
+        EGG::Heap::free(decoded, heap);
+        EGG::Heap::free(compressed, heap);
+        return false;
+    }
     memcpy(dest, decoded + dataOffset + readOffset, size);
     EGG::Heap::free(decoded, heap);
     EGG::Heap::free(compressed, heap);
@@ -1711,13 +1753,32 @@ static bool HasValidArchiveHeader(const u8 *data, u32 size) {
     return nodeOffset >= sizeof(ARC::Header) && nodeOffset <= fileOffset && fileOffset <= size && nodeSize >= sizeof(U8Node) && nodeSize <= fileOffset - nodeOffset;
 }
 
-static bool HasValidArchiveRoot(const u8 *nodes, u32 nodeSize) {
+static bool HasValidArchiveNodes(const u8 *nodes, u32 nodeSize, u32 fileOffset, u32 size) {
     const u32 count = ReadBE32(nodes + 8);
-    return nodes[0] == 1 && count != 0 && count <= nodeSize / sizeof(U8Node);
+    if (nodes[0] != 1 || count == 0 || count > nodeSize / sizeof(U8Node))
+        return false;
+
+    const u32 names = count * sizeof(U8Node);
+    // Every referenced name must reach a terminator within the string table.
+    while (nodeSize > names && nodes[nodeSize - 1] != 0) --nodeSize;
+    for (u32 i = 0; i < count; ++i) {
+        const u8 *node = nodes + i * sizeof(U8Node);
+        if ((ReadBE32(node) & 0xffffff) >= nodeSize - names)
+            return false;
+        const u32 offset = ReadBE32(node + 4);
+        const u32 length = ReadBE32(node + 8);
+        if (node[0] == 1) {
+            // Legacy tracks can have overlapping directory ranges and omit "." from parent indices.
+            if ((i == 0 ? offset != 0 : offset >= i) || length <= i || length > count)
+                return false;
+        } else if (node[0] != 0 || (length != 0 && offset < fileOffset) || offset > size || length > size - offset)
+            return false;
+    }
+    return true;
 }
 
 static bool IsValidArchive(const u8 *data, u32 size) {
-    return data != nullptr && HasValidArchiveHeader(data, size) && HasValidArchiveRoot(data + ReadBE32(data + 4), ReadBE32(data + 8));
+    return data != nullptr && HasValidArchiveHeader(data, size) && HasValidArchiveNodes(data + ReadBE32(data + 4), ReadBE32(data + 8), ReadBE32(data + 12), size);
 }
 
 static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u32 maxBRSARCount, const char *relativePath, s32 sourceEntryNum, u32 fileSize) {
@@ -1766,7 +1827,11 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
             return false;
         }
 
-        EGG::Decomp::decodeSZS(compressed, decodedArchive);
+        if (!DecodeArchive(compressed, compressedSize, decodedArchive, archiveSize)) {
+            EGG::Heap::free(decodedArchive, heap);
+            EGG::Heap::free(compressed, heap);
+            return false;
+        }
         EGG::Heap::free(compressed, heap);
         memcpy(headerBytes, decodedArchive, sizeof(headerBytes));
         archiveBytes = decodedArchive;
@@ -1800,7 +1865,7 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
         }
     }
 
-    if (!HasValidArchiveRoot(meta, combinedNodeSize)) {
+    if (!HasValidArchiveNodes(meta, combinedNodeSize, ReadBE32(headerBytes + 12), archiveSize)) {
         EGG::Heap::free(meta, heap);
         if (decodedArchive != nullptr)
             EGG::Heap::free(decodedArchive, heap);
@@ -3938,6 +4003,8 @@ static void MountLoadedArchive(ArchiveFile *file, EGG::Heap *heap) {
     file->archive = nullptr;
     if (file->rawArchive != nullptr) {
         file->archive = EGG::Archive::Mount(file->rawArchive, heap, 4);
+        if (file->archive == nullptr)
+            file->Unmount();
     }
     file->status = file->archive != nullptr ? ARCHIVE_STATUS_MOUNTED : ARCHIVE_STATUS_NONE;
 }
@@ -3986,60 +4053,43 @@ static void ArchiveFileLoadOverride(ArchiveFile *file, const char *path, EGG::He
         dumpHeap = mountHeap;
     }
 
+    const bool fromTail = isCompressed || allocDirection < 0;
     if (file->status == ARCHIVE_STATUS_NONE) {
-        bool ripped = false;
-        EGG::DvdRipper::EAllocDirection ripAlloc = EGG::DvdRipper::ALLOC_FROM_HEAD;
-        s32 align = -8;
-        if (isCompressed == 0) {
-            align = allocDirection;
-        }
-        if (align < 0) {
-            ripAlloc = EGG::DvdRipper::ALLOC_FROM_TAIL;
-        }
-
-        // Keep the original request for DVD-backed overrides so DvdFile's hooked entry lookup can return the
-        // cached FST index without scanning the large `/patches` directory again.
+        const EGG::DvdRipper::EAllocDirection ripAlloc = fromTail ? EGG::DvdRipper::ALLOC_FROM_TAIL : EGG::DvdRipper::ALLOC_FROM_HEAD;
         const char *ripPath = sourceEntryNum >= 0 ? requestedPath : finalPath;
-        void *rippedData = EGG::DvdRipper::LoadToMainRAM(ripPath, nullptr, dumpHeap, ripAlloc, 0, nullptr, &file->compressedArchiveSize);
-        if (rippedData == nullptr && redirected && requestedPath != nullptr) {
-            file->compressedArchiveSize = 0;
-            redirected = false;
-            finalPath = requestedPath;
-            rippedData = EGG::DvdRipper::LoadToMainRAM(requestedPath, nullptr, dumpHeap, ripAlloc, 0, nullptr, &file->compressedArchiveSize);
-        }
-        file->compressedArchive = rippedData;
-
-        if (file->compressedArchiveSize == 0 || rippedData == nullptr) {
-            file->compressedArchiveSize = 0;
-        } else {
+        file->compressedArchive = EGG::DvdRipper::LoadToMainRAM(ripPath, nullptr, dumpHeap, ripAlloc, 0, nullptr, &file->compressedArchiveSize);
+        if (file->compressedArchive != nullptr) {
             file->dumpHeap = dumpHeap;
-            ripped = true;
-        }
-
-        file->status = ripped ? ARCHIVE_STATUS_DUMPED : ARCHIVE_STATUS_NONE;
-    }
-
-    if (file->status == ARCHIVE_STATUS_DUMPED) {
-        if (isCompressed) {
-            file->Decompress(requestedPath, mountHeap, info);
-            if (file->status == ARCHIVE_STATUS_NONE && redirected)
-                OS::Report("[Pulsar] Archive override: %s\n", finalPath);
-        } else {
-            if (!IsValidArchive(static_cast<const u8 *>(file->compressedArchive), file->compressedArchiveSize)) {
-                RejectArchive(file, finalPath, "invalid U8 header");
-                return;
-            }
-            file->rawArchive = file->compressedArchive;
-            file->archiveSize = file->compressedArchiveSize;
-            file->archiveHeap = file->dumpHeap;
-            file->compressedArchive = nullptr;
-            file->compressedArchiveSize = 0;
-            file->dumpHeap = nullptr;
-            file->status = ARCHIVE_STATUS_DECOMPRESSED;
+            file->status = ARCHIVE_STATUS_DUMPED;
         }
     }
-    if (file->status == ARCHIVE_STATUS_DECOMPRESSED)
-        MountLoadedArchive(file, mountHeap);
+
+    for (;;) {
+        if (file->status == ARCHIVE_STATUS_DUMPED) {
+            if (isCompressed)
+                file->Decompress(requestedPath, mountHeap, info);
+            else if (!IsValidArchive(static_cast<const u8 *>(file->compressedArchive), file->compressedArchiveSize))
+                RejectArchive(file, finalPath, "invalid U8 archive");
+            else
+                file->SetDumpToDecompressed();
+        }
+        if (file->status == ARCHIVE_STATUS_DECOMPRESSED)
+            MountLoadedArchive(file, mountHeap);
+        if (file->status != ARCHIVE_STATUS_NONE || !redirected)
+            return;
+
+        // DvdFile::open(path) would redirect the retry to the same broken override.
+        OS::Report("[Pulsar] Archive override failed: %s, retrying %s\n", finalPath, requestedPath);
+        redirected = false;
+        finalPath = requestedPath;
+        const s32 entry = DVD::ConvertPathToEntryNum(requestedPath);
+        u8 *data;
+        if (entry < 0 || !ReadDVDFileFromSource(requestedPath, entry, data, file->compressedArchiveSize, dumpHeap, fromTail ? -0x20 : 0x20))
+            return;
+        file->compressedArchive = data;
+        file->dumpHeap = dumpHeap;
+        file->status = ARCHIVE_STATUS_DUMPED;
+    }
 }
 kmBranch(0x80518e10, ArchiveFileLoadOverride);
 
@@ -4160,10 +4210,14 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
         return;
     }
 
-    EGG::Decomp::decodeSZS(compressedData, decompressedBuffer);
+    if (!DecodeArchive(compressedData, file->compressedArchiveSize, decompressedBuffer, expandSize)) {
+        EGG::Heap::free(decompressedBuffer, sourceArchiveHeap);
+        RejectArchive(file, path, "invalid Yaz stream");
+        return;
+    }
     if (!IsValidArchive(decompressedBuffer, expandSize)) {
         EGG::Heap::free(decompressedBuffer, sourceArchiveHeap);
-        RejectArchive(file, path, "invalid U8 header");
+        RejectArchive(file, path, "invalid U8 archive");
         return;
     }
 
