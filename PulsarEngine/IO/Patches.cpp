@@ -1737,14 +1737,12 @@ static bool ValidateArchiveNodes(const u8 *header, const u8 *nodes, u32 nodeSize
         const u32 length = ReadBE32(node + 8);
         if ((ReadBE32(node) & 0x00FFFFFF) != nextName - stringStart || nextName >= nodeSize || (nodes[nextName] == 0) != (i == 0))
             return false;
-        while (nextName < nodeSize && nodes[nextName] != 0)
-            ++nextName;
+        while (nextName < nodeSize && nodes[nextName] != 0) ++nextName;
         if (nextName == nodeSize)
             return false;
         ++nextName;
 
-        while (parent != 0 && i == ReadBE32(nodes + parent * sizeof(U8Node) + 8))
-            parent = ReadBE32(nodes + parent * sizeof(U8Node) + 4);
+        while (parent != 0 && i == ReadBE32(nodes + parent * sizeof(U8Node) + 8)) parent = ReadBE32(nodes + parent * sizeof(U8Node) + 4);
         if (node[0] == 1) {
             if (offset != parent || length <= i || length > ReadBE32(nodes + parent * sizeof(U8Node) + 8))
                 return false;
@@ -3406,6 +3404,14 @@ static u32 CountInPlaceOversizedOverrides(const U8Node *nodes, u32 nodeCount, co
     return oversizedNodes;
 }
 
+static void RestoreArchiveForRepack(const u8 *compressedData, u8 *buffer, u32 originalSize, u32 bufferSize, u32 validatedNodeSize) {
+    EGG::Decomp::decodeSZS(const_cast<u8 *>(compressedData), buffer);
+    reinterpret_cast<ARC::Header *>(buffer)->combinedNodeSize = validatedNodeSize;
+    if (bufferSize > originalSize) {
+        memset(buffer + originalSize, 0, bufferSize - originalSize);
+    }
+}
+
 bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &archiveSize, EGG::Heap *sourceHeap, EGG::Heap *&archiveHeap, u32 *outAppliedOverrides, u32 *outPatchedNodes,
   u32 *outMissingOverrides, const u8 *compressedData) {
     if (outAppliedOverrides != nullptr)
@@ -3661,6 +3667,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     }
 
     const u32 originalArchiveSize = archiveSize;
+    const u32 validatedNodeSize = header->combinedNodeSize;
     u32 newSize = dataStart + totalDataSize;
     newSize = nw4r::ut::RoundUp(newSize, 0x20);
 
@@ -3691,7 +3698,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     bool repackPartialFailure = false;
     u32 repackOrderCount = 0;
 
-    if (repackHeap == archiveHeap && allowSourceHeap && compressedData != nullptr) {
+    if (repackHeap == archiveHeap && allowSourceHeap && compressedData != nullptr && newSize >= originalArchiveSize) {
         // Same-heap repack is only safe when every file moves forward and no
         // override shrinks after later files have been relocated. In that narrow
         // case we can free the old archive, decompress the original SZS back into
@@ -3751,10 +3758,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
         newBuffer = static_cast<u8 *>(EGG::Heap::alloc(newSize, 0x20, repackHeap));
         triedSourceHeap = true;
         if (newBuffer != nullptr) {
-            EGG::Decomp::decodeSZS(const_cast<u8 *>(compressedData), newBuffer);
-            if (newSize > originalArchiveSize) {
-                memset(newBuffer + originalArchiveSize, 0, newSize - originalArchiveSize);
-            }
+            RestoreArchiveForRepack(compressedData, newBuffer, originalArchiveSize, newSize, validatedNodeSize);
         }
     } else if (repackHeap != archiveHeap || allowSourceHeap) {
         newBuffer = static_cast<u8 *>(EGG::Heap::alloc(newSize, 0x20, repackHeap));
@@ -3775,7 +3779,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
             // Same-heap repack may already have released the old archive, so rebuild the original before bailing out.
             archiveBase = static_cast<u8 *>(EGG::Heap::alloc(originalArchiveSize, 0x20, sourceHeap));
             if (archiveBase != nullptr) {
-                EGG::Decomp::decodeSZS(const_cast<u8 *>(compressedData), archiveBase);
+                RestoreArchiveForRepack(compressedData, archiveBase, originalArchiveSize, originalArchiveSize, validatedNodeSize);
                 archiveHeap = sourceHeap;
                 archiveSize = originalArchiveSize;
             }
@@ -3920,10 +3924,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     const u32 appliedOverrides = CountAppliedEntries(entryAppliedBits, taggedCandidates);
     if (repackPartialFailure) {
         if (useSameHeapRepack && compressedData != nullptr) {
-            EGG::Decomp::decodeSZS(const_cast<u8 *>(compressedData), newBuffer);
-            if (newSize > originalArchiveSize) {
-                memset(newBuffer + originalArchiveSize, 0, newSize - originalArchiveSize);
-            }
+            RestoreArchiveForRepack(compressedData, newBuffer, originalArchiveSize, newSize, validatedNodeSize);
             archiveBase = newBuffer;
             archiveSize = originalArchiveSize;
             archiveHeap = repackHeap;
