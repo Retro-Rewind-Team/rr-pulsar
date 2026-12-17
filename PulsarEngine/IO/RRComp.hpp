@@ -35,7 +35,7 @@ struct File {
     Entry entries[capacity];
 };
 
-// A pending penalty survives a power loss.
+// Legacy saves stored one pending penalty for all profiles.
 struct PendingPenalty {
     u32 pid;
     u32 mode;

@@ -130,10 +130,9 @@ void SetPendingPenalty(Mode mode, u32 penalty) {
     nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
     alignas(0x20) Contents contents;
     const u32 slot = contents.Load(pid);
-    contents.pending.pid = pid;
-    contents.pending.mode = mode;
-    contents.pending.penalizedCR = cr > minRating + penalty ? cr - penalty : minRating;
-    contents.file.entries[slot].cr[mode] = cr;
+    // Keep the starting CR in memory until results replace the provisional debit.
+    contents.file.entries[slot].cr[mode] = cr > minRating + penalty ? cr - penalty : minRating;
+    contents.unconfirmed[slot] |= 1 << mode;
     contents.Save();
 }
 
