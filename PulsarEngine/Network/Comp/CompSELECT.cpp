@@ -44,6 +44,8 @@ void WriteSELECT(Network::PulSELECT &packet, u32 pid) {
             continue;
         // Scores stay keyed by original aid across rejoins.
         packet.compScores[participant.initialAid] = participant.GetScore();
+        if (participant.rejoined)
+            packet.compRoster.rejoined |= 1 << participant.initialAid;
         if (participant.disconnected) {
             packet.compDisconnected |= 1 << participant.initialAid;
             if (participant.disconnectRace == 0)
@@ -125,6 +127,7 @@ void ReadSELECT(u8 aid, const Network::PulSELECT &packet) {
         player.firstRacePoints = packet.compRoster.firstRacePoints[player.initialAid];
         player.disconnectRace = player.firstRacePoints ? 0 : packet.compRace;
         player.disconnected = disconnected;
+        player.rejoined = (packet.compRoster.rejoined & (1 << player.initialAid)) != 0;
         player.score = packet.compScores[player.initialAid];
         player.disconnectPoints = 0;
     }

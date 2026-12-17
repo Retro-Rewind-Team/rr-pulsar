@@ -158,6 +158,7 @@ struct PulSELECT : public RKNet::SELECTPacket {
         FroomCPUs::Roster cpuRoster;
         struct {
             u8 firstRacePoints[12];
+            u16 rejoined;
         } compRoster;
     };
     u32 vr;
