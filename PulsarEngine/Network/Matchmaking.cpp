@@ -117,7 +117,7 @@ void CustomRandomizeServers() {
                 room = server;
         }
         const bool suspended = room != nullptr && SBServerGetIntValueA(room, "dwc_suspend", 0) != 0;
-        if (suspended || ++Comp::rejoinAttempts <= 5) {
+        if (++Comp::rejoinAttempts <= 5) {
             for (int i = count - 1; i >= 0; --i) {
                 void *const server = ServerBrowserGetServerAtIndexA(sb, i);
                 if (server && (server != room || suspended))
