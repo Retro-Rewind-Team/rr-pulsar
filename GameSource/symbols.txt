@@ -256,6 +256,11 @@ FastOpen__3DVDFiPQ23DVD8FileInfo = 0x8015e254
 Open__3DVDFPCcPQ23DVD8FileInfo = 0x8015e2bc
 Close__3DVDFPQ23DVD8FileInfo = 0x8015e568
 ReadPrio__3DVDFPQ23DVD8FileInfoPviii = 0x8015e834
+DVDConvertPathToEntryNum_body = 0x8015df50
+DVDFstEntries = 0x80386640
+DVDFstStrings = 0x8038663c
+DVDCurrentDirectory = 0x80386628
+DVDLongFileNameSupport = 0x803858b8
 
 #ISFS
 CreateDir__4ISFSFPCcUcQ23IOS4ModeQ23IOS4ModeQ23IOS4Mode = 0x80169e74
