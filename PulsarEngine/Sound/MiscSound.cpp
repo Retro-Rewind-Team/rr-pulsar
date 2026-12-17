@@ -329,8 +329,8 @@ kmWrite32(0x80719920, 0x48000010);
 // disable THP and demo by blring SinglePlayer::CalcTitlePageNext
 kmWrite32(0x806fa738, 0x4e800020);
 
-static nw4r::snd::detail::FrameHeap *raceSoundHeap = nullptr;
-struct RaceSoundBuffer {
+static nw4r::snd::detail::FrameHeap *sceneSoundHeap = nullptr;
+struct SceneSoundBuffer {
     void *buffer;
     u32 size;
     MEM::HeapHandle heap;
@@ -341,22 +341,36 @@ struct RaceSoundBuffer {
 static EGG::ExpHeap *CreateRaceSoundHeap(int, EGG::Heap *parent, u16 flags) {
     // Only NW4R states and disposal records need a private heap. Reserving
     // 10 MiB of contiguous MEM2 fails after large course and UI archives load.
-    return EGG::ExpHeap::Create(0x40100, parent, flags);
+    EGG::ExpHeap *heap = EGG::ExpHeap::Create(0x40100, parent, flags);
+    if (heap == nullptr)
+        heap = EGG::ExpHeap::Create(0x40100, GameScene::GetCurrent()->structsHeaps.heaps[0], flags);
+    return heap;
 }
 kmCall(0x805542d8, CreateRaceSoundHeap);
 
-static void InitializeRaceSoundHeap(EGG::SoundHeapMgr *manager, EGG::Heap *heap, u32 size) {
-    raceSoundHeap = nullptr;
-    if (GameScene::GetCurrent()->id == SCENE_ID_RACE) {
-        raceSoundHeap = &manager->heap.frameHeap;
-        size = heap->getAllocatableSize(0x20);
+static EGG::ExpHeap *CreateMenuSoundHeap(int size, EGG::Heap *parent, u16 flags) {
+    // Large UI archives can leave less than the 8 MiB block in MEM2.
+    EGG::ExpHeap *heap = EGG::ExpHeap::Create(size, parent, flags);
+    if (heap == nullptr)
+        heap = CreateRaceSoundHeap(size, parent, flags);
+    return heap;
+}
+kmCall(0x805551ac, CreateMenuSoundHeap);
+
+static void InitializeSceneSoundHeap(EGG::SoundHeapMgr *manager, EGG::Heap *heap, u32 size) {
+    // A heap smaller than requested only holds states, sound data goes to the scene heaps.
+    sceneSoundHeap = nullptr;
+    const u32 allocatable = heap->getAllocatableSize(0x20);
+    if (allocatable < size) {
+        sceneSoundHeap = &manager->heap.frameHeap;
+        size = allocatable;
     }
     manager->Initialize(heap, size);
 }
-kmCall(0x806fe024, InitializeRaceSoundHeap);
+kmCall(0x806fe024, InitializeSceneSoundHeap);
 
-static void DisposeRaceSoundBuffer(void *buffer, u32, void *) {
-    RaceSoundBuffer *entry = static_cast<RaceSoundBuffer *>(buffer);
+static void DisposeSceneSoundBuffer(void *buffer, u32, void *) {
+    SceneSoundBuffer *entry = static_cast<SceneSoundBuffer *>(buffer);
     if (entry->callback != nullptr)
         entry->callback(entry->buffer, entry->size, entry->arg);
     const int interrupts = OS::DisableInterrupts();
@@ -364,8 +378,8 @@ static void DisposeRaceSoundBuffer(void *buffer, u32, void *) {
     OS::RestoreInterrupts(interrupts);
 }
 
-static void *AllocRaceSoundBuffer(nw4r::snd::detail::FrameHeap *heap, u32 size, void *callback, void *arg) {
-    if (heap != raceSoundHeap)
+static void *AllocSceneSoundBuffer(nw4r::snd::detail::FrameHeap *heap, u32 size, void *callback, void *arg) {
+    if (heap != sceneSoundHeap)
         return heap->Alloc(size, callback, arg);
 
     const GameScene *scene = GameScene::GetCurrent();
@@ -385,7 +399,7 @@ static void *AllocRaceSoundBuffer(nw4r::snd::detail::FrameHeap *heap, u32 size, 
 
     // FrameHeap invokes this callback on both LoadState and Destroy, preserving
     // sound invalidation and freeing the external buffer at its original level.
-    RaceSoundBuffer *entry = static_cast<RaceSoundBuffer *>(heap->Alloc(sizeof(RaceSoundBuffer), reinterpret_cast<void *>(DisposeRaceSoundBuffer), nullptr));
+    SceneSoundBuffer *entry = static_cast<SceneSoundBuffer *>(heap->Alloc(sizeof(SceneSoundBuffer), reinterpret_cast<void *>(DisposeSceneSoundBuffer), nullptr));
     if (entry == nullptr) {
         interrupts = OS::DisableInterrupts();
         MEM::FreeToExpHeap(parent, buffer);
@@ -399,8 +413,8 @@ static void *AllocRaceSoundBuffer(nw4r::snd::detail::FrameHeap *heap, u32 size, 
     entry->arg = arg;
     return buffer;
 }
-kmCall(0x800a2ff0, AllocRaceSoundBuffer);
-kmCall(0x800a3060, AllocRaceSoundBuffer);
+kmCall(0x800a2ff0, AllocSceneSoundBuffer);
+kmCall(0x800a3060, AllocSceneSoundBuffer);
 
 }  // namespace Sound
 }  // namespace Pulsar
