@@ -76,15 +76,9 @@ void UpdateScores(const RacedataScenario &scenario) {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     for (u32 player = 0; player < scenario.playerCount; ++player) {
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
-        if (aid >= PLAYER_COUNT)
+        if (aid >= PLAYER_COUNT || !participants[aid].valid)
             continue;
         Participant &participant = participants[aid];
-        if (!participant.valid) {
-            participant.valid = true;
-            participant.initialAid = aid;
-            participant.pid = pids[aid];
-            participant.cr = GetPlayerCR(aid);
-        }
         participant.present = true;
         participant.score = scenario.players[player].score;
     }
