@@ -4,6 +4,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <PulsarSystem.hpp>
+#include <UI/ExtendedTeamSelect/ExtendedTeamManager.hpp>
 
 namespace Pulsar {
 namespace Comp {
@@ -100,11 +101,15 @@ void ReadSELECT(u8 aid, const Network::PulSELECT &packet) {
     if (aid != sub.hostAid || packet.compFormat >= FORMAT_COUNT)
         return;
 
-    if (format == FORMAT_NONE) {
+    u8 hostTeams[PLAYER_COUNT];
+    for (u32 i = 0; i < PLAYER_COUNT; ++i) {
+        hostTeams[i] = (packet.compTeams[i / 2] >> (i % 2 * 4)) & 0xF;
+        if (hostTeams[i] >= UI::TEAM_COUNT)
+            return;
+    }
+    if (format != packet.compFormat || memcmp(teams, hostTeams, sizeof(teams)) != 0) {
         format = packet.compFormat;
-        for (u32 i = 0; i < PLAYER_COUNT; ++i) {
-            teams[i] = (packet.compTeams[i / 2] >> (i % 2 * 4)) & 0xF;
-        }
+        memcpy(teams, hostTeams, sizeof(teams));
         System::sInstance->UpdateContext();
         SetPlayerTeams();
     }
