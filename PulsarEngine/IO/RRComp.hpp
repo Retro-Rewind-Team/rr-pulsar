@@ -47,7 +47,7 @@ struct Contents {
     PendingPenalty pending;
     u8 unconfirmed[capacity];  // One bit per mode for each file entry.
 
-    u32 Load(u32 pid);
+    u32 Load(u32 pid, bool *found = nullptr);
     void Save() const;
 };
 

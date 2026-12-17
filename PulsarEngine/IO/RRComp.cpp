@@ -16,7 +16,7 @@ static s32 GetCurrentPid() {
     return save.licenses[save.curLicenseId].dwcAccUserData.gsProfileId;
 }
 
-u32 Contents::Load(u32 pid) {
+u32 Contents::Load(u32 pid, bool *found) {
     IO &io = *RRRating::ratingIO;
     s32 length = 0;
     if (io.OpenFile(path, FILE_MODE_READ)) {
@@ -36,6 +36,8 @@ u32 Contents::Load(u32 pid) {
             memset(unconfirmed, 0, sizeof(unconfirmed));
     }
 
+    if (found)
+        *found = true;
     Entry *entries = file.entries;
     u32 slot = 0;
     for (u32 i = 0; i < capacity; ++i) {
@@ -44,6 +46,8 @@ u32 Contents::Load(u32 pid) {
         if (entries[i].pid == 0 && entries[slot].pid != 0)
             slot = i;
     }
+    if (found)
+        *found = false;
     Entry &entry = entries[slot];
     entry.pid = pid;
     for (u32 mode = 0; mode < MODE_COUNT; ++mode) entry.cr[mode] = defaultRating;
@@ -145,7 +149,8 @@ void SyncRatings(const u32 *serverRatings) {
     {
         nw4r::ut::AutoMutexLock lock(RRRating::ratingMutex);
         alignas(0x20) Contents contents;
-        const u32 slot = contents.Load(pid);
+        bool found;
+        const u32 slot = contents.Load(pid, &found);
         Entry &entry = contents.file.entries[slot];
         u8 &unconfirmed = contents.unconfirmed[slot];
         bool changed = false;
@@ -157,7 +162,7 @@ void SyncRatings(const u32 *serverRatings) {
             if (needsConfirmation && server == local) {
                 unconfirmed &= ~mask;
                 changed = true;
-            } else if (!needsConfirmation && hasEntry && server > local && server <= maxRating) {
+            } else if (!needsConfirmation && hasEntry && server >= minRating && server <= maxRating && (!found || server > local)) {
                 entry.cr[mode] = server;
                 cachedRatings[mode] = server;
                 changed = true;
