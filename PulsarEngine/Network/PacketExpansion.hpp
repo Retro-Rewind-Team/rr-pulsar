@@ -153,7 +153,13 @@ struct PulSELECT : public RKNet::SELECTPacket {
 
     u8 transmission[2];
 
-    FroomCPUs::Roster cpuRoster;
+    // Competitive rooms never use the friend-room CPU roster.
+    union {
+        FroomCPUs::Roster cpuRoster;
+        struct {
+            u8 firstRacePoints[12];
+        } compRoster;
+    };
     u32 vr;
     u32 br;
     // Competitive mode: the sender's CR and format vote, then the host's decided format and teams (4 bits per aid)
