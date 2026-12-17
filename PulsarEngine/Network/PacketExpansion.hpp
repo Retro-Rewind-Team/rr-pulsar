@@ -159,6 +159,8 @@ struct PulSELECT : public RKNet::SELECTPacket {
         struct {
             u8 firstRacePoints[12];
             u16 rejoined;
+            u32 pids[12];
+            u16 ratings[12];
         } compRoster;
     };
     u32 vr;

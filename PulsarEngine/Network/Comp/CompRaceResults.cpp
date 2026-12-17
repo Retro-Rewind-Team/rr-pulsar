@@ -25,13 +25,15 @@ void PrepareRace() {
             continue;
         racePlayer.score = racePlayer.previousScore;
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
-        if (aid >= PLAYER_COUNT || participants[aid].valid)
+        if (aid >= PLAYER_COUNT)
             continue;
         Participant &participant = participants[aid];
-        participant.valid = true;
-        participant.initialAid = aid;
-        participant.pid = pids[aid];
-        participant.cr = GetPlayerCR(aid);
+        if (!participant.valid) {
+            participant.valid = true;
+            participant.initialAid = aid;
+            participant.pid = pids[aid];
+            participant.cr = GetPlayerCR(aid);
+        }
         memcpy(participant.name, SectionMgr::sInstance->sectionParams->playerMiis.GetMii(player)->info.name, sizeof(participant.name));
     }
 
@@ -74,9 +76,15 @@ void UpdateScores(const RacedataScenario &scenario) {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     for (u32 player = 0; player < scenario.playerCount; ++player) {
         const u8 aid = controller->aidsBelongingToPlayerIds[player];
-        if (aid >= PLAYER_COUNT || !participants[aid].valid)
+        if (aid >= PLAYER_COUNT)
             continue;
         Participant &participant = participants[aid];
+        if (!participant.valid) {
+            participant.valid = true;
+            participant.initialAid = aid;
+            participant.pid = pids[aid];
+            participant.cr = GetPlayerCR(aid);
+        }
         participant.present = true;
         participant.score = scenario.players[player].score;
     }

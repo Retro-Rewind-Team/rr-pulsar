@@ -126,7 +126,7 @@ void ApplyDisconnectPenalty() {
     const u32 penalty = rejoined ? CompRating::rejoinDisconnectPenalty : CompRating::disconnectPenalty;
     CompRating::SetRating(mode, cr > penalty ? cr - penalty : 0);
 
-    if (!rejoined && SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber < RACE_COUNT - 1) {
+    if (!rejoined && format != FORMAT_NONE && SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber < RACE_COUNT - 1) {
         rejoinGroupId = lobbyGroupId;
         rejoinRegion = System::sInstance->netMgr.region;
         rejoinAttempts = 0;

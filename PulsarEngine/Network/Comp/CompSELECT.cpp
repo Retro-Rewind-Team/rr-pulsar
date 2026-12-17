@@ -33,8 +33,20 @@ void WriteSELECT(Network::PulSELECT &packet, u32 pid) {
         return;
 
     packet.compVote = localVote;
-    if (format == FORMAT_NONE && sub.localAid == sub.hostAid)
+    if (format == FORMAT_NONE && sub.localAid == sub.hostAid) {
         DecideFormat(sub);
+        if (format != FORMAT_NONE) {
+            for (u8 aid = 0; aid < PLAYER_COUNT; ++aid) {
+                if ((sub.availableAids & (1 << aid)) == 0)
+                    continue;
+                Participant &player = participants[aid];
+                player.valid = true;
+                player.initialAid = aid;
+                player.pid = pids[aid];
+                player.cr = GetPlayerCR(aid);
+            }
+        }
+    }
 
     packet.compFormat = format;
     packet.compRace = SectionMgr::sInstance->sectionParams->onlineParams.currentRaceNumber;
@@ -44,6 +56,8 @@ void WriteSELECT(Network::PulSELECT &packet, u32 pid) {
         if (!participant.valid)
             continue;
         // Scores stay keyed by original aid across rejoins.
+        packet.compRoster.pids[participant.initialAid] = participant.pid;
+        packet.compRoster.ratings[participant.initialAid] = participant.cr;
         packet.compScores[participant.initialAid] = participant.GetScore();
         if (participant.rejoined)
             packet.compRoster.rejoined |= 1 << participant.initialAid;
@@ -106,6 +120,24 @@ void ReadSELECT(u8 aid, const Network::PulSELECT &packet) {
         hostTeams[i] = (packet.compTeams[i / 2] >> (i % 2 * 4)) & 0xF;
         if (hostTeams[i] >= UI::TEAM_COUNT)
             return;
+    }
+    if (lastResultsRace < 0 && !rejoining && packet.compRoster.pids[aid] != 0) {
+        for (u8 i = 0; i < PLAYER_COUNT; ++i) {
+            Participant &player = participants[i];
+            const u32 pid = packet.compRoster.pids[i];
+            if (pid == 0) {
+                if (player.disconnected)
+                    --disconnectCount;
+                player = Participant();
+                continue;
+            }
+            player.valid = true;
+            player.initialAid = i;
+            player.pid = pid;
+            player.cr = packet.compRoster.ratings[i];
+            if ((packet.compDisconnected & (1 << i)) || !(sub.availableAids & (1 << i)))
+                DisconnectPlayer(i);
+        }
     }
     if (format != packet.compFormat || memcmp(teams, hostTeams, sizeof(teams)) != 0) {
         format = packet.compFormat;
