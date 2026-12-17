@@ -171,10 +171,8 @@ static void UpdateLobby() {
 static FrameLoadHook menuUpdate(UpdateLobby);
 static RaceFrameHook raceUpdate(UpdateLobby);
 
-bool IsRejoinRoom(u32 groupId, u32 hostPid, int started) {
-    if (groupId == rejoinGroupId)
-        return true;
-    if (started == 0)
+bool IsMigratedRoom(u32 hostPid, int started) {
+    if (hostPid == 0 || started == 0)
         return false;
     for (u8 aid = 0; aid < PLAYER_COUNT; ++aid) {
         if (participants[aid].valid && participants[aid].pid == hostPid)

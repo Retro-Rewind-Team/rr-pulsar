@@ -30,7 +30,7 @@ bool IsActive();
 bool IsLobbyActive();
 CompRating::Mode GetRatingMode();
 SectionId EnterLobby(SectionId id);
-bool IsRejoinRoom(u32 groupId, u32 hostPid, int started);
+bool IsMigratedRoom(u32 hostPid, int started);
 void ApplyDisconnectPenalty();
 
 }  // namespace Comp

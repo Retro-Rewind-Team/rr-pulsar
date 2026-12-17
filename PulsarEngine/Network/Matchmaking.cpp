@@ -107,15 +107,25 @@ void CustomRandomizeServers() {
     const bool isComp = Comp::IsActive();
     if (isComp && Comp::rejoinGroupId != 0) {
         void *room = nullptr;
+        bool ambiguous = false;
         for (int i = 0; i < count; ++i) {
             void *const server = ServerBrowserGetServerAtIndexA(sb, i);
             if (!server)
                 continue;
             const u32 groupId = SBServerGetIntValueA(server, "dwc_groupid", 0);
             const u32 hostPid = SBServerGetIntValueA(server, "dwc_pid", 0);
-            if (Comp::IsRejoinRoom(groupId, hostPid, SBServerGetIntValueA(server, "em_lobby", 0)))
+            if (groupId == Comp::rejoinGroupId) {
                 room = server;
+                ambiguous = false;
+                break;
+            }
+            if (Comp::IsMigratedRoom(hostPid, SBServerGetIntValueA(server, "em_lobby", 0))) {
+                ambiguous = room != nullptr;
+                room = server;
+            }
         }
+        if (ambiguous)
+            room = nullptr;
         const bool suspended = room != nullptr && SBServerGetIntValueA(room, "dwc_suspend", 0) != 0;
         if (++Comp::rejoinAttempts <= 5) {
             for (int i = count - 1; i >= 0; --i) {
