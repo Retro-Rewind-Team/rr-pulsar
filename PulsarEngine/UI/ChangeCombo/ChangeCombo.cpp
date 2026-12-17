@@ -221,7 +221,7 @@ void ExpVR::OnInit() {
     bool isRandomHidden = false;
     if (Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ONLINERANDOMBUTTON) == RANDOMBUTTON_DISABLED)
         isRandomHidden = true;
-    if (Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
+    if (Comp::IsActive() || Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
         isRandomHidden = true;
 
     this->AddControl(0xF, this->randomComboButton, 0);
@@ -272,7 +272,7 @@ void ExpVR::OnInit() {
 }
 
 static void RandomizeCombo() {
-    if (Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
+    if (Comp::IsActive() || Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
         return;
     Random random;
     const SectionMgr *sectionMgr = SectionMgr::sInstance;
@@ -329,7 +329,7 @@ static void RandomizeCombo() {
 }
 
 void ExpVR::RandomizeComboVR(PushButton &randomComboButton, u32 hudSlotId) {
-    if (Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
+    if (Comp::IsActive() || Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled())
         return;
     this->comboButtonState = 1;
     this->EndStateAnimated(0, randomComboButton.GetAnimationFrameSize());
@@ -384,7 +384,7 @@ void ExpVR::AfterControlUpdate() {
         const System *system = System::sInstance;
         const bool isKOd = ShouldHideComboButtons(*system);
 
-        const bool isRandomHidden = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ONLINERANDOMBUTTON) == RANDOMBUTTON_DISABLED || Restrictions::IsCharacterRestrictionEnabled()
+        const bool isRandomHidden = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ONLINERANDOMBUTTON) == RANDOMBUTTON_DISABLED || Comp::IsActive() || Restrictions::IsCharacterRestrictionEnabled()
           || Restrictions::IsVehicleRestrictionEnabled();
 
         this->randomComboButton.isHidden = isKOd || isRandomHidden;
