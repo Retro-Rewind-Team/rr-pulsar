@@ -15,6 +15,7 @@
 #include <kamek.hpp>
 #include <PulsarSystem.hpp>
 #include <RetroRewindChannel.hpp>
+#include <Extra/WiiSZS.hpp>
 #include <IO/Patches.hpp>
 #include <IO/SDIO.hpp>
 #include <Settings/Settings.hpp>
@@ -1265,8 +1266,6 @@ static bool IsValidExpandSize(u32 size) {
     return size >= sizeof(ARC::Header) && size <= 0x7fffffffu;
 }
 
-extern "C" u32 decodeSZSCheckedAsm(void *dest, const void *src, u32 compressedSize, u32 expandedSize);
-
 static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntryNum, u32 dataOffset, void *dest, u32 size, u32 readOffset) {
     if (dest == nullptr || fullPath == nullptr || fullPath[0] == '\0')
         return false;
@@ -1298,7 +1297,7 @@ static bool ReadCompressedOverrideDataRange(const char *fullPath, s32 sourceEntr
         return false;
     }
 
-    if (!decodeSZSCheckedAsm(decoded, compressed, compressedSize, decodedSize)) {
+    if (!WiiSZS::DecodeArchive(compressed, compressedSize, decoded, decodedSize)) {
         EGG::Heap::free(decoded, heap);
         EGG::Heap::free(compressed, heap);
         return false;
@@ -1791,7 +1790,7 @@ static bool ScanModdingArchiveFile(ScanBuildState &state, u32 maxTaggedCount, u3
             return false;
         }
 
-        if (!decodeSZSCheckedAsm(decodedArchive, compressed, compressedSize, archiveSize)) {
+        if (!WiiSZS::DecodeArchive(compressed, compressedSize, decodedArchive, archiveSize)) {
             EGG::Heap::free(decodedArchive, heap);
             EGG::Heap::free(compressed, heap);
             return false;
@@ -3390,19 +3389,8 @@ static u32 CountInPlaceOversizedOverrides(const U8Node *nodes, u32 nodeCount, co
     return oversizedNodes;
 }
 
-static bool RestoreRepackBuffer(u8 *&buffer, u32 capacity, EGG::Heap *heap, const u8 *compressedData, u32 compressedSize, u32 originalSize) {
-    if (capacity < originalSize || !decodeSZSCheckedAsm(buffer, compressedData, compressedSize, originalSize)) {
-        EGG::Heap::free(buffer, heap);
-        buffer = nullptr;
-        return false;
-    }
-    if (capacity > originalSize)
-        memset(buffer + originalSize, 0, capacity - originalSize);
-    return true;
-}
-
 bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &archiveSize, EGG::Heap *sourceHeap, EGG::Heap *&archiveHeap, u32 *outAppliedOverrides, u32 *outPatchedNodes,
-  u32 *outMissingOverrides, const u8 *compressedData, u32 compressedSize) {
+  u32 *outMissingOverrides, const u8 *compressedData) {
     if (outAppliedOverrides != nullptr)
         *outAppliedOverrides = 0;
     if (outPatchedNodes != nullptr)
@@ -3686,7 +3674,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     bool repackPartialFailure = false;
     u32 repackOrderCount = 0;
 
-    if (repackHeap == archiveHeap && allowSourceHeap && compressedData != nullptr && newSize >= originalArchiveSize) {
+    if (repackHeap == archiveHeap && allowSourceHeap && compressedData != nullptr) {
         // Same-heap repack is only safe when every file moves forward and no
         // override shrinks after later files have been relocated. In that narrow
         // case we can free the old archive, decompress the original SZS back into
@@ -3745,8 +3733,12 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
         archiveBase = nullptr;
         newBuffer = static_cast<u8 *>(EGG::Heap::alloc(newSize, 0x20, repackHeap));
         triedSourceHeap = true;
-        if (newBuffer != nullptr && !RestoreRepackBuffer(newBuffer, newSize, repackHeap, compressedData, compressedSize, originalArchiveSize))
-            return false;
+        if (newBuffer != nullptr) {
+            WiiSZS::Decode(compressedData, newBuffer);
+            if (newSize > originalArchiveSize) {
+                memset(newBuffer + originalArchiveSize, 0, newSize - originalArchiveSize);
+            }
+        }
     } else if (repackHeap != archiveHeap || allowSourceHeap) {
         newBuffer = static_cast<u8 *>(EGG::Heap::alloc(newSize, 0x20, repackHeap));
     }
@@ -3766,8 +3758,7 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
             // Same-heap repack may already have released the old archive, so rebuild the original before bailing out.
             archiveBase = static_cast<u8 *>(EGG::Heap::alloc(originalArchiveSize, 0x20, sourceHeap));
             if (archiveBase != nullptr) {
-                if (!RestoreRepackBuffer(archiveBase, originalArchiveSize, sourceHeap, compressedData, compressedSize, originalArchiveSize))
-                    return false;
+                WiiSZS::Decode(compressedData, archiveBase);
                 archiveHeap = sourceHeap;
                 archiveSize = originalArchiveSize;
             }
@@ -3912,8 +3903,10 @@ bool ApplyLooseOverrides(const char *archiveBaseLower, u8 *&archiveBase, u32 &ar
     const u32 appliedOverrides = CountAppliedEntries(entryAppliedBits, taggedCandidates);
     if (repackPartialFailure) {
         if (useSameHeapRepack && compressedData != nullptr) {
-            if (!RestoreRepackBuffer(newBuffer, newSize, repackHeap, compressedData, compressedSize, originalArchiveSize))
-                return false;
+            WiiSZS::Decode(compressedData, newBuffer);
+            if (newSize > originalArchiveSize) {
+                memset(newBuffer + originalArchiveSize, 0, newSize - originalArchiveSize);
+            }
             archiveBase = newBuffer;
             archiveSize = originalArchiveSize;
             archiveHeap = repackHeap;
@@ -4180,7 +4173,7 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
         return;
     }
 
-    if (!decodeSZSCheckedAsm(decompressedBuffer, compressedData, file->compressedArchiveSize, expandSize)) {
+    if (!WiiSZS::DecodeArchive(compressedData, file->compressedArchiveSize, decompressedBuffer, expandSize)) {
         EGG::Heap::free(decompressedBuffer, sourceArchiveHeap);
         RejectArchive(file, path, "invalid Yaz stream");
         return;
@@ -4199,7 +4192,7 @@ static void SafeDecompress(ArchiveFile *file, const char *path, EGG::Heap *heap,
     u8 *archiveBase = decompressedBuffer;
     if (canApplyOverrides) {
         // `ApplyLooseOverrides()` may swap `archiveBase` to a repacked buffer on another heap.
-        ApplyLooseOverrides(archiveBaseLower, archiveBase, finalSize, sourceArchiveHeap, archiveHeap, &appliedOverrides, &patchedNodes, &missingOverrides, compressedData, file->compressedArchiveSize);
+        ApplyLooseOverrides(archiveBaseLower, archiveBase, finalSize, sourceArchiveHeap, archiveHeap, &appliedOverrides, &patchedNodes, &missingOverrides, compressedData);
     }
     if (archiveBase == nullptr) {
         RejectArchive(file, path, "archive repack failed");
