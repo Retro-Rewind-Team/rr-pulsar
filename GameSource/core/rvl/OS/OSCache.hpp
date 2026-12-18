@@ -20,6 +20,7 @@ void ICInvalidateRange(void *ptr, u32 size);
 // LOCKED CACHE
 void LCEnable();  // 801a1834
 void LCDisable();  // 801a186c
+void LCLoadBlocks(void *dest, const void *src, u32 blocks);  // 801a1894
 
 }  // namespace OS
 
