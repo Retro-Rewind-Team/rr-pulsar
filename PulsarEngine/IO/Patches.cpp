@@ -15,6 +15,7 @@
 #include <kamek.hpp>
 #include <PulsarSystem.hpp>
 #include <RetroRewindChannel.hpp>
+#include <IO/FSTIndex.hpp>
 #include <IO/Patches.hpp>
 #include <IO/SDIO.hpp>
 #include <Settings/Settings.hpp>
@@ -3284,7 +3285,7 @@ s32 ConvertPathToEntryNumWithLooseOverride(const char *path) {
     const char *finalPath = ResolveWholeFileOverride(path, resolvedPath, sizeof(resolvedPath), nullptr, &sourceEntryNum);
     if (sourceEntryNum >= 0)
         return sourceEntryNum;
-    return DVD::ConvertPathToEntryNum(finalPath);
+    return FSTIndex::ConvertPathToEntryNum(finalPath);
 }
 kmCall(0x800910b4, ConvertPathToEntryNumWithLooseOverride);
 kmCall(0x8009130c, ConvertPathToEntryNumWithLooseOverride);
