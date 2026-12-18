@@ -11,6 +11,7 @@
 #include <core/nw4r/g3d/res/ResTex.hpp>
 #include <core/rvl/OS/OSCache.hpp>
 #include <include/c_math.h>
+#include <include/c_string.h>
 
 namespace Pulsar {
 namespace Driver {
@@ -31,26 +32,29 @@ static void UnpackColor(u16 color, float rgb[3]) {
     rgb[2] = (color & 31) / 31.0f;
 }
 
-static float HoloColorWeight(const float rgb[3]) {
-    const float maxChannel = rgb[0] > rgb[1] ? (rgb[0] > rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] > rgb[2] ? rgb[1] : rgb[2]);
-    const float minChannel = rgb[0] < rgb[1] ? (rgb[0] < rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] < rgb[2] ? rgb[1] : rgb[2]);
-    const float chroma = maxChannel - minChannel;
-    if (chroma <= 0.0f)
-        return 0.0f;
-    float hue;
-    if (maxChannel == rgb[0]) {
-        hue = (rgb[1] - rgb[2]) / chroma;
-        if (hue < 0.0f)
-            hue += 6.0f;
-    } else if (maxChannel == rgb[1]) {
-        hue = (rgb[2] - rgb[0]) / chroma + 2.0f;
+static HoloTint GetHoloTint(const float rgb[3], bool fullShift = false) {
+    const float high = rgb[0] > rgb[1] ? (rgb[0] > rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] > rgb[2] ? rgb[1] : rgb[2]);
+    const float low = rgb[0] < rgb[1] ? (rgb[0] < rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] < rgb[2] ? rgb[1] : rgb[2]);
+    const float chroma = high - low;
+    HoloTint tint = {0.0f, 0.0f, 1.0f};
+    if (chroma == 0.0f)
+        return tint;
+    if (high == rgb[0]) {
+        tint.hue = (rgb[1] - rgb[2]) / chroma;
+        if (tint.hue < 0.0f)
+            tint.hue += 6.0f;
+    } else if (high == rgb[1]) {
+        tint.hue = (rgb[2] - rgb[0]) / chroma + 2.0f;
     } else {
-        hue = (rgb[0] - rgb[1]) / chroma + 4.0f;
+        tint.hue = (rgb[0] - rgb[1]) / chroma + 4.0f;
     }
-    hue *= 60.0f;
-    const float saturation = chroma / maxChannel;
-    const float skin = Smoothstep(0.0f, 12.0f, hue) * (1.0f - Smoothstep(42.0f, 55.0f, hue)) * (1.0f - Smoothstep(0.62f, 0.75f, saturation)) * Smoothstep(0.25f, 0.4f, maxChannel);
-    return Smoothstep(0.12f, 0.28f, saturation) * Smoothstep(0.06f, 0.14f, maxChannel) * (1.0f - skin);
+    tint.hue *= 60.0f;
+    const float saturation = chroma / high;
+    const float warm = Smoothstep(0.0f, 7.0f, tint.hue) * (1.0f - Smoothstep(42.0f, 55.0f, tint.hue));
+    const float skin = fullShift ? 0.0f : warm * (1.0f - Smoothstep(0.67f, 0.83f, saturation));
+    tint.weight = Smoothstep(0.10f, 0.26f, saturation) * Smoothstep(0.06f, 0.16f, high) * (1.0f - skin);
+    tint.neutral = (1.0f - Smoothstep(0.04f, 0.16f, saturation)) * (1.0f - skin * Smoothstep(0.02f, 0.09f, saturation));
+    return tint;
 }
 
 static float LinearChannel(float value) {
@@ -87,33 +91,77 @@ static u16 PackChannel(float linear, u32 max) {
     return static_cast<u16>(value * max + 0.5f);
 }
 
+static float FamilyAdjustment(const HoloSkin &skin, float hue) {
+    float adjustment = 0.0f;
+    for (u32 i = 1; i < 3; ++i) {
+        if (skin.families[i] == HOLO_FAMILY_COUNT)
+            break;
+        const u32 distance = (skin.families[i] + HOLO_FAMILY_COUNT - skin.families[0]) % HOLO_FAMILY_COUNT;
+        float delta = hue - skin.families[i] * 30.0f;
+        if (delta < 0.0f)
+            delta = -delta;
+        if (delta > 180.0f)
+            delta = 360.0f - delta;
+        const float strength = 1.0f - Smoothstep(15.0f, 45.0f, delta);
+        adjustment += HOLO_HARMONY[distance] * strength * (i == 1 ? 0.16f : 0.10f);
+    }
+    return adjustment;
+}
+
+static bool FitsRGB(const float rgb[3]) {
+    return rgb[0] >= -0.002f && rgb[0] <= 1.002f && rgb[1] >= -0.002f && rgb[1] <= 1.002f && rgb[2] >= -0.002f && rgb[2] <= 1.002f;
+}
+
+static float ShadeHoloColor(const float lab[3], float weight, float gold, float cosine, float sine, float adjustment, float result[3], float rgb[3]) {
+    const float light = lab[0];
+    const float midtone = 4.0f * light * (1.0f - light);
+    const float a = lab[1] * cosine - lab[2] * sine;
+    const float b = lab[1] * sine + lab[2] * cosine;
+    const float bend = adjustment + 0.09f * (2.0f * light - 1.0f) * a * 4.0f;
+    const float scale = 1.0f - 0.5f * bend * bend;
+    result[0] = light + 0.13f * b * midtone * weight;
+    result[1] = lab[1] + (a * scale - b * bend - lab[1]) * weight;
+    result[2] = lab[2] + (b * scale + a * bend - lab[2]) * weight;
+    if (gold > 0.0f) {
+        const float highlight = Smoothstep(0.35f, 0.90f, light);
+        const float chroma = 0.14f * Smoothstep(0.12f, 0.65f, light) * (1.0f - Smoothstep(0.76f, 1.0f, light));
+        result[1] += (chroma * (0.55f - 0.56f * highlight) - result[1]) * gold;
+        result[2] += (chroma * (0.81f + 0.19f * highlight) - result[2]) * gold;
+    }
+    OklabToLinear(result[0], result[1], result[2], rgb);
+    if (FitsRGB(rgb))
+        return 1.0f;
+
+    // Keep the hue and lightness while finding the strongest displayable chroma.
+    float low = 0.0f;
+    float high = 1.0f;
+    for (u32 i = 0; i < 5; ++i) {
+        const float test = (low + high) * 0.5f;
+        OklabToLinear(result[0], result[1] * test, result[2] * test, rgb);
+        if (FitsRGB(rgb))
+            low = test;
+        else
+            high = test;
+    }
+    result[1] *= low;
+    result[2] *= low;
+    OklabToLinear(result[0], result[1], result[2], rgb);
+    return low;
+}
+
 static u16 ShiftColor(HoloColors &colors, u16 color) {
     u32 &cached = colors.cache[(color ^ color >> 6) & (HOLO_COLOR_CACHE_SIZE - 1)];
     if (cached >> 16 == color)
         return cached & 0xffff;
     float rgb[3];
     UnpackColor(color, rgb);
-    const float weight = HoloColorWeight(rgb);
-    float lab[3];
-    RGBToOklab(rgb, lab);
-    const float gold = colors.gold * (1.0f - weight) * Smoothstep(0.18f, 0.35f, lab[0]);
+    const HoloTint tint = GetHoloTint(rgb, colors.fullShift);
+    const float gold = colors.gold * tint.neutral;
     u16 shifted = color;
-    if (weight > 0.001f || gold > 0.001f) {
-        const float angle = colors.angle * weight;
-        const float cosine = cos(angle);
-        const float sine = sin(angle);
-        float a = lab[1] * cosine - lab[2] * sine;
-        float b = lab[1] * sine + lab[2] * cosine;
-        const float goldChroma = 0.10f * Smoothstep(0.18f, 0.6f, lab[0]);
-        a += (goldChroma * 0.173648f - a) * gold;
-        b += (goldChroma * 0.984808f - b) * gold;
-        for (u32 i = 0; i < 12; ++i) {
-            OklabToLinear(lab[0], a, b, rgb);
-            if (rgb[0] >= -0.002f && rgb[0] <= 1.002f && rgb[1] >= -0.002f && rgb[1] <= 1.002f && rgb[2] >= -0.002f && rgb[2] <= 1.002f)
-                break;
-            a *= 0.85f;
-            b *= 0.85f;
-        }
+    if (tint.weight > 0.001f || gold > 0.001f) {
+        float lab[3], result[3];
+        RGBToOklab(rgb, lab);
+        ShadeHoloColor(lab, tint.weight, gold, colors.cosine, colors.sine, FamilyAdjustment(*colors.skin, tint.hue), result, rgb);
         shifted = PackChannel(rgb[0], 31) << 11 | PackChannel(rgb[1], 63) << 5 | PackChannel(rgb[2], 31);
     }
     cached = static_cast<u32>(color) << 16 | shifted;
@@ -135,11 +183,24 @@ static u16 ShiftRGB5A3(HoloColors &colors, u16 texel) {
     return (texel & 0x7000) | (color >> 12) << 8 | (color >> 7 & 15) << 4 | (color >> 1 & 15);
 }
 
-static void ShiftCMPRBlock(HoloColors &colors, u16 *block) {
+static bool MatchesHoloHue(const HoloTint &tint, float hue, float tolerance = 30.0f) {
+    float distance = tint.hue - hue;
+    if (distance < 0.0f)
+        distance = -distance;
+    return tint.weight > 0.0f && (distance <= tolerance || distance >= 360.0f - tolerance);
+}
+
+static u16 ShiftMatchingColor(HoloColors &colors, u16 color, float hue, float tolerance) {
+    float rgb[3];
+    UnpackColor(color, rgb);
+    return MatchesHoloHue(GetHoloTint(rgb, colors.fullShift), hue, tolerance) ? ShiftColor(colors, color) : color;
+}
+
+static void ShiftCMPRBlock(HoloColors &colors, u16 *block, float hue = -1.0f, float tolerance = 30.0f) {
     u32 &indices = *reinterpret_cast<u32 *>(block + 2);
     const bool opaque = block[0] > block[1];
-    u16 first = ShiftColor(colors, block[0]);
-    u16 second = ShiftColor(colors, block[1]);
+    u16 first = hue < 0.0f ? ShiftColor(colors, block[0]) : ShiftMatchingColor(colors, block[0], hue, tolerance);
+    u16 second = hue < 0.0f ? ShiftColor(colors, block[1]) : ShiftMatchingColor(colors, block[1], hue, tolerance);
     // CMPR picks 4-colour or 3-colour + transparent mode from the endpoint order, so the order must survive.
     if (opaque ? first < second : first > second) {
         const u16 swap = first;
@@ -148,7 +209,8 @@ static void ShiftCMPRBlock(HoloColors &colors, u16 *block) {
         indices ^= opaque ? 0x55555555 : ~indices >> 1 & 0x55555555;
     }
     if (opaque && first == second) {
-        if (first != 0)
+        // Change only the blue low bit to avoid borrowing across RGB565 channels.
+        if (first & 1)
             --second;
         else
             ++first;
@@ -169,10 +231,47 @@ static u32 TexelSize(u32 width, u32 height, u32 format, u32 levels) {
     return size;
 }
 
-static void RecolorTexture(HoloColors &colors, u16 *texels, u32 width, u32 height, u32 format, u32 levels) {
+static bool IsProtectedBlock(const HoloLayout &layout, u32 x, u32 y, u32 size) {
+    for (u32 i = 0; i < sizeof(layout.regions) / sizeof(layout.regions[0]); ++i) {
+        const HoloRegion &region = layout.regions[i];
+        if (region.right == 0)
+            break;
+        if (x < region.right && x + size > region.left && y < region.bottom && y + size > region.top)
+            return true;
+    }
+    return false;
+}
+
+static void RecolorTexture(HoloColors &colors, u16 *texels, u32 width, u32 height, u32 format, u32 levels, const HoloTexture &texture) {
+    const HoloLayout *layout = texture.layout;
+    if (colors.fullShift != texture.fullShift) {
+        colors.fullShift = texture.fullShift;
+        memset(colors.cache, 0, sizeof(colors.cache));
+    }
+    if (layout != nullptr && layout->regions[0].right != 0) {
+        // GX stores four 4x4 CMPR blocks in each 8x8 tile.
+        for (u32 level = 0; level < levels; ++level) {
+            for (u32 y = 0; y < height; y += 8) {
+                for (u32 x = 0; x < width; x += 8) {
+                    for (u32 block = 0; block < 4; ++block) {
+                        const u32 left = (x + (block & 1) * 4) << level;
+                        const u32 top = (y + (block >> 1) * 4) << level;
+                        if (!IsProtectedBlock(*layout, left, top, 4u << level))
+                            ShiftCMPRBlock(colors, texels);
+                        else if (layout->hueTolerance != 0)
+                            ShiftCMPRBlock(colors, texels, layout->sharedHue, layout->hueTolerance);
+                        texels += 4;
+                    }
+                }
+            }
+            width = width > 1 ? width >> 1 : 1;
+            height = height > 1 ? height >> 1 : 1;
+        }
+        return;
+    }
     const u32 count = TexelSize(width, height, format, levels) / 2;
     if (format == GX::GX_TF_CMPR) {
-        for (u32 block = 0; block < count; block += 4) ShiftCMPRBlock(colors, texels + block);
+        for (u32 block = 0; block < count; block += 4) ShiftCMPRBlock(colors, texels + block, texture.eyeHue);
     } else if (format == GX::GX_TF_RGB565) {
         for (u32 texel = 0; texel < count; ++texel) texels[texel] = ShiftColor(colors, texels[texel]);
     } else if (format == GX::GX_TF_RGB5A3) {
@@ -180,18 +279,239 @@ static void RecolorTexture(HoloColors &colors, u16 *texels, u32 width, u32 heigh
     }
 }
 
-static bool IsHueBetween(float a, float b, float startCos, float startSin, float endCos, float endSin) {
-    return startCos * b - startSin * a >= 0.0f && a * endSin - b * endCos >= 0.0f;
+static float SampleHoloColor(const nw4r::g3d::ResTexData &tex, u32 x, u32 y, float rgb[3]) {
+    const u16 *data = reinterpret_cast<const u16 *>(reinterpret_cast<const u8 *>(&tex) + tex.offsetToTexData);
+    const u32 pixel = (y & 3) * 4 + (x & 3);
+    if (tex.fmt == GX::GX_TF_CMPR) {
+        const u32 tile = (y / 8) * ((tex.width + 7) / 8) + x / 8;
+        const u16 *block = data + tile * 16 + (y & 4) * 2 + (x & 4);
+        const u32 index = block[2 + pixel / 8] >> (14 - 2 * (pixel & 7)) & 3;
+        if (index < 2) {
+            UnpackColor(block[index], rgb);
+        } else {
+            const bool opaque = block[0] > block[1];
+            if (!opaque && index == 3)
+                return 0.0f;
+            const float blend = !opaque ? 0.5f : index == 2 ? 0.375f : 0.625f;
+            float other[3];
+            UnpackColor(block[0], rgb);
+            UnpackColor(block[1], other);
+            for (u32 i = 0; i < 3; ++i) rgb[i] += (other[i] - rgb[i]) * blend;
+        }
+        return 1.0f;
+    }
+    const u32 tile = (y / 4) * ((tex.width + 3) / 4) + x / 4;
+    const u16 color = data[tile * 16 + pixel];
+    if (tex.fmt == GX::GX_TF_RGB565) {
+        UnpackColor(color, rgb);
+    } else if (color & 0x8000) {
+        rgb[0] = (color >> 10 & 31) / 31.0f;
+        rgb[1] = (color >> 5 & 31) / 31.0f;
+        rgb[2] = (color & 31) / 31.0f;
+    } else {
+        rgb[0] = (color >> 8 & 15) / 15.0f;
+        rgb[1] = (color >> 4 & 15) / 15.0f;
+        rgb[2] = (color & 15) / 15.0f;
+        return (color >> 12) / 7.0f;
+    }
+    return 1.0f;
+}
+
+static float EyeBackgroundHue(const nw4r::g3d::ResTexData &tex) {
+    u8 counts[HOLO_FAMILY_COUNT] = {};
+    u32 best = 0;
+    u32 visible = 0;
+    for (u32 i = 0; i < 16; ++i) {
+        const u32 position = (i & 3) * 2 + 1;
+        const u32 x = i < 8 ? position * tex.width / 8 : i < 12 ? 0 : tex.width - 1;
+        const u32 y = i >= 8 ? position * tex.height / 8 : i < 4 ? 0 : tex.height - 1;
+        float rgb[3];
+        if (SampleHoloColor(tex, x, y, rgb) == 0.0f)
+            continue;
+        ++visible;
+        const HoloTint tint = GetHoloTint(rgb);
+        if (tint.weight < 0.75f)
+            continue;
+        const u32 family = static_cast<u32>(tint.hue / 30.0f + 0.5f) % HOLO_FAMILY_COUNT;
+        if (++counts[family] > counts[best])
+            best = family;
+    }
+    if (counts[best] < 5 || counts[best] * 2 < visible)
+        return -1.0f;
+    return best * 30.0f;
+}
+
+static u32 HoloPixelCount(const nw4r::g3d::ResFile &file, const nw4r::g3d::ResTexData *tex, HoloTexture &texture, u32 slot) {
+    texture.fullShift = false;
+    texture.layout = nullptr;
+    texture.eyeHue = -1.0f;
+    if (tex == nullptr || (tex->fmt != GX::GX_TF_CMPR && tex->fmt != GX::GX_TF_RGB565 && tex->fmt != GX::GX_TF_RGB5A3))
+        return 0;
+    const u32 size = tex->width * tex->height;
+    if (tex->offsetToName == 0 || size == 0)
+        return size;
+    const char *name = reinterpret_cast<const char *>(tex) + tex->offsetToName;
+    if (strncmp(name, "teresa_eye.", 11) == 0 && tex->width == 64 && tex->height == 32)
+        return slot == 4 ? 0 : size;
+    if (strcmp(name, "kinoco_braid") == 0 || strcmp(name, "Jaxi_Eye") == 0 || (tex->width == 64 && tex->height == 128 && strncmp(name, "kuribo_eye.", 11) == 0)) {
+        texture.fullShift = true;
+        return size;
+    }
+    if (strncmp(name, "jugem_eye.", 10) == 0 || strncmp(name, "diddy_eye.", 10) == 0 || strncmp(name, "bro_eye.", 8) == 0 || strncmp(name, "pata_eye.", 9) == 0
+      || (strncmp(name, "noko_eye.", 9) == 0 && tex->width < 128))
+        return 0;
+    if (strstr(name, "eye") || strstr(name, "Eye")) {
+        if (tex->fmt == GX::GX_TF_CMPR)
+            texture.eyeHue = EyeBackgroundHue(*tex);
+        return texture.eyeHue < 0.0f ? 0 : size;
+    }
+    if (strstr(name, "hair") || strstr(name, "Hair") || strstr(name, "mouth") || strstr(name, "Mouth") || strstr(name, "tongue") || strstr(name, "Tongue") || strstr(name, "braid")
+      || strstr(name, "teeth") || strcmp(name, "skin") == 0 || strcmp(name, "lm_0") == 0 || strcmp(name, "lm_1") == 0)
+        return 0;
+    if (tex->fmt == GX::GX_TF_CMPR) {
+        for (u32 i = 0; i < sizeof(HOLO_LAYOUTS) / sizeof(HOLO_LAYOUTS[0]); ++i) {
+            const HoloLayout &layout = HOLO_LAYOUTS[i];
+            if (layout.slot != 0 && layout.slot != slot)
+                continue;
+            if (layout.width == tex->width && layout.height == tex->height && strcmp(name, layout.name) == 0) {
+                if (layout.eye != nullptr) {
+                    const nw4r::g3d::ResTexData *eye = file.GetResTex(layout.eye).data;
+                    if (eye == nullptr || eye->width != layout.eyeWidth || eye->height != layout.eyeHeight)
+                        continue;
+                }
+                texture.layout = &layout;
+                texture.fullShift = layout.fullShift;
+                break;
+            }
+        }
+    }
+    return size;
+}
+
+static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, HoloSkin &skin, u32 slot) {
+    const u32 count = file.GetResTexNumEntries();
+    HoloTexture texture;
+    u32 pixels = 0;
+    for (u32 i = 0; i < count; ++i) pixels += HoloPixelCount(file, file.GetResTex(i).data, texture, slot);
+    const u32 stride = (pixels + HOLO_SAMPLE_COUNT - 1) / HOLO_SAMPLE_COUNT;
+    float visible = 0.0f;
+    float total = 0.0f;
+    if (stride == 0)
+        return 0.0f;
+    u32 seed = 1;
+    u32 offset = stride / 2;
+    u32 next = offset;
+    for (u32 i = 0; i < count; ++i) {
+        const nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
+        const u32 size = HoloPixelCount(file, tex, texture, slot);
+        if (size == 0)
+            continue;
+        while (next < size) {
+            // Jitter within each interval so power-of-two textures don't repeat the same columns.
+            const u32 pixel = next;
+            seed = seed * 1664525 + 1013904223;
+            next += stride - offset;
+            offset = (seed >> 8) % stride;
+            next += offset;
+            const u32 x = pixel % tex->width;
+            const u32 y = pixel / tex->width;
+            const HoloLayout *layout = texture.layout;
+            const bool protectedBlock = layout != nullptr && IsProtectedBlock(*layout, x & ~3u, y & ~3u, 4);
+            if (protectedBlock && layout->hueTolerance == 0)
+                continue;
+            float rgb[3];
+            const float alpha = SampleHoloColor(*tex, x, y, rgb);
+            if (alpha == 0.0f)
+                continue;
+            const HoloTint tint = GetHoloTint(rgb, texture.fullShift);
+            if (protectedBlock && !MatchesHoloHue(tint, layout->sharedHue, layout->hueTolerance))
+                continue;
+            if (texture.eyeHue >= 0.0f && !MatchesHoloHue(tint, texture.eyeHue))
+                continue;
+            visible += alpha;
+            const float weight = tint.weight * alpha;
+            if (weight <= 0.001f)
+                continue;
+            HoloFamily &family = families[static_cast<u32>(tint.hue / 30.0f + 0.5f) % HOLO_FAMILY_COUNT];
+            float lab[3];
+            RGBToOklab(rgb, lab);
+            for (u32 j = 0; j < 3; ++j) family.lab[j] += weight * lab[j];
+            family.strength += weight * tint.weight;
+            family.weight += weight;
+            total += weight;
+        }
+        next -= size;
+    }
+    for (u32 i = 0; i < HOLO_FAMILY_COUNT; ++i) {
+        if (families[i].weight > 0.0f) {
+            families[i].strength /= families[i].weight;
+            for (u32 j = 0; j < 3; ++j) families[i].lab[j] /= families[i].weight;
+        }
+    }
+    for (u32 role = 0; role < 3; ++role) {
+        float best = 0.0f;
+        skin.families[role] = HOLO_FAMILY_COUNT;
+        for (u32 i = 0; i < HOLO_FAMILY_COUNT; ++i) {
+            if (families[i].weight <= best)
+                continue;
+            bool distinct = true;
+            for (u32 j = 0; j < role; ++j) {
+                const u32 distance = (i + HOLO_FAMILY_COUNT - skin.families[j]) % HOLO_FAMILY_COUNT;
+                if (distance <= 1 || distance == HOLO_FAMILY_COUNT - 1)
+                    distinct = false;
+            }
+            if (distinct) {
+                skin.families[role] = i;
+                best = families[i].weight;
+            }
+        }
+    }
+    return visible > 0.0f ? total / visible : 0.0f;
+}
+
+static float ColorDistance(const float first[3], const float second[3]) {
+    const float a = first[1] - second[1];
+    const float b = first[2] - second[2];
+    return a * a + b * b;
+}
+
+static float ScoreHoloShift(const HoloFamily *families, const HoloSkin &skin, float angle) {
+    const float cosine = cos(angle);
+    const float sine = sin(angle);
+    float penalty = 0.0f;
+    float primary[3];
+    for (u32 role = 0; role < 3; ++role) {
+        const u32 index = skin.families[role];
+        if (index == HOLO_FAMILY_COUNT)
+            break;
+        const HoloFamily &family = families[index];
+        float result[3], rgb[3];
+        const float retained = ShadeHoloColor(family.lab, family.strength, 0.0f, cosine, sine, FamilyAdjustment(skin, index * 30.0f), result, rgb);
+        float loss = 1.0f - retained;
+        loss += 0.2f * (1.0f - Smoothstep(0.002f, 0.025f, ColorDistance(result, family.lab)));
+        if (result[2] > 0.0f && result[1] > -0.47f * result[2] && result[1] < 1.19f * result[2])
+            loss += 0.6f * (1.0f - Smoothstep(0.45f, 0.72f, result[0]));
+        if (role == 0) {
+            for (u32 j = 0; j < 3; ++j) primary[j] = result[j];
+        } else {
+            const float original = ColorDistance(families[skin.families[0]].lab, family.lab);
+            const float contrast = ColorDistance(primary, result);
+            if (contrast < original)
+                loss += (original - contrast) / (original + 0.01f);
+        }
+        penalty += family.weight * loss;
+    }
+    return penalty;
 }
 
 bool ChooseHoloColors(u32 character, u32 slot, const void *menuModel, EGG::Heap *heap) {
     HoloSkin &skin = skins[character][slot];
     if (skin.shift != 0)
         return true;
-    const char *name = ArchiveMgr::GetKartArchivePostfix(static_cast<CharacterId>(character));
-    char path[0x80];
     void *model = const_cast<void *>(menuModel);
     if (model == nullptr) {
+        const char *name = ArchiveMgr::GetKartArchivePostfix(static_cast<CharacterId>(character));
+        char path[0x80];
         snprintf(path, sizeof(path), "/Scene/Model/Driver/%s-%u.brres", name, slot);
         if (IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) < 0)
             return false;
@@ -200,94 +520,40 @@ bool ChooseHoloColors(u32 character, u32 slot, const void *menuModel, EGG::Heap 
             return false;
     }
 
-    float penalty[HOLO_HUE_SHIFT_COUNT] = {};
-    float shiftCos[HOLO_HUE_SHIFT_COUNT];
-    float shiftSin[HOLO_HUE_SHIFT_COUNT];
-    for (u32 i = 0; i < HOLO_HUE_SHIFT_COUNT; ++i) {
-        shiftCos[i] = cos(HOLO_HUE_SHIFTS[i] * (PI / 180.0f));
-        shiftSin[i] = sin(HOLO_HUE_SHIFTS[i] * (PI / 180.0f));
-    }
-    float total = 0.0f;
-    u32 endpoints = 0;
     nw4r::g3d::ResFile file;
     file.data = static_cast<nw4r::g3d::ResFileData *>(model);
-    const u32 count = file.GetResTexNumEntries();
-    for (u32 i = 0; i < count; ++i) {
-        const nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
-        if (tex == nullptr || tex->fmt != GX::GX_TF_CMPR)
-            continue;
-        const u16 *texels = reinterpret_cast<const u16 *>(reinterpret_cast<const u8 *>(tex) + tex->offsetToTexData);
-        const u32 size = TexelSize(tex->width, tex->height, tex->fmt, 1) / 2;
-        for (u32 block = 0; block < size; block += 4) {
-            for (u32 endpoint = 0; endpoint < 2; ++endpoint) {
-                float rgb[3];
-                UnpackColor(texels[block + endpoint], rgb);
-                const float weight = HoloColorWeight(rgb);
-                ++endpoints;
-                if (weight <= 0.0f)
-                    continue;
-                float lab[3];
-                RGBToOklab(rgb, lab);
-                total += weight;
-                for (u32 shift = 0; shift < HOLO_HUE_SHIFT_COUNT; ++shift) {
-                    const float a = lab[1] * shiftCos[shift] - lab[2] * shiftSin[shift];
-                    const float b = lab[1] * shiftSin[shift] + lab[2] * shiftCos[shift];
-                    if (IsHueBetween(a, b, 0.258819f, 0.965926f, -0.573576f, 0.819152f))
-                        penalty[shift] += weight * (lab[0] < 0.62f ? 3.0f : 0.3f);
-                    else if (IsHueBetween(a, b, 0.766044f, 0.642788f, 0.258819f, 0.965926f))
-                        penalty[shift] += weight;
-                }
-            }
-        }
-    }
+    HoloFamily families[HOLO_FAMILY_COUNT] = {};
+    HoloSkin palette = {};
+    const float coverage = AnalyzeHoloPalette(file, families, palette, slot);
     if (menuModel == nullptr)
         EGG::Heap::free(model, heap);
 
-    u32 roll = 0;
-    u8 gold = HOLO_GOLD_AUTO;
-    snprintf(path, sizeof(path), "/Scene/Model/Holo/%s-%u.holo", name, slot);
-    if (IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) >= 0) {
-        u32 size = 0;
-        HoloFile *holo = static_cast<HoloFile *>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, &size));
-        if (holo != nullptr && size >= sizeof(HoloFile) && holo->magic == HOLO_FILE_MAGIC) {
-            roll = holo->roll;
-            gold = holo->gold;
+    u32 best = 0;
+    float bestScore = ScoreHoloShift(families, palette, HOLO_HUE_SHIFTS[0] * (PI / 180.0f));
+    for (u32 i = 1; i < HOLO_HUE_SHIFT_COUNT; ++i) {
+        const float score = ScoreHoloShift(families, palette, HOLO_HUE_SHIFTS[i] * (PI / 180.0f));
+        if (score < bestScore) {
+            bestScore = score;
+            best = i;
         }
-        if (holo != nullptr)
-            EGG::Heap::free(holo, heap);
     }
-
-    u32 ranked[HOLO_HUE_SHIFT_COUNT];
-    bool used[HOLO_HUE_SHIFT_COUNT] = {};
-    for (u32 rank = 0; rank < HOLO_HUE_SHIFT_COUNT; ++rank) {
-        u32 next = HOLO_HUE_SHIFT_COUNT;
-        for (u32 i = 0; i < HOLO_HUE_SHIFT_COUNT; ++i) {
-            if (!used[i] && (next == HOLO_HUE_SHIFT_COUNT || penalty[i] < penalty[next]))
-                next = i;
-        }
-        used[next] = true;
-        ranked[rank] = next;
-    }
-    if (gold == HOLO_GOLD_AUTO)
-        skin.gold = static_cast<u8>(255.0f * (1.0f - Smoothstep(0.04f, 0.10f, endpoints != 0 ? total / endpoints : 0.0f)) + 0.5f);
-    else
-        skin.gold = gold == HOLO_GOLD_ON ? 255 : 0;
+    for (u32 i = 0; i < 3; ++i) skin.families[i] = palette.families[i];
+    skin.gold = static_cast<u8>(255.0f * (1.0f - Smoothstep(0.04f, 0.10f, coverage)) + 0.5f);
     // Both threads read skins, so the shift that marks a skin as chosen is written last.
-    skin.shift = ranked[(roll != 0 ? roll - 1 : 0) % HOLO_HUE_SHIFT_COUNT] + 1;
+    skin.shift = best + 1;
     return true;
 }
 
 static bool PrepareHoloColors(HoloColors &colors, u32 character, u32 slot, EGG::Heap *heap) {
     if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS || !ChooseHoloColors(character, slot, nullptr, heap))
         return false;
-    float shift = HOLO_HUE_SHIFTS[skins[character][slot].shift - 1];
-    if (shift > 180.0f)
-        shift -= 360.0f;
-    const float angle = shift * (PI / 180.0f);
-    const float gold = skins[character][slot].gold / 255.0f;
-    if (angle != colors.angle || gold != colors.gold) {
-        colors.angle = angle;
-        colors.gold = gold;
+    const HoloSkin &skin = skins[character][slot];
+    if (colors.skin != &skin) {
+        const float angle = HOLO_HUE_SHIFTS[skin.shift - 1] * (PI / 180.0f);
+        colors.skin = &skin;
+        colors.cosine = cos(angle);
+        colors.sine = sin(angle);
+        colors.gold = skin.gold / 255.0f;
         memset(colors.cache, 0, sizeof(colors.cache));
     }
     return true;
@@ -302,23 +568,11 @@ void RecolorHoloModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHea
     const u32 count = file.GetResTexNumEntries();
     for (u32 i = 0; i < count; ++i) {
         nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
-        if (tex != nullptr)
-            RecolorTexture(colors, reinterpret_cast<u16 *>(reinterpret_cast<u8 *>(tex) + tex->offsetToTexData), tex->width, tex->height, tex->fmt, tex->mipmap_level);
+        HoloTexture texture;
+        if (HoloPixelCount(file, tex, texture, slot) != 0)
+            RecolorTexture(colors, reinterpret_cast<u16 *>(reinterpret_cast<u8 *>(tex) + tex->offsetToTexData), tex->width, tex->height, tex->fmt, tex->mipmap_level, texture);
     }
     OS::DCStoreRange(brres, file.data->fileHeader.fileSize);
-}
-
-void RecolorHoloIcon(TPLPalette *icon, u32 size, u32 character, u32 slot) {
-    if (!PrepareHoloColors(mainColors, character, slot, System::sInstance->heap))
-        return;
-    // An unbound TPL still holds file offsets where TPLBind later stores pointers.
-    u8 *base = reinterpret_cast<u8 *>(icon);
-    const TPLDescriptor *descriptors = reinterpret_cast<const TPLDescriptor *>(base + reinterpret_cast<u32>(icon->descriptorArray));
-    for (u32 i = 0; i < icon->numDescriptors; ++i) {
-        const TPLHeader *header = reinterpret_cast<const TPLHeader *>(base + reinterpret_cast<u32>(descriptors[i].textureHeader));
-        RecolorTexture(mainColors, reinterpret_cast<u16 *>(base + reinterpret_cast<u32>(header->data)), header->width, header->height, header->format, header->maxLOD - header->minLOD + 1);
-    }
-    OS::DCStoreRange(icon, size);
 }
 
 void RollHolo(u32 hud, u32 character) {

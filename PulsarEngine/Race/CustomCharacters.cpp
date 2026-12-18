@@ -280,13 +280,10 @@ void LoadCustomCharacterIcon(CharacterId character, u32 skin, nw4r::lyt::Pane *p
     EGG::Heap *heap = GameScene::GetCurrent()->structsHeaps.heaps[0];
     const u16 heapFlags = heap->dameFlag;
     heap->dameFlag &= ~1;
-    u32 size = 0;
-    TPLPalettePtr icon = static_cast<TPLPalettePtr>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, &size));
+    TPLPalettePtr icon = static_cast<TPLPalettePtr>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, nullptr));
     heap->dameFlag = heapFlags;
     if (icon == nullptr)
         return;
-    if (skin != slot)
-        Driver::RecolorHoloIcon(icon, size, character, slot);
 
     // TPLBind relocates every descriptor in place without checking the file size.
     if (!IsValidCharacterIcon(icon, size)) {
