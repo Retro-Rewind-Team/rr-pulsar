@@ -1,7 +1,10 @@
 #include <kamek.hpp>
 #include <PulsarSystem.hpp>
+#include <RetroRewindChannel.hpp>
+#include <IO/FSTIndex.hpp>
 #include <core/RK/RKSystem.hpp>
 #include <core/egg/mem/Heap.hpp>
+#include <core/rvl/dvd/dvd.hpp>
 #include <core/rvl/OS/OS.hpp>
 #include <include/c_stdlib.h>
 #include <include/c_string.h>
@@ -11,7 +14,6 @@ extern "C" const u32 *DVDFstEntries;
 extern "C" const char *DVDFstStrings;
 extern "C" u32 DVDCurrentDirectory;
 extern "C" s32 DVDLongFileNameSupport;
-extern "C" void DVDConvertPathToEntryNum_body();
 
 namespace Pulsar {
 namespace FSTIndex {
@@ -24,23 +26,11 @@ struct Node {
     u16 parent;
 };
 
+static const u32 *sEntries = nullptr;
 static Node *sNodes = nullptr;
 static u32 sNodeCount = 0;
 static volatile bool sReady = false;
 static bool sAttempted = false;
-
-static asmFunc OriginalConvertPathToEntryNum() {
-    ASM(
-        nofralloc;
-        stwu r1, -0x30(r1);
-        b DVDConvertPathToEntryNum_body;
-    )
-}
-
-static s32 ConvertSlow(const char *path) {
-    typedef s32 (*Convert)(const char *);
-    return reinterpret_cast<Convert>(OriginalConvertPathToEntryNum)(path);
-}
 
 // Matches the C locale tolower the DVD library applies to ASCII characters.
 static inline u8 Lower(char c) {
@@ -94,6 +84,9 @@ static void Build() {
     OS::RestoreInterrupts(level);
     if (!claimed)
         return;
+    // The channel serves RR files from its own DVD hooks, so its lookups keep going through them.
+    if (IsNewChannel())
+        return;
 
     const u32 count = entries[2];
     if (count < 2 || count > 0x10000)
@@ -131,6 +124,7 @@ static void Build() {
     }
     qsort(nodes, count - 1, sizeof(Node), CompareNodes);
 
+    sEntries = entries;
     sNodes = nodes;
     sNodeCount = count - 1;
     sReady = true;
@@ -161,15 +155,15 @@ static s32 FindChild(u32 dir, const char *name, u32 length, bool needsDirectory)
     return -1;
 }
 
-static s32 ConvertPathToEntryNum(const char *path) {
+s32 ConvertPathToEntryNum(const char *path) {
     if (!sReady) {
         Build();
         if (!sReady)
-            return ConvertSlow(path);
+            return DVD::ConvertPathToEntryNum(path);
     }
-    // 8.3 name validation and relative components stay with the original.
-    if (DVDLongFileNameSupport == 0)
-        return ConvertSlow(path);
+    // 8.3 name validation, relative components and an FST moved or resized by a reload stay with the original.
+    if (DVDLongFileNameSupport == 0 || DVDFstEntries != sEntries || sEntries[2] != sNodeCount + 1)
+        return DVD::ConvertPathToEntryNum(path);
 
     u32 dir = DVDCurrentDirectory;
     const char *cur = path;
@@ -183,7 +177,7 @@ static s32 ConvertPathToEntryNum(const char *path) {
             continue;
         }
         if (c == '.')
-            return ConvertSlow(path);
+            return DVD::ConvertPathToEntryNum(path);
 
         const char *end = cur;
         while (*end != '\0' && *end != '/') ++end;
@@ -195,7 +189,5 @@ static s32 ConvertPathToEntryNum(const char *path) {
         cur = end + 1;
     }
 }
-kmBranch(0x8015df4c, ConvertPathToEntryNum);
-
 }  // namespace FSTIndex
 }  // namespace Pulsar
