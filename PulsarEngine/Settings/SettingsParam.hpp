@@ -29,6 +29,7 @@ enum SettingId {
     SETTING_STREAMERMODE = 0x66002,
     SETTING_INFINITEMATCHMAKINGTIMEOUT = 0x66003,
     SETTING_DISPLAYCUSTOMSKINS = 0x66004,
+    SETTING_PCP = 0x66005,
     SETTING_CTMUSIC = 0x67000,
     SETTING_RACEMUSICVOLUME = 0x67001,
     SETTING_MUSICSPEEDUP = 0x67002,
@@ -82,7 +83,7 @@ enum SettingId {
     SETTING_TTPRACTICE_ITEMBOXES = 0x71000,
     SETTING_TTPRACTICE_OBJECTFREEZE = 0x71001,
     SETTING_TTPRACTICE_CHECKPOINTDISPLAY = 0x71002,
-    SETTING_COUNT = 73
+    SETTING_COUNT = 74
 };
 
 enum SettingsPageId {
@@ -312,6 +313,12 @@ enum MenuSettingStreamerMode {
 enum MatchmakingTimeoutSetting {
     MATCHMAKINGTIMEOUT_DEFAULT = 0x0,
     MATCHMAKINGTIMEOUT_INFINITE = 0x1
+};
+
+// Old saves have no PCP byte; it then reads as 0 (or is reset to 0), so PCP is on by default.
+enum MenuSettingPCP {
+    PCP_ENABLED = 0x0,
+    PCP_DISABLED = 0x1
 };
 
 // 5) Sound values
