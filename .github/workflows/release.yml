@@ -23,7 +23,11 @@ jobs:
 
       - name: Compile
         working-directory: main
-        run: CFLAGS="-DPROD" make -j8
+        run: |
+          CFLAGS="-DPROD" make -j8 > /dev/null 2>&1 || {
+            echo "::error::Build failed. Build locally with rr-secure to see why."
+            exit 1
+          }
 
       - name: Compile Loader
         working-directory: main
