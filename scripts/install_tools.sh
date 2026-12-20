@@ -57,7 +57,7 @@ function create_env() {
         echo "CC=$WIBO $MWCCEPPC"
         echo "AS=$WIBO $MWASMEPPC"
         echo "KAMEK=$KAMEK"
-        echo "SECURE=../rr-secure"
+        echo "SECURE=./rr-secure"
     } >>.env
 }
 

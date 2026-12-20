@@ -4,8 +4,8 @@ AS := mwasmeppc.exe
 COMMIT_HASH := $(shell git rev-parse --short HEAD)
 GAMESOURCE := ./GameSource
 PULSAR := ./PulsarEngine
-SECURE := ../rr-secure
-SECURE_EXISTS := $(shell test -d "$(SECURE)" && echo 1)
+SECURE := ./rr-secure
+SECURE_EXISTS := $(shell test -f "$(SECURE)/anticheat.txt" && echo 1)
 SECURE_INCLUDE := $(if $(SECURE_EXISTS),-i $(SECURE),)
 SECURE_EXTERNALS := $(if $(SECURE_EXISTS),-externals=$(SECURE)/anticheat.txt,)
 KAMEK := Kamek.exe

@@ -14,13 +14,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: main
-
-      - name: Checkout secure
-        uses: actions/checkout@v7
-        with:
-          repository: Retro-Rewind-Team/rr-secure
+          submodules: true
           token: ${{ secrets.RELEASE_TOKEN }}
-          path: rr-secure
 
       - name: Install compilation tools
         working-directory: main
