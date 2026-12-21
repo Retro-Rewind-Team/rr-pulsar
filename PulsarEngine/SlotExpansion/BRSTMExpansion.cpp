@@ -74,39 +74,43 @@ static snd::SoundStartable::StartResult HoldItemMusic(snd::SoundStartable &start
     OS::Mutex &mutex = snd::detail::SoundThread::GetInstance().mutex;
     OS::LockMutex(&mutex);
 
-    snd::SoundStartable::StartResult result = snd::SoundStartable::START_ERR_USER;
+    u32 length = 0;
     const char *path = soundId == SOUND_ID_STAR ? starMusicFile : megaMusicFile;
-    DVD::FileInfo file;
-    if ((handle.basicSound == nullptr || handle.basicSound->soundId != soundId) && DVD::Open(path, &file)) {
-        DVD::Close(&file);
-
-        const snd::SoundArchive &archive = *player.soundArchive;
-        snd::SoundArchive::SoundInfo itemInfo;
-        snd::SoundArchive::StrmSoundInfo streamInfo;
-        if (file.length != 0 && archive.ReadSoundInfo(soundId, &itemInfo) && archive.detail_ReadStrmSoundInfo(SOUND_ID_MC, &streamInfo)) {
-            if (handle.basicSound != nullptr)
-                handle.basicSound->Stop(0);
-
-            const snd::detail::StrmBufferPool &buffers = player.strmBufferPool;
-            const snd::SoundPlayer &itemPlayer = player.soundPlayerArray[itemInfo.playerId];
-            if (itemPlayer.soundList.GetSize() < itemPlayer.playableCount && !player.strmSoundInstanceManager.pool.IsEmpty()
-              && buffers.blockCount - buffers.allocCount >= streamInfo.allocChannelCount) {
-                snd::SoundStartable::StartInfo startInfo;
-                if (&startable == &player) {
-                    startInfo.enableFlag = snd::SoundStartable::StartInfo::ENABLE_PLAYER_PRIORITY;
-                    startInfo.playerPriority = 1;
-                }
-                // Keep the item ID so the kart actor still finds and positions the sound.
-                itemMusicPath = path;
-                itemMusicLength = file.length;
-                result = startable.detail_HoldSound(&handle, soundId, &startInfo);
-                itemMusicPath = nullptr;
-            }
+    if (handle.basicSound == nullptr || handle.basicSound->soundId != soundId) {
+        const s32 entry = IOOverrides::ConvertPathToEntryNumWithLooseOverride(path);
+        DVD::FileInfo file;
+        if (entry >= 0 && DVD::FastOpen(entry, &file)) {
+            length = file.length;
+            DVD::Close(&file);
         }
     }
 
-    if (result != snd::SoundStartable::START_SUCCESS)
+    snd::SoundStartable::StartResult result = snd::SoundStartable::START_ERR_NOT_ENOUGH_INSTANCE;
+    snd::SoundArchive::StrmSoundInfo streamInfo;
+    if (length != 0 && player.soundArchive->detail_ReadStrmSoundInfo(SOUND_ID_MC, &streamInfo)) {
+        if (handle.basicSound != nullptr)
+            handle.basicSound->Stop(0);
+
+        const snd::detail::StrmBufferPool &buffers = player.strmBufferPool;
+        // Leave both original stream slots available for race music transitions.
+        typedef nw4r::ut::LinkList<snd::detail::StrmSound, offsetof(snd::detail::StrmSound, priorityLink)> StreamList;
+        StreamList &streams = player.strmSoundInstanceManager.priorityList;
+        u32 itemCount = 0;
+        for (StreamList::Iterator it = streams.GetBeginIter(); it != streams.GetEndIter(); ++it) {
+            if (it->soundId == SOUND_ID_STAR || it->soundId == SOUND_ID_MEGA)
+                ++itemCount;
+        }
+        if (itemCount < 2 && !player.strmSoundInstanceManager.pool.IsEmpty() && buffers.blockCount - buffers.allocCount >= streamInfo.allocChannelCount) {
+            // Keep the item's archive priority so ordinary kart sounds cannot interrupt it.
+            itemMusicPath = path;
+            itemMusicLength = length;
+            result = startable.detail_HoldSound(&handle, soundId, nullptr);
+            itemMusicPath = nullptr;
+        }
+    } else {
+        // A stock sound with the same ID would stay held even after stream resources free up.
         result = startable.detail_HoldSound(&handle, soundId, nullptr);
+    }
     OS::UnlockMutex(&mutex);
     return result;
 }
