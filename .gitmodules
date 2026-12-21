@@ -1,0 +1,3 @@
+[submodule "rr-secure"]
+	path = rr-secure
+	url = https://github.com/Retro-Rewind-Team/rr-secure.git

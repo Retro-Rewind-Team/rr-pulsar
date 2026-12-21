@@ -14,13 +14,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: main
-
-      - name: Checkout secure
-        uses: actions/checkout@v7
-        with:
-          repository: Retro-Rewind-Team/rr-secure
+          submodules: true
           token: ${{ secrets.RELEASE_TOKEN }}
-          path: rr-secure
 
       - name: Install compilation tools
         working-directory: main
@@ -28,7 +23,11 @@ jobs:
 
       - name: Compile
         working-directory: main
-        run: CFLAGS="-DPROD" make -j8
+        run: |
+          CFLAGS="-DPROD" make -j8 > /dev/null 2>&1 || {
+            echo "::error::Build failed. Build locally with rr-secure to see why."
+            exit 1
+          }
 
       - name: Compile Loader
         working-directory: main
