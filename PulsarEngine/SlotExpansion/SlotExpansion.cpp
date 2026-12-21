@@ -180,6 +180,9 @@ static void VSRaceRandomFix(SectionParams *params) {
 kmBranch(0x805e32ec, VSRaceRandomFix);
 kmWrite32(0x8084e5e4, 0x60000000);  // nop racedata courseId store since it's done in the function
 kmWrite32(0x8084b794, 0x60000000);  // same store in multiplayer drift selection
+kmBranch(0x805e3858, VSRaceRandomFix);
+kmWrite32(0x8084e5ac, 0x60000000);
+kmWrite32(0x8084b75c, 0x60000000);
 
 static void AdvanceOrderedVSTrack(const CupsConfig &cupsConfig, PulsarCupId &cupId, u32 &rowIdx) {
     ++rowIdx;
@@ -245,7 +248,10 @@ static void FillOrderedVSTracks(SectionParams *params, CupsConfig &cupsConfig, P
 static bool IsRandomCourseChoice(const SectionParams &params) {
     const RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = rksysMgr->licenses[rksysMgr->curLicenseId];
-    const RKSYS::RuleIdx ruleIdx = params.localPlayerCount == 1 ? RKSYS::RULE_1P_VS : RKSYS::RULE_MULTI_VS;
+    const bool isBattle = Racedata::sInstance->menusScenario.settings.gamemode == MODE_BATTLE;
+    const RKSYS::RuleIdx singleRuleIdx = isBattle ? RKSYS::RULE_1P_BATTLE : RKSYS::RULE_1P_VS;
+    const RKSYS::RuleIdx multiRuleIdx = isBattle ? RKSYS::RULE_MULTI_BATTLE : RKSYS::RULE_MULTI_VS;
+    const RKSYS::RuleIdx ruleIdx = params.localPlayerCount == 1 ? singleRuleIdx : multiRuleIdx;
     return license.courseChoice[ruleIdx] == RKSYS::COURSECHOICE_RANDOM;
 }
 
@@ -296,6 +302,7 @@ CourseId VSNextTrackFix(PulsarId pulsarId) {  // properly sets the next track
     return cupsConfig->GetCorrectTrackSlot();
 }
 kmBranch(0x808606cc, VSNextTrackFix);
+kmWrite32(0x808606d0, 0x4bffffd4);
 
 kmWrite32(0x8085a944, 0x48000018);
 static void DemoFix(register Racedata *raceData) {
