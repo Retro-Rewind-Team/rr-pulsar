@@ -54,7 +54,7 @@ static CharacterId GetRandomEnabledCharacter(Random &random, u32 hudSlotId, Char
     CharacterId choices[Restrictions::CHARACTER_SLOT_COUNT];
     u32 count = 0;
     const u32 mask = Restrictions::GetCharacterMask();
-    for (u32 slot = 0; slot < RetroRewind::System::BUTTON_MII_C; ++slot) {
+    for (u32 slot = 0; slot < RetroRewind::System::BUTTON_MII_A; ++slot) {
         if (((mask >> slot) & 1) == 0)
             continue;
         const CharacterId character = GetCharacterForSlot(slot, hudSlotId);
@@ -631,8 +631,14 @@ ExpMultiKartSelect::ExpMultiKartSelect() : rouletteCounter(-1) {
 }
 
 void ExpMultiKartSelect::BeforeControlUpdate() {
+    if (this->rouletteCounter < 0)
+        return;
+
     Random random;
     const s32 roulette = this->rouletteCounter;
+    const bool online = roulette == 0 && IsOnlineSection(SectionMgr::sInstance->curSection->sectionId);
+    if (roulette == 0 && !online && this->currentState != STATE_ACTIVE)
+        return;
     if (roulette > 0) {
         this->rouletteCounter--;
         this->controlsManipulatorManager.inaccessible = true;
@@ -649,12 +655,17 @@ void ExpMultiKartSelect::BeforeControlUpdate() {
                     this->arrows[hudId].HandleLeftPress(hudId, 0);
             }
         } else if (roulette == 0) {
-            this->arrows[hudId].HandleClick(hudId, -1);
+            if (online)
+                this->arrows[hudId].HandleClick(hudId, -1);
+            else
+                this->OnUpDownClick(this->arrows[hudId], hudId);
         }
     }
     if (roulette == 0) {
         this->rouletteCounter = -1;
-        if (IsOnlineSection(SectionMgr::sInstance->curSection->sectionId)) {
+        if (!online) {
+            this->controlsManipulatorManager.inaccessible = false;
+        } else {
             this->nextPageId = PAGE_VOTE;
             this->EndStateAnimated(0, 0.0f);
         }
