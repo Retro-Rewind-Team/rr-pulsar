@@ -2325,6 +2325,7 @@ courseToSoundIdTable__Q25Audio17ItemAlterationMgr = 0x808a1d80
 
 ##LAKITU
 #LakituManager
+Init__Q26Lakitu7ManagerFv = 0x8071e638
 Update__Q26Lakitu7ManagerFv = 0x8071e6c0
 
 #LakituPlayer

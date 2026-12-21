@@ -4,6 +4,7 @@
 #include <Gamemodes/LapKO/LapKOMgr.hpp>
 #include <Gamemodes/Spectating.hpp>
 #include <MarioKartWii/3D/Model/ModelDirector.hpp>
+#include <MarioKartWii/3D/Scn/ScnMgr.hpp>
 #include <MarioKartWii/Item/ItemManager.hpp>
 #include <MarioKartWii/Item/Obj/ItemObj.hpp>
 #include <MarioKartWii/Kart/KartAction.hpp>
@@ -11,6 +12,7 @@
 #include <MarioKartWii/Kart/KartManager.hpp>
 #include <MarioKartWii/Kart/KartMovement.hpp>
 #include <MarioKartWii/Kart/KartPointers.hpp>
+#include <MarioKartWii/Lakitu/LakituManager.hpp>
 #include <MarioKartWii/Objects/ObjectsMgr.hpp>
 #include <MarioKartWii/Race/RaceBalloon.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
@@ -769,7 +771,8 @@ static void CreateBalloonManager() {
         return;
     }
 
-    sDeferredBalloonManagerCreation = true;
+    // Offline intro cameras use a separate scene that resets before balloon assignment.
+    sDeferredBalloonManagerCreation = !IsOfflineRoom() || Racedata::sInstance->racesScenario.settings.gametype != GAMETYPE_CPU_RACE;
 }
 kmCall(0x8082a7c4, CreateBalloonManager);
 
@@ -813,6 +816,32 @@ static void CreateObjectsThenCreateDeferredBalloons(ObjectsMgr *objectDirector, 
     }
 }
 kmCall(0x8082a800, CreateObjectsThenCreateDeferredBalloons);
+
+static void InitLakitu(Lakitu::Manager &manager) {
+    if (!ShouldApplyBattleRoyale()) {
+        manager.Init();
+        return;
+    }
+
+    ScnMgr *scn = ScnMgr::sInstance[0];
+    EGG::ExpHeap *mem2 = GameScene::GetCurrent()->structsHeaps.heaps[1];
+    if (mem2 == nullptr || (mem2->dameFlag & 1) || scn->mem2Allocator == nullptr || mem2->getAllocatableSize(4) <= scn->curHeap->getAllocatableSize(4)) {
+        manager.Init();
+        return;
+    }
+
+    // Lakitu creates its models through ScnMgr even when the current heap is MEM2.
+    EGG::Heap *oldHeap = scn->curHeap;
+    EGG::Allocator *oldAllocator = scn->curAllocator;
+    EGG::Heap *previous = mem2->BecomeCurrentHeap();
+    scn->curHeap = mem2;
+    scn->curAllocator = scn->mem2Allocator;
+    manager.Init();
+    scn->curAllocator = oldAllocator;
+    scn->curHeap = oldHeap;
+    previous->BecomeCurrentHeap();
+}
+kmCall(0x805548e8, InitLakitu);
 
 static void DestroyBattleRoyaleItemOnFallBoundary(Item::Obj *itemObj) {
     itemObj->ProcessObjectCollisions();
