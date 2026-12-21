@@ -345,9 +345,26 @@ static EGG::ExpHeap *CreateRaceSoundHeap(int, EGG::Heap *parent, u16 flags) {
 }
 kmCall(0x805542d8, CreateRaceSoundHeap);
 
+static EGG::ExpHeap *smallMenuHeap = nullptr;
+
+static EGG::ExpHeap *CreateMenuSoundHeap(int size, EGG::Heap *parent, u16 flags) {
+    EGG::ExpHeap *heap = EGG::ExpHeap::Create(size, parent, flags);
+    if (heap != nullptr)
+        return heap;
+
+    smallMenuHeap = CreateRaceSoundHeap(size, parent, flags);
+    if (smallMenuHeap == nullptr)
+        smallMenuHeap = CreateRaceSoundHeap(size, GameScene::GetCurrent()->structsHeaps.heaps[0], flags);
+    return smallMenuHeap;
+}
+kmCall(0x805551ac, CreateMenuSoundHeap);
+
 static void InitializeRaceSoundHeap(EGG::SoundHeapMgr *manager, EGG::Heap *heap, u32 size) {
     raceSoundHeap = nullptr;
-    if (GameScene::GetCurrent()->id == SCENE_ID_RACE) {
+    if (heap == nullptr)
+        return;
+    if (GameScene::GetCurrent()->id == SCENE_ID_RACE || heap == smallMenuHeap) {
+        smallMenuHeap = nullptr;
         raceSoundHeap = &manager->heap.frameHeap;
         size = heap->getAllocatableSize(0x20);
     }
