@@ -36,13 +36,15 @@ void ExpGPVSLeaderboardUpdate::BeforeEntranceAnimations() {
 static const int ALLOWED_PLAYER_PER_TEAM_COUNT[TEAM_COUNT + 1] = {0, 0, 6, 4, 3, 2, 2};
 
 PageId ExpGPVSLeaderboardUpdate::GetNextPage() const {
-    if (ExtendedTeamManager::IsActivated()) {
+    if (System::sInstance->IsContext(PULSAR_EXTENDEDTEAMS) && ExtendedTeamManager::IsActivated()) {
         RacedataScenario &scenario = Racedata::sInstance->racesScenario;
         int teamCount = 0;
         int numPlayerPerTeam[TEAM_COUNT] = {0};
 
         for (int i = 0; i < scenario.playerCount; i++) {
             ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
+            if (team >= TEAM_COUNT)
+                return Pages::GPVSLeaderboardUpdate::GetNextPage();
             numPlayerPerTeam[team]++;
         }
 
