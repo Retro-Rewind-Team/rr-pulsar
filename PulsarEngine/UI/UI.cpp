@@ -102,6 +102,8 @@ void ExpSection::CreatePulPages() {
                 this->CreateAndInitPage(*this, PULPAGE_EXTENDEDTEAMS_RESULT_TOTAL_IRREGULAR);
             }
             break;
+        case SECTION_P2_WIFI_VS_VOTING:
+        case SECTION_P2_WIFI_BATTLE_VOTING:
         case SECTION_P1_WIFI_FROOM_VS_VOTING:  // 0x60
         case SECTION_P1_WIFI_FROOM_TEAMVS_VOTING:  // 0x61
         case SECTION_P1_WIFI_FROOM_BALLOON_VOTING:  // 0x62
@@ -110,7 +112,8 @@ void ExpSection::CreatePulPages() {
         case SECTION_P2_WIFI_FROOM_TEAMVS_VOTING:  // 0x65
         case SECTION_P2_WIFI_FROOM_BALLOON_VOTING:  // 0x66
         case SECTION_P2_WIFI_FROOM_COIN_VOTING:  // 0x67
-            this->CreateAndInitPage(*this, SettingsPanel::id);
+            if (this->GetPulPage<SettingsPanel>() == nullptr)
+                this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, PULPAGE_BADGESELECT);
             break;
@@ -155,7 +158,8 @@ void ExpSection::CreatePulPages() {
             this->CreateAndInitPage(*this, CustomItemPage::id);
         case SECTION_P1_WIFI_VS_VOTING:  // 0x60
         case SECTION_P1_WIFI_BATTLE_VOTING:
-            this->CreateAndInitPage(*this, SettingsPanel::id);
+            if (this->GetPulPage<SettingsPanel>() == nullptr)
+                this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, PULPAGE_BADGESELECT);
             this->CreateAndInitPage(*this, VRLeaderboardPage::id);
@@ -378,10 +382,15 @@ Page *ExpSection::AddPageLayerAnimatedReturnTopLayer(ExpSection &self, u32 id, u
     if (animDirection == 0xff)
         animDirection = self.animDirection;
     Page *page;
-    if (id < PULPAGE_INITIAL) {
+    if (id < sizeof(self.pages) / sizeof(self.pages[0]))
         page = self.pages[id];
-    } else
+    else if (id >= PULPAGE_INITIAL && id < PULPAGE_INITIAL + PULPAGE_MAX)
         page = self.pulPages[id - PULPAGE_INITIAL];
+    else
+        return nullptr;
+
+    if (page == nullptr)
+        return nullptr;
 
     self.activePages[++self.layerCount] = page;
     if (animDirection != 0xffffffff)
@@ -398,7 +407,11 @@ kmWrite32(0x80623144, 0x60000000);  // nop setanimdirection as r29 is faulty
 void ExpSection::SetNextPage(u32 id, u32 animDirection) {
     register ExpSection *self;
     asm(mr self, r28;);
-    AddPageLayerAnimatedReturnTopLayer(*self, id, animDirection);
+    if (AddPageLayerAnimatedReturnTopLayer(*self, id, animDirection) == nullptr) {
+        Page *previous = self->GetTopLayerPage();
+        if (previous != nullptr)
+            previous->Resume();
+    }
 }
 kmCall(0x8062314c, ExpSection::SetNextPage);
 
