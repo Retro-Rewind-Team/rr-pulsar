@@ -34,7 +34,7 @@ enum UMTeffects {  // Chips are not implemented currently due to pure laziness
 
 class ExpPlayerEffects : public Effects::Player {
 public:
-    static const int SmtEffectsCount = 8;
+    static const int SmtEffectsCount = 2;
     static const int UmtEffectsCount = 8;
     explicit ExpPlayerEffects(Kart::Player *kartPlayer) : Effects::Player(kartPlayer), rk_purpleMT(nullptr), rk_orangeMT(nullptr) {};
     ~ExpPlayerEffects() override {
@@ -55,7 +55,7 @@ public:
     EGG::Effect **rk_purpleMT;
     EGG::Effect **rk_orangeMT;
     static const char *UMTNames[8];
-    static const char *SMTNames[8];
+    static const char *SMTNames[SmtEffectsCount];
 };
 #endif
 }  // namespace Race

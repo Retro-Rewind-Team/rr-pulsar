@@ -15,8 +15,7 @@ static EGG::EffectResource *rrEffects = nullptr;
 const char *ExpPlayerEffects::UMTNames[8] = {
     "rk_driftSpark3L_Spark00", "rk_driftSpark3L_Spark01", "rk_driftSpark3R_Spark00", "rk_driftSpark3R_Spark01", "rk_purpleTurbo", "rk_purpleTurbo", "rk_purpleTurbo", "rk_purpleTurbo"};
 
-const char *ExpPlayerEffects::SMTNames[8] = {
-    "rk_driftSpark2L_Spark00", "rk_driftSpark2L_Spark01", "rk_driftSpark2R_Spark00", "rk_driftSpark2R_Spark01", "rk_orangeTurbo", "rk_orangeTurbo", "rk_orangeTurbo", "rk_orangeTurbo"};
+const char *ExpPlayerEffects::SMTNames[SmtEffectsCount] = {"rk_driftSpark2L_Spark00", "rk_driftSpark2L_Spark01"};
 
 // Needed so that other players display the correct effect
 bool umtState[12];  // false = no UMT  true = UMT buff active expanding Kart::Movement just for this doesn't seem like the plan
@@ -159,14 +158,26 @@ static void LoadCustomEffects(ExpPlayerEffects &effects) {
     effects.LoadEffects();
     if (!IsUMTEnabled())
         return;
-    effects.rk_purpleMT = new EGG::Effect *[ExpPlayerEffects::UmtEffectsCount];
-    for (int i = 0; i < ExpPlayerEffects::UmtEffectsCount; ++i) {
-        effects.rk_purpleMT[i] = new (EGG::Effect)(ExpPlayerEffects::UMTNames[i], effects.playerIdPlus2);
+    if (effects.isBike && effects.kartPlayer->GetType() != OUTSIDE_BIKE)
+        return;
+
+    const int count = effects.isBike ? ExpPlayerEffects::SmtEffectsCount : ExpPlayerEffects::UmtEffectsCount;
+    const char **names = effects.isBike ? ExpPlayerEffects::SMTNames : ExpPlayerEffects::UMTNames;
+    EGG::Effect **sparks = new EGG::Effect *[count];
+    if (sparks == nullptr)
+        return;
+    for (int i = 0; i < count; ++i) {
+        sparks[i] = new (EGG::Effect)(names[i], effects.playerIdPlus2);
+        if (sparks[i] == nullptr) {
+            while (i > 0) delete sparks[--i];
+            delete[] sparks;
+            return;
+        }
     }
-    effects.rk_orangeMT = new EGG::Effect *[ExpPlayerEffects::SmtEffectsCount];
-    for (int i = 0; i < ExpPlayerEffects::SmtEffectsCount; ++i) {
-        effects.rk_orangeMT[i] = new (EGG::Effect)(ExpPlayerEffects::SMTNames[i], effects.playerIdPlus2);
-    }
+    if (effects.isBike)
+        effects.rk_orangeMT = sparks;
+    else
+        effects.rk_purpleMT = sparks;
 };
 kmCall(0x8068e9c4, LoadCustomEffects);
 
