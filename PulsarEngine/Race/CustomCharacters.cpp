@@ -196,6 +196,37 @@ static asmFunc LinkAwardAnimations() {
 }
 kmCall(0x807897e0, LinkAwardAnimations);
 
+static bool IsValidCharacterIcon(const TPLPalette *icon, u32 size) {
+    if (size < sizeof(TPLPalette) || icon->versionNumber != 0x0020af30 || icon->numDescriptors == 0)
+        return false;
+    const u8 *data = reinterpret_cast<const u8 *>(icon);
+    const u32 offset = reinterpret_cast<u32>(icon->descriptorArray);
+    if (offset < sizeof(TPLPalette) || offset > size || icon->numDescriptors > (size - offset) / sizeof(TPLDescriptor))
+        return false;
+    const TPLDescriptor *descriptors = reinterpret_cast<const TPLDescriptor *>(data + offset);
+    for (u32 i = 0; i < icon->numDescriptors; ++i) {
+        const u32 texture = reinterpret_cast<u32>(descriptors[i].textureHeader);
+        const u32 palette = reinterpret_cast<u32>(descriptors[i].CLUTHeader);
+        if (texture == 0 && i == 0)
+            return false;
+        if (texture != 0) {
+            if (texture > size || size - texture < sizeof(TPLHeader))
+                return false;
+            const TPLHeader *header = reinterpret_cast<const TPLHeader *>(data + texture);
+            if (header->unpacked || reinterpret_cast<u32>(header->data) >= size)
+                return false;
+        }
+        if (palette != 0) {
+            if (palette > size || size - palette < sizeof(TPLClutHeader))
+                return false;
+            const TPLClutHeader *header = reinterpret_cast<const TPLClutHeader *>(data + palette);
+            if (header->unpacked || reinterpret_cast<u32>(header->data) >= size)
+                return false;
+        }
+    }
+    return true;
+}
+
 void LoadCustomCharacterIcon(CharacterId character, u32 slot, nw4r::lyt::Pane *pane, nw4r::lyt::Pane *shadow0, nw4r::lyt::Pane *shadow1, bool minimap) {
     if (static_cast<u32>(character) >= Driver::CHARACTER_COUNT || slot == 0)
         return;
@@ -212,11 +243,17 @@ void LoadCustomCharacterIcon(CharacterId character, u32 slot, nw4r::lyt::Pane *p
     EGG::Heap *heap = GameScene::GetCurrent()->structsHeaps.heaps[0];
     const u16 heapFlags = heap->dameFlag;
     heap->dameFlag &= ~1;
-    TPLPalettePtr icon = static_cast<TPLPalettePtr>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, nullptr));
+    u32 size = 0;
+    TPLPalettePtr icon = static_cast<TPLPalettePtr>(EGG::DvdRipper::LoadToMainRAM(path, nullptr, heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, &size));
     heap->dameFlag = heapFlags;
     if (icon == nullptr)
         return;
 
+    // TPLBind relocates every descriptor in place without checking the file size.
+    if (!IsValidCharacterIcon(icon, size)) {
+        heap->free(icon);
+        return;
+    }
     pane->GetMaterial()->GetTexMapAry()->ReplaceImage(icon);
     if (shadow0 != nullptr)
         shadow0->GetMaterial()->GetTexMapAry()->ReplaceImage(icon);
