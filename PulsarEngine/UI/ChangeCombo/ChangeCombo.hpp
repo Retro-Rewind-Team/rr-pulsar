@@ -79,8 +79,8 @@ public:
         if (hudSlotId == 0)
             RandomizeCombo();
     }
-    CharacterId randomizedCharIdx[2];
-    CharacterId rolledCharIdx[2];
+    CharacterId randomizedCharIdx[4];
+    CharacterId rolledCharIdx[4];
     s32 rouletteCounter;
     s32 buttonCooldown;
 };
@@ -108,7 +108,7 @@ public:
     ExpMultiKartSelect();
     void BeforeControlUpdate() override;
     s32 rouletteCounter;
-    u32 rolledKartPos[2];  // from 0 to 11
+    u32 rolledKartPos[4];  // from 0 to 11
 };
 
 }  // namespace UI

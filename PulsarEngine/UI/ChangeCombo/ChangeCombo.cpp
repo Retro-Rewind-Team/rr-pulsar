@@ -277,10 +277,12 @@ static void RandomizeCombo() {
         const CharacterId character = GetRandomEnabledCharacter(random, hudId, CHARACTER_NONE);
         if (character == CHARACTER_NONE)
             continue;
-        u32 slotCount = 0;
-        for (u32 slot = 0; slot <= Driver::MAX_CUSTOM_CHARACTER_SLOTS; ++slot) {
-            if (Driver::characterTables[character][slot] && random.NextLimited(++slotCount) == 0)
-                Driver::selectedSlots[hudId][character] = slot;
+        if (character < Driver::CHARACTER_COUNT) {
+            u32 slotCount = 0;
+            for (u32 slot = 0; slot <= Driver::MAX_CUSTOM_CHARACTER_SLOTS; ++slot) {
+                if (Driver::characterTables[character][slot] && random.NextLimited(++slotCount) == 0)
+                    Driver::selectedSlots[hudId][character] = slot;
+            }
         }
         const u32 weight = GetCharacterWeightClass(character);
         const u32 randomizedKartPos = GetRandomEnabledVehiclePosition(random, weight);
@@ -288,8 +290,10 @@ static void RandomizeCombo() {
 
         sectionParams->characters[hudId] = character;
         sectionParams->karts[hudId] = kart;
-        sectionParams->combos[hudId].selCharacter = character;
-        sectionParams->combos[hudId].selKart = kart;
+        if (IsOnlineSection(section->sectionId) && hudId < 2) {
+            sectionParams->combos[hudId].selCharacter = character;
+            sectionParams->combos[hudId].selKart = kart;
+        }
 
         ExpCharacterSelect *charSelect = section->Get<ExpCharacterSelect>();  // guaranteed to exist on this page
         charSelect->randomizedCharIdx[hudId] = character;
@@ -452,10 +456,10 @@ kmCall(0x8062eb88, AddChangeComboPages);  // 0x66
 kmCall(0x8062ec18, AddChangeComboPages);  // 0x67
 
 ExpCharacterSelect::ExpCharacterSelect() : rouletteCounter(-1), buttonCooldown(0) {
-    randomizedCharIdx[0] = CHARACTER_NONE;
-    randomizedCharIdx[1] = CHARACTER_NONE;
-    rolledCharIdx[0] = CHARACTER_NONE;
-    rolledCharIdx[1] = CHARACTER_NONE;
+    for (int i = 0; i < 4; ++i) {
+        randomizedCharIdx[i] = CHARACTER_NONE;
+        rolledCharIdx[i] = CHARACTER_NONE;
+    }
 }
 
 void ExpCharacterSelect::OnActivate() {
@@ -546,16 +550,12 @@ void ExpCharacterSelect::BeforeControlUpdate() {
             if (rolledCharIdx[hudId] < Driver::CHARACTER_COUNT)
                 this->names[hudId].SetMessage(GetCharacterNameBMGId(rolledCharIdx[hudId], false, 12 + hudId));
 
-        } else if (roulette == 0) {
-            if (this->buttonCooldown == 0) {
-                this->ctrlMenuCharSelect.driverButtonsArray[Restrictions::GetCharacterSlot(randomizedCharIdx[hudId])].HandleClick(hudId, -1);
-                if (Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_FASTMENUS) == FASTMENUS_ENABLED)
-                    this->buttonCooldown = 30;
-                else
-                    this->buttonCooldown = 150;
-            }
+        } else if (roulette == 0 && this->buttonCooldown == 0) {
+            this->ctrlMenuCharSelect.driverButtonsArray[Restrictions::GetCharacterSlot(randomizedCharIdx[hudId])].HandleClick(hudId, -1);
         }
     }
+    if (roulette == 0 && this->buttonCooldown == 0)
+        this->buttonCooldown = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_FASTMENUS) == FASTMENUS_ENABLED ? 30 : 150;
 }
 
 ExpBattleKartSelect::ExpBattleKartSelect() : selectedKart(-1) {
@@ -627,8 +627,7 @@ ButtonMachine *ExpKartSelect::GetKartButton(u32 idx) const {
 }
 
 ExpMultiKartSelect::ExpMultiKartSelect() : rouletteCounter(-1) {
-    rolledKartPos[0] = -1;
-    rolledKartPos[1] = -1;
+    for (int i = 0; i < 4; ++i) rolledKartPos[i] = -1;
 }
 
 void ExpMultiKartSelect::BeforeControlUpdate() {
@@ -651,6 +650,11 @@ void ExpMultiKartSelect::BeforeControlUpdate() {
             }
         } else if (roulette == 0) {
             this->arrows[hudId].HandleClick(hudId, -1);
+        }
+    }
+    if (roulette == 0) {
+        this->rouletteCounter = -1;
+        if (IsOnlineSection(SectionMgr::sInstance->curSection->sectionId)) {
             this->nextPageId = PAGE_VOTE;
             this->EndStateAnimated(0, 0.0f);
         }
