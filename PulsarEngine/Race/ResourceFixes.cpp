@@ -2,9 +2,28 @@
 #include <core/nw4r/g3d/res/ResFile.hpp>
 #include <MarioKartWii/3D/Model/ModelDirector.hpp>
 #include <MarioKartWii/Scene/GameScene.hpp>
+#include <core/RK/RKSystem.hpp>
 #include <core/rvl/gx/GX.hpp>
 
 namespace Pulsar {
+
+// Only implicit heap allocations reach this call. Both race heaps reset together.
+static void *AllocateRaceObject(EGG::Heap &heap, u32 size, s32 alignment) {
+    void *(EGG::Heap::*allocate)(u32, s32) = &EGG::Heap::alloc;
+    void *block = (heap.*allocate)(size, alignment);
+    if (block != nullptr)
+        return block;
+
+    const EGG::SceneManager *manager = RKSystem::mInstance.sceneManager;
+    if (manager == nullptr || manager->currentScene == nullptr || manager->currentScene->id != SCENE_ID_RACE)
+        return nullptr;
+    const GameScene *scene = static_cast<const GameScene *>(manager->currentScene);
+    EGG::ExpHeap *mem2 = scene->structsHeaps.heaps[1];
+    if (&heap != scene->structsHeaps.heaps[0] || mem2 == nullptr || (mem2->dameFlag & 1))
+        return nullptr;
+    return mem2->alloc(size, alignment);
+}
+kmCall(0x802299f8, AllocateRaceObject);
 
 static bool SafeCheckRevision(nw4r::g3d::ResFile *file) {
     if (file == nullptr || file->data == nullptr) {
