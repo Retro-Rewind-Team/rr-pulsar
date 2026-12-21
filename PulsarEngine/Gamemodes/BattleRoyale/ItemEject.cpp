@@ -12,7 +12,6 @@ namespace Pulsar {
 namespace BattleRoyale {
 
 static const u32 itemWeightTotal = 4000;
-static const u8 maxPlayers = 12;
 static const float spawnRadius = 120.0f;
 static const float ejectSpeed = 55.0f;
 static const float upSpeed = 18.0f;
