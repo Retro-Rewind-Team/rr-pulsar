@@ -117,6 +117,14 @@ static snd::SoundStartable::StartResult HoldItemMusic(snd::SoundStartable &start
 kmCall(0x807082ac, HoldItemMusic);
 kmCall(0x807177b8, HoldItemMusic);
 
+static void PauseItemMusic(snd::detail::BasicSound &sound, bool pause, int fadeFrames) {
+    if (!pause && sound.autoStopFlag && sound.autoStopCounter == 0 && (sound.soundId == SOUND_ID_STAR || sound.soundId == SOUND_ID_MEGA)
+      && (sound.pauseState == snd::detail::BasicSound::PAUSE_STATE_PAUSED || sound.pauseState == snd::detail::BasicSound::PAUSE_STATE_PAUSING))
+        sound.autoStopCounter = 1;
+    sound.Pause(pause, fadeFrames);
+}
+kmCall(0x800a35a0, PauseItemMusic);
+
 static bool ResolveKCMenuMusicPath(const SectionId section, const char *&extFilePath) {
     if (section >= SECTION_MAIN_MENU_FROM_BOOT && section <= SECTION_MAIN_MENU_FROM_LICENSE) {
         extFilePath = titleMusicFile;
