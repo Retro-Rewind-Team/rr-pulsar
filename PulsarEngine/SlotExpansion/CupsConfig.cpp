@@ -1,3 +1,4 @@
+#include <core/rvl/OS/OS.hpp>
 #include <MarioKartWii/Audio/Race/AudioItemAlterationMgr.hpp>
 #include <MarioKartWii/Audio/RaceMgr.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
@@ -499,6 +500,23 @@ const char *CupsConfig::GetFileName(PulsarId id, u8 variantIdx) const {
     if (variantArrayIdx >= this->totalVariantCount)
         return nullptr;
     return variantFileNames[variantArrayIdx];
+}
+
+u32 CupsConfig::GetTrackReportId(PulsarId id, u8 variantIdx) const {
+    const char *name = GetFileName(id, variantIdx);
+    if (name == nullptr || *name == '\0' || strcmp(name, "File") == 0)
+        return id;
+
+    const u32 idx = id - PULSARID_FIRSTCT;
+    const char *config = "BT";
+    if (idx < GetRetroTrackCount())
+        config = "RT";
+    else if (idx < GetRetroTrackCount() + GetCTOnlyTrackCount())
+        config = "CT";
+
+    char key[trackMaxFileName + sizeof("RT/.szs")];
+    const int length = snprintf(key, sizeof(key), "%s/%s.szs", config, name);
+    return OS::CalcCRC32(key, length);
 }
 
 u32 CupsConfig::RandomizeVariant(PulsarId id) const {

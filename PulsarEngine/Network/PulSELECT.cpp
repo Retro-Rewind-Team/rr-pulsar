@@ -377,7 +377,7 @@ void ExpSELECTHandler::DecideTrack(ExpSELECTHandler &self) {
 
         StoreBlockedTrack(*system, vote);
 
-        ReportU32("wl:mkw_select_course", static_cast<u32>(vote));
+        ReportU32("wl:mkw_select_course", cupsConfig->GetTrackReportId(vote, winnerVariant));
         ReportU32("wl:mkw_select_cc", static_cast<u32>(GetEngineClass(self)));
     }
 }

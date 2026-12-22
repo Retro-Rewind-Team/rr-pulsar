@@ -137,6 +137,7 @@ public:
         this->selectedCourse = id;
     }
     const char *GetFileName(PulsarId id, u8 variantIdx) const;
+    u32 GetTrackReportId(PulsarId id, u8 variantIdx) const;
     u32 GetTotalVariantCount() const {
         return this->totalVariantCount;
     }
