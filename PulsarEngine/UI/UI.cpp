@@ -382,15 +382,10 @@ Page *ExpSection::AddPageLayerAnimatedReturnTopLayer(ExpSection &self, u32 id, u
     if (animDirection == 0xff)
         animDirection = self.animDirection;
     Page *page;
-    if (id < sizeof(self.pages) / sizeof(self.pages[0]))
+    if (id < PULPAGE_INITIAL) {
         page = self.pages[id];
-    else if (id >= PULPAGE_INITIAL && id < PULPAGE_INITIAL + PULPAGE_MAX)
+    } else
         page = self.pulPages[id - PULPAGE_INITIAL];
-    else
-        return nullptr;
-
-    if (page == nullptr)
-        return nullptr;
 
     self.activePages[++self.layerCount] = page;
     if (animDirection != 0xffffffff)
@@ -407,11 +402,7 @@ kmWrite32(0x80623144, 0x60000000);  // nop setanimdirection as r29 is faulty
 void ExpSection::SetNextPage(u32 id, u32 animDirection) {
     register ExpSection *self;
     asm(mr self, r28;);
-    if (AddPageLayerAnimatedReturnTopLayer(*self, id, animDirection) == nullptr) {
-        Page *previous = self->GetTopLayerPage();
-        if (previous != nullptr)
-            previous->Resume();
-    }
+    AddPageLayerAnimatedReturnTopLayer(*self, id, animDirection);
 }
 kmCall(0x8062314c, ExpSection::SetNextPage);
 
