@@ -51,6 +51,10 @@ struct PulRH1 : public RKNet::RACEHEADER1Packet {
     u16 nextTrack;  // PulsarId
     u8 transmission[2];
 
+    // Delay between the two consoles, different for each receiver (always sent, see RemoteKarts.cpp)
+    u8 packetAge;  // frames, modulo 256
+    u8 packetAgeStatus;  // PACKET_AGE_KNOWN if packetAge is set, plus the sender's GetLoopSlowness
+
     // These fields are only populated/read when their respective game modes are enabled
     // They are always present in the struct for memory layout, but zeroed when not in use
 
@@ -78,6 +82,8 @@ struct PulRH1 : public RKNet::RACEHEADER1Packet {
 
     FroomCPUs::Roster cpuRoster;
 };
+
+static const u8 PACKET_AGE_KNOWN = 0x80;
 
 // Size constants for conditional packet expansion
 static const u32 PulRH1BattleRoyaleSize = 14;

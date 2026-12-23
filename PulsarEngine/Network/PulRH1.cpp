@@ -7,6 +7,7 @@
 #include <Gamemodes/BattleRoyale/BattleRoyale.hpp>
 #include <Network/Network.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/RemoteKarts.hpp>
 #include <UI/TransmissionSelect/TransmissionSelect.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
@@ -85,7 +86,15 @@ void BeforeRH1Send(RKNet::PacketHolder<PulRH1> &packetHolder, PulRH1 *packet, u3
     }
 }
 kmCall(0x80655458, BeforeRH1Send);
-kmCall(0x806550e4, BeforeRH1Send);
+
+// A racer's race header, once per opponent
+static void BeforeRacerRH1Send(RKNet::PacketHolder<PulRH1> &packetHolder, PulRH1 *packet, u32 len) {
+    register u32 destAid;
+    asm(mr destAid, r17;);
+    BeforeRH1Send(packetHolder, packet, len);
+    WritePacketAge(*packetHolder.packet, static_cast<u8>(destAid));
+}
+kmCall(0x806550e4, BeforeRacerRH1Send);
 
 void ImportSpectatorCharacterSlots(const RacedataScenario &scenario) {
     // Live view bypasses SELECTStageMgr::PrepareRace, which normally imports skins.
