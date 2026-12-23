@@ -20,7 +20,6 @@ const u32 maxRating = 1000000;
 
 extern IO *ratingIO;
 extern OS::Mutex ratingMutex;
-extern bool checkedPendingRace;
 
 struct Entry {
     u32 pid;
@@ -47,12 +46,6 @@ struct LegacyFile {
     } entries[capacity];
 };
 static_assert(sizeof(LegacyFile) == 1608, "Legacy RRRating file size");
-
-// Older builds appended a pending VS penalty after the v2 entries.
-struct PendingRace {
-    u32 pid;
-    u32 penalizedVR;
-};
 
 void Init(IO &io);
 bool StoreRating(const RKSYS::Binary &raw, u32 pid, u32 vr, u32 br);

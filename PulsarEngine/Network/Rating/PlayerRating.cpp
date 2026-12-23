@@ -220,7 +220,8 @@ static void ApplyRaceRating(Rating &rating, s32 change) {
 
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
     if (controller.subs[controller.currentSub].connectionCount <= 1) {
-        rating.AddPoints(-1);
+        if (mode == MODE_PUBLIC_BATTLE)
+            rating.AddPoints(-1);
         return;
     }
     if (mode == MODE_PUBLIC_BATTLE) {
@@ -243,10 +244,8 @@ static void ApplyRaceRating(Rating &rating, s32 change) {
             }
         }
     }
-    if (winnerFinished && !anotherFinished) {
-        rating.AddPoints(scenario.playerCount >= 4 ? -1 : 0);
+    if (winnerFinished && !anotherFinished)
         return;
-    }
 
     float delta = static_cast<float>(change) / vrPrecision;
     if (delta < 0.0f && rating.points < 15000)

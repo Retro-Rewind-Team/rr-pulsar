@@ -3,7 +3,7 @@
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/UI/Page/Leaderboard/Leaderboard.hpp>
-#include <MarioKartWii/UI/Section/RKSYSRequester.hpp>
+#include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <Network/GPReport.hpp>
 #include <Network/Json.hpp>
 #include <Network/NHTTPHelper.hpp>
@@ -45,11 +45,10 @@ static void SaveRaceStartRating(RKSYSRequester &requester) {
         ratedMatch.startingVR = license.vr.points;
         ratedMatch.startingBR = license.br.points;
 
-        // Race results use the ratings imported before the provisional debit.
-        const bool isBattle = Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE;
-        Rating &rating = isBattle ? license.br : license.vr;
-        rating.AddPoints(-1);
-        StoreLicenseRating(save, license, 1);
+        if (Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE) {
+            license.br.AddPoints(-1);
+            StoreLicenseRating(save, license, 1);
+        }
     }
     requester.RequestSaveLicense();
 }
@@ -68,6 +67,13 @@ void FinishRatedMatch() {
 }
 
 static void SaveRatingOnSectionExit(RKSYSRequester &requester) {
+    const SectionMgr &sections = *SectionMgr::sInstance;
+    const SectionId current = sections.curSection->sectionId;
+    const SectionId next = sections.nextSectionId;
+    if (ratedMatch.licenseId < 4 && (current == SECTION_P1_WIFI_VS || current == SECTION_P2_WIFI_VS) && (next == SECTION_WIFI_DISCONNECT_ERROR || next == SECTION_WIFI_DISCONNECT_GENERAL)) {
+        RKSYS::Mgr::sInstance->licenses[ratedMatch.licenseId].vr.AddPoints(-1);
+        requester.RequestSaveLicense();
+    }
     FinishRatedMatch();
     requester.HandleAllRequests();
 }

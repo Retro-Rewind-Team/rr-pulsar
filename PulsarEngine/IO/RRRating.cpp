@@ -12,7 +12,6 @@ static const char path[] = "/RRRating/RRRating.pul";
 
 IO *ratingIO;
 OS::Mutex ratingMutex;
-bool checkedPendingRace;
 
 void Init(IO &io) {
     OS::InitMutex(&ratingMutex);
@@ -136,16 +135,6 @@ static bool WriteRatingToFile(IO &io, u32 pid, u32 vr, u32 br) {
     return entryWritten == sizeof(entry);
 }
 
-static bool ClearPendingRace() {
-    if (!ratingIO->OpenFile(path, FILE_MODE_READ_WRITE))
-        return false;
-    alignas(0x20) const PendingRace pending = {};
-    ratingIO->Seek(sizeof(File));
-    const s32 written = ratingIO->Write(sizeof(pending), &pending);
-    ratingIO->Close();
-    return written == sizeof(pending);
-}
-
 static void ReadLicenseRating(const RKSYS::Binary &raw, RKSYS::LicenseMgr &dest, u32 licenseId) {
     const RKSYS::RKPD &license = raw.core.licenses[licenseId];
     dest.vr.points = license.vr;
@@ -156,23 +145,6 @@ static void ReadLicenseRating(const RKSYS::Binary &raw, RKSYS::LicenseMgr &dest,
     nw4r::ut::AutoMutexLock lock(ratingMutex);
     if (!CreateRatingFile(*ratingIO, System::sInstance->GetModFolder(), raw))
         return;
-
-    if (!checkedPendingRace && ratingIO->OpenFile(path, FILE_MODE_READ)) {
-        alignas(0x20) PendingRace pending;
-        ratingIO->Seek(sizeof(File));
-        const s32 length = ratingIO->Read(sizeof(pending), &pending);
-        ratingIO->Close();
-        checkedPendingRace = true;
-        if (length == sizeof(pending) && pending.pid != 0 && pending.penalizedVR > 0 && pending.penalizedVR < maxRating) {
-            u32 vr, br;
-            if (ReadRatingFromFile(*ratingIO, pending.pid, vr, br) && vr > pending.penalizedVR) {
-                // The stored target makes recovery safe to retry after another power loss.
-                checkedPendingRace = WriteRatingToFile(*ratingIO, pending.pid, pending.penalizedVR, br);
-            }
-            if (checkedPendingRace)
-                checkedPendingRace = ClearPendingRace();
-        }
-    }
 
     const s32 pid = license.dwcUserData.gsProfileId;
     if (pid > 0 && !ReadRatingFromFile(*ratingIO, pid, dest.vr.points, dest.br.points)) {
