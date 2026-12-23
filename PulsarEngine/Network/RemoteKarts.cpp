@@ -1,7 +1,7 @@
 #include <kamek.hpp>
 #include <core/egg/Math/Math.hpp>
 #include <MarioKartWii/Kart/KartNetReceiver.hpp>
-#include <MarioKartWii/Race/Raceinfo/Raceinfo.hpp>
+#include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <Network/FroomCPUs.hpp>
 #include <Network/RaceSendRate.hpp>
