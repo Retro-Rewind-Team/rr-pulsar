@@ -128,10 +128,10 @@ bool IsWiiCompiled() {
     static bool s_checked = false;
     static bool s_isWiiCompiled = false;
     if (!s_checked) {
-        s_checked = true;
         char version[64];
         memset(version, 0, sizeof(version));
         s_isWiiCompiled = IsEmulator() && GetVersion(version, sizeof(version)) && strncmp(version, "WiiCompiled", 11) == 0;
+        s_checked = true;
     }
     return s_isWiiCompiled;
 }

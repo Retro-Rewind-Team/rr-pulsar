@@ -43,6 +43,7 @@ int DisableInterrupts();  // 801a65ac
 int EnableInterrupts();  // 801a65c0
 int RestoreInterrupts(int level);  // 801a65d4
 int DisableScheduler();
+int EnableScheduler();
 void Restart(u32 resetCode);
 
 void *GetArenaLo();  // 801a10cc
