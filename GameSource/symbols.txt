@@ -145,6 +145,14 @@ Patch_LoginPrintHeader = 0x80276054
 Patch_WiimmfiURLs = 0x8027a404
 Patch_AuthserverHosts = 0x8027a474
 SSL_Initialised = 0x80386d4c
+SOSocket = 0x801ecf20
+SOClose = 0x801ed0e4
+SOBind = 0x801ed188
+SORecvFrom = 0x801ed454
+SOSendTo = 0x801ed4a0
+SOPoll = 0x801ed6d0
+SOGetHostID = 0x801ede88
+SOGetInterfaceOpt = 0x801ee48c
 
 #DWC
 Printf__3DWCFUiPCce = 0x800cd068
@@ -206,6 +214,7 @@ DWC_CloseAllConnectionsHard = 0x800d2040
 sMatchStateTick__Q36Pulsar7Network10FastNATNEG = 0x80386310
 DWCi_Auth_GetIngamesnCheckResult = 0x800ed680
 DWC_ProcessFriendsMatch = 0x800d115c
+DWC_ShutdownFriendsMatch = 0x800d0fec
 GetLastErrorEx__3DWCFPUiPQ23DWC9ErrorType = 0x800ccb64
 CreateFriendKey__3DWCFPCQ23DWC11AccUserData = 0x800ec6bc
 gt2Listen = 0x8010a9b0
