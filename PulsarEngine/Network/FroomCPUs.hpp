@@ -72,6 +72,7 @@ void ReadSELECT(const Roster &src, u32 aid);
 void PrepareRace(RacedataScenario &scenario);
 void SaveResults();
 bool IsCPU(u32 playerId);
+bool ConsumeRacePacket(const RKNet::RACEPacketHeader &header, u32 size, u32 aid);  // true for CPU packets, the native splitter must not see those
 
 }  // namespace FroomCPUs
 }  // namespace Pulsar

@@ -398,31 +398,23 @@ static BOOL SendRaceAndCPUs(u8 aid, const void *buffer, int size) {
 kmCall(0x8065803c, SendRaceAndCPUs);
 kmCall(0x80657f54, SendRaceAndCPUs);
 
-static u32 CheckRacePacket(RKNet::RACEPacketHeader &header, u32 size) {
-    register u32 expectedCRC;
-    register u32 aid;
-    asm(mr expectedCRC, r22; mr aid, r27;);
-    const u32 crc = OS::CalcCRC32(&header, size);
-    if (crc != expectedCRC)
-        return crc;
-
-    // Return a mismatched CRC for CPU packets so the native splitter skips them.
+bool ConsumeRacePacket(const RKNet::RACEPacketHeader &header, u32 size, u32 aid) {
     if (size != sizeof(RacePacket) || header.sizes[0] != sizeof(header) || header.sizes[1] != sizeof(CPUHeader))
-        return crc;
+        return false;
     const RacePacket &packet = reinterpret_cast<const RacePacket &>(header);
     if (packet.rh1.unknown_0x17 != 0xFC)
-        return crc;
+        return false;
     // The room outlives its race item handler; late CPU packets are still ours to consume.
     if (!System::sInstance->IsContext(PULSAR_FROOMCPUS) || RKNet::ITEMHandler::sInstance == nullptr)
-        return ~crc;
+        return true;
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     const RKNet::ControllerSub &sub = controller->subs[controller->currentSub];
     if (aid != sub.hostAid || sub.localAid == sub.hostAid || header.sizes[4] != sizeof(packet.racedata) || header.sizes[6] != sizeof(packet.items))
-        return ~crc;
+        return true;
     // SELECT IDs are generated per console. Match the sender's race, not ours.
     const RKNet::PacketHolder<Network::PulRH1> *hostRH1 = controller->GetReceivedPacketHolder<Network::PulRH1>(sub.hostAid);
     if (packet.rh1.selectId != hostRH1->packet->selectId)
-        return ~crc;
+        return true;
     for (u32 slot = 0; slot < 2; ++slot) {
         const u32 playerId = packet.rh1.playerIds[slot];
         if (!IsCPU(playerId) || ((validPackets & (1 << playerId)) && static_cast<s32>(packet.rh1.timer - packetFrames[playerId]) <= 0))
@@ -433,9 +425,8 @@ static u32 CheckRacePacket(RKNet::RACEPacketHeader &header, u32 size) {
         packetFrames[playerId] = packet.rh1.timer;
         validPackets |= 1 << playerId;
     }
-    return ~crc;
+    return true;
 }
-kmCall(0x80659ab4, CheckRacePacket);
 
 static void ApplyProgress() {
     if (!System::sInstance->IsContext(PULSAR_FROOMCPUS))
