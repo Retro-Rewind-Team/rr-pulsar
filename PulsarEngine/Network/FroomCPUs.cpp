@@ -6,6 +6,7 @@
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/System/Random.hpp>
+#include <MarioKartWii/RKNet/EVENT.hpp>
 #include <MarioKartWii/RKNet/PacketMgr.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Kart/KartFunctions.hpp>
@@ -354,23 +355,28 @@ static BOOL SendRaceAndCPUs(u8 aid, const void *buffer, int size) {
             if (!IsCPU(playerId) || !(validPackets & (1 << playerId)))
                 continue;
             const int interrupts = OS::DisableInterrupts();
+            const RKNet::ITEMHandler *handler = RKNet::ITEMHandler::sInstance;
+            if (RKNet::EVENTHandler::sInstance == nullptr || handler == nullptr) {
+                OS::RestoreInterrupts(interrupts);
+                return result;
+            }
             packet.rh1.playerIds[slot] = playerId;
             packet.rh1.timer = packetFrames[playerId];
             memcpy(&packet.rh1.progress[slot], &progress[playerId], sizeof(Progress));
             memcpy(&packet.racedata[slot], &racePackets[playerId], sizeof(RKNet::RACEDATAPacket));
-            memcpy(&packet.items[slot], &RKNet::ITEMHandler::sInstance->receivedPackets[playerId], sizeof(RKNet::ITEMPacket));
+            memcpy(&packet.items[slot], &handler->receivedPackets[playerId], sizeof(RKNet::ITEMPacket));
             // Every CPU shares the host's item-limit decision. Echo each remote
             // human's lottery timer so real players can complete their handshake.
             packet.items[slot].acknowledge = 0;
             u32 remoteSlot = 0;
             for (u32 i = 0; i < Racedata::sInstance->racesScenario.playerCount && remoteSlot < 2; ++i) {
                 if (!IsCPU(i) && controller->aidsBelongingToPlayerIds[i] == aid) {
-                    const RKNet::ITEMPacket &human = RKNet::ITEMHandler::sInstance->receivedPackets[i];
+                    const RKNet::ITEMPacket &human = handler->receivedPackets[i];
                     if (remoteSlot == 0)
                         packet.items[slot].acknowledgeTimer1 = human.timer;
                     else
                         packet.items[slot].acknowledgeTimer2 = human.timer;
-                    if (human.mode == 1 && RKNet::ITEMHandler::sInstance->itemStatus[i] == 1)
+                    if (human.mode == 1 && handler->itemStatus[i] == 1)
                         packet.items[slot].acknowledge |= 1 << remoteSlot;
                     ++remoteSlot;
                 }
