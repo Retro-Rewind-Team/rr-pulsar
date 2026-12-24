@@ -27,6 +27,8 @@ void ExtendedTeamResultTotal::OnInit() {
 
     for (int i = 0; i < scenario.playerCount; i++) {
         ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
+        if (team >= TEAM_COUNT)
+            continue;
         if (!teamPresent[team]) {
             teamCount++;
             teamPresent[team] = true;

@@ -608,7 +608,7 @@ void WifiAwardResultItem_fillPlayerResult(Pages::WifiAwardResultItem *_this, u8 
     }
 
     if (ExtendedTeamManager::IsActivated()) {
-        nw4r::lyt::Pane *pane, *pane2;
+        nw4r::lyt::Pane *pane, *pane2 = nullptr;
         nw4r::lyt::Material *mat;
 
         if (Racedata::sInstance->racesScenario.players[playerIdx].playerType == PLAYER_REAL_LOCAL) {
@@ -691,6 +691,8 @@ void WiFiVSResults_setCongratulationText(Pages::WiFiVSResults *_this) {
 
         for (int i = 0; i < scenario.playerCount; i++) {
             ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
+            if (team >= TEAM_COUNT)
+                continue;
             if (!scores[team].present) {
                 teamCount++;
                 scores[team].present = true;

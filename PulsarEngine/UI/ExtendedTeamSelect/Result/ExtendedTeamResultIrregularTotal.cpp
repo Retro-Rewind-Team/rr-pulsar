@@ -64,6 +64,8 @@ void ExtendedTeamResultIrregularTotal::FillRows() {
 
     for (int i = 0; i < menuScenario.playerCount; i++) {
         ExtendedTeamID team = ExtendedTeamManager::sInstance->GetPlayerTeam(i);
+        if (team >= TEAM_COUNT)
+            continue;
         if (!scores[team].present) {
             teamCount++;
             scores[team].present = true;
