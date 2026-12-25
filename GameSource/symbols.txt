@@ -562,6 +562,7 @@ Read__3PADFPQ23PAD6Status = 0x801af44c
 #VI
 WaitForRetrace__2VIFv = 0x801b99ec
 ResetSIIdle__2VIFv = 0x801bb0d0
+VIGetRetraceCount = 0x801baba4
 #NET
 NETSHA1Init = 0x801d24f4
 NETSHA1Update = 0x801d2544
@@ -719,6 +720,9 @@ __nwa__FUl = 0x80229df0
 __nwa__FUlPQ23EGG4Heapi = 0x80229e04
 __dl__FPv = 0x80229e14
 __dla__FPv = 0x80229ee0
+
+#Math
+FrSqrt__Q23EGG4MathFf = 0x8022f85c
 
 #Matrix34f
 MakeRT__Q23EGG9Matrix34fFRCQ23EGG8Vector3fRCQ23EGG8Vector3f = 0x8022fe14
@@ -2236,6 +2240,7 @@ GetPlayerLagFrames__Q25RKNet9PacketMgrCFUi = 0x80654568
 RacedataHandler_calc__Q24Kart14KartNetReceiverFv = 0x8058998c
 RacedataHandler_adjust__Q24Kart14KartNetReceiverFv = 0x8058b9f8
 RacedataHandler_unpackPackets__Q24Kart14KartNetReceiverFv = 0x80589f64
+SetTarget__Q24Kart15KartNetReceiverFi = 0x8058b494
 RacedataFactory_packRacedataRecord__Q24Kart13KartNetSenderFv = 0x8058cb30
 setRACEDATAs__Q25RKNet9PacketMgrFPQ25RKNet14RACEDATAPacketUiUi = 0x80653960
 getRACEDATAPacket__Q25RKNet9PacketMgrFUi = 0x80653abc
