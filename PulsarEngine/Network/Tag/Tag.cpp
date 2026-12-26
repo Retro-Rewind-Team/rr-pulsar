@@ -273,6 +273,7 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
     if (!handler)
         return;
     lyt::TextBox *box = handler->pane;
+    const bool resultTag = strcmp(pane, "result_tag") == 0;
     const u32 length = friendCode ? 48 : 33;
     if (handler->stringBufferLength < length) {
         box->AllocStringBuffer(length);
@@ -301,8 +302,25 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
     const bool userId = strcmp(pane, "user_id") == 0;
     if (userId && !friendCode)
         UI::ResetMatColor(box, 0);
-    if (userId || strcmp(pane, "text") == 0)
+    if (userId || resultTag || strcmp(pane, "text") == 0 || strcmp(pane, "race_tag") == 0)
         box->color1[0] = box->color1[1] = ut::Color(tag.color >> 16, tag.color >> 8, tag.color, 255);
+}
+
+bool SetResultTag(LayoutUIControl &control, const Definition *tag) {
+    Text::PaneHandler *resultTag = control.layout.GetTextPaneHandlerByName("result_tag");
+    if (!resultTag)
+        return false;
+
+    control.SetPaneVisibility("result_tag", tag != nullptr);
+    lyt::TextBox *name = control.layout.GetTextPaneHandlerByName("player_name")->pane;
+    name->trans.y = tag ? 10.8f : 3.39f;
+    name->fontSizeX = tag ? 18.15f : 26.04f;
+    name->fontSizeY = tag ? 22.0f : 31.62f;
+    if (tag) {
+        resultTag->pane->trans.y = -4.1f;
+        Show(control, "result_tag", *tag);
+    }
+    return true;
 }
 
 static const Definition *globeTags[12];

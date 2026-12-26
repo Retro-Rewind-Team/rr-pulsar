@@ -60,6 +60,7 @@ void Select(u32 id);
 const Definition *Selected();
 u16 SendTag();
 const Definition *ReceiveTag(u16 code);
+bool SetResultTag(LayoutUIControl &control, const Definition *tag);
 void ClearColor(LayoutUIControl &control, bool globe = false);
 void Show(LayoutUIControl &control, const char *pane, const Definition &tag, const wchar_t *friendCode = nullptr);
 }  // namespace Tag

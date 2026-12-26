@@ -4,6 +4,7 @@
 #include <MarioKartWii/RKNet/USER.hpp>
 #include <Network/Network.hpp>
 #include <Network/Tag/Tag.hpp>
+#include <Settings/Settings.hpp>
 #include <UI/UI.hpp>
 
 #define pushStack       \
@@ -134,7 +135,7 @@ void calcFc(unsigned int pid, wchar_t *dest) {
     swprintf(dest, 0x10, L"%04d-%04d-%04d", fc4Digit[2], fc4Digit[1], fc4Digit[0]);
 }
 
-void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
+void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4, bool showName) {
     Text::Info textInfo;
     wchar_t fcDisplayStr[0x10];
     char flagPaneName[4];
@@ -161,6 +162,20 @@ void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
         country = savedFc.country[index];
     }
 
+    if (tag && Racedata::sInstance->racesScenario.players[index].playerType == PLAYER_CPU)
+        tag = nullptr;
+    if (r3->layout.GetTextPaneHandlerByName("race_tag")) {
+        if (Settings::Mgr::Get().GetSettingValue(Settings::SETTING_RACETAGS) == RACETAGS_DISABLED)
+            tag = nullptr;
+        r3->SetPaneVisibility("race_tag", tag != nullptr);
+        if (tag)
+            Tag::Show(*r3, "race_tag", *tag);
+        return;
+    }
+
+    if (Tag::SetResultTag(*r3, showName ? tag : 0))
+        tag = nullptr;
+
     snprintf(flagPaneName, sizeof(flagPaneName), "%03d", country);
 
     if (r3->PicturePaneExists(flagPaneName) && r3->layout.GetPaneByName("flag")) {
@@ -173,7 +188,7 @@ void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
     if (!r3->layout.GetPaneByName("user_id"))
         return;
     calcFc(pid, fcDisplayStr);
-    if (tag && Racedata::sInstance->racesScenario.players[index].playerType != PLAYER_CPU) {
+    if (tag) {
         Tag::Show(*r3, "user_id", *tag, fcDisplayStr);
         return;
     }
@@ -188,6 +203,7 @@ asmFunc displayFcAndCountryHook() {
         nofralloc;
         stw r0, 0x154(sp);
         pushStack
+        li r5, 0;
         bl displayFcAndCountry;
         popStack
         lis r12,
@@ -203,6 +219,7 @@ asmFunc displayFcAndCountryInResultFillNameHook() {
         nofralloc;
         stw r0, 0xE4(sp);
         pushStack
+        li r5, 1;
         bl displayFcAndCountry;
         popStack
         lis r12,
@@ -218,6 +235,7 @@ asmFunc displayFcAndCountryInResultFillTimeHook() {
         nofralloc;
         stw r0, 0xE4(sp);
         pushStack
+        li r5, 0;
         bl displayFcAndCountry;
         popStack
         lis r12,

@@ -4,6 +4,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/RKNet/USER.hpp>
 #include <UI/UI.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <PulsarSystem.hpp>
 #include <Gamemodes/KO/KOMgr.hpp>
 #include <GlobalFunction.hpp>
@@ -54,6 +55,7 @@ void fillLeaderboardResult(CtrlRaceResult &result, u8 playerId) {
         u32 bmgId = UI::BMG_KO_TIE;
         if (koStatus == KO::KOD)
             bmgId = UI::BMG_KO_OUT;
+        Tag::SetResultTag(result, nullptr);
         result.SetTextBoxMessage("player_name", bmgId);
         result.ResetTextBoxMessage("time");
     } else if (displayLeaderboardType == LEADERBOARD_DISPLAY_TIMES) {
@@ -94,6 +96,7 @@ void fillLeaderboardResult(CtrlRaceResult &result, u8 playerId) {
             Text::Info textInfo;
             textInfo.strings[0] = fcText;
 
+            Tag::SetResultTag(result, nullptr);
             result.SetTextBoxMessage("player_name", UI::BMG_TEXT, &textInfo);
             result.ResetTextBoxMessage("time");
         }
