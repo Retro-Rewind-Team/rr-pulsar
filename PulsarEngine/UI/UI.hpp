@@ -56,8 +56,9 @@ enum PulPageId {
     PULPAGE_TTPRACTICESELECT,
     PULPAGE_TTPRACTICECONFIRM,
     PULPAGE_TAG,
+    PULPAGE_TAGUNLOCK,
 
-    PULPAGE_MAX = PULPAGE_TAG - PULPAGE_INITIAL + 1
+    PULPAGE_MAX = PULPAGE_TAGUNLOCK - PULPAGE_INITIAL + 1
 };
 
 class ExpSection : public Section {  // u32 id -> either a standard pageId but can also be a PulPageId

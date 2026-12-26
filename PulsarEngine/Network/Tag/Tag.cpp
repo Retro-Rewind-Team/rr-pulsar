@@ -21,6 +21,7 @@ Definition *tags;
 static OS::Mutex mutex;
 static u32 currentPid;
 static u32 selected;
+static UnlockQueue queues[4];
 static bool unlocked[RRTag::capacity];
 
 void Load(const ConfigFile &config, u32 size) {
@@ -54,6 +55,11 @@ void Load(const ConfigFile &config, u32 size) {
 }
 
 static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
+    UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
+    if (queue.pid != profile.pid) {
+        queue.pid = profile.pid;
+        queue.size = queue.saved = 0;
+    }
     u32 trophies = 0;
     u32 ctTrophies = 0;
     if (Settings::Mgr::IsCreated()) {
@@ -117,6 +123,7 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
             if (slot < RRTag::capacity) {
                 profile.unlocked[slot] = tag.id;
                 unlocked[i] = true;
+                queue.indices[queue.size++] = i;
                 changed = true;
             }
         }
@@ -125,8 +132,32 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
     }
     selected = equipped;
     currentPid = profile.pid;
-    if (changed)
-        RRTag::Save();
+    if ((changed || queue.saved != queue.size) && RRTag::Save())
+        queue.saved = queue.size;
+}
+
+const Definition *NextUnlock() {
+    const u32 pid = Ranking::GetCurrentLicensePID();
+    if (!pid || !count)
+        return nullptr;
+    nw4r::ut::AutoMutexLock lock(mutex);
+    const UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
+    if (queue.pid == pid && queue.saved)
+        return &tags[queue.indices[0]];
+    return nullptr;
+}
+
+void AcknowledgeUnlock(const Definition &tag) {
+    nw4r::ut::AutoMutexLock lock(mutex);
+    const u32 pid = Ranking::GetCurrentLicensePID();
+    if (!pid)
+        return;
+    UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
+    if (queue.pid == pid && queue.saved && &tags[queue.indices[0]] == &tag) {
+        --queue.saved;
+        --queue.size;
+        memmove(queue.indices, queue.indices + 1, queue.size);
+    }
 }
 
 void CheckRatings(u32 pid, u32 vr, u32 br) {
@@ -264,7 +295,7 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
     control.SetTextBoxMessage(pane, UI::BMG_TEXT, &info);
     box->fontSizeY = height;
     box->lineSpace = spacing;
-    if (strcmp(pane, "user_id") == 0)
+    if (strcmp(pane, "user_id") == 0 || strcmp(pane, "text") == 0)
         box->color1[0] = box->color1[1] = ut::Color(tag.color >> 16, tag.color >> 8, tag.color, 255);
 }
 

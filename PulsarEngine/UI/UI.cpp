@@ -33,6 +33,7 @@
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <Settings/UI/CustomEngineClassPage.hpp>
 #include <Network/UI/TagUI.hpp>
+#include <Network/UI/TagUnlock.hpp>
 #include <Settings/UI/RestrictionPages.hpp>
 #include <UI/SelectStage/VariantSelect.hpp>
 #include <UI/TransmissionSelect/TransmissionSelect.hpp>
@@ -157,6 +158,8 @@ void ExpSection::CreatePulPages() {
         case SECTION_SINGLE_P_MR_CHOOSE_MISSION:  // 0x4d
         case SECTION_SINGLE_P_CHAN_RACE_GHOST:  // 0x4e
         case SECTION_SINGLE_P_LIST_RACE_GHOST:  // 0x50
+            if (Tag::count)
+                CreateAndInitPage(*this, TagUnlock::id);
         case SECTION_OPTIONS:  // 0x8c
             this->CreateAndInitPage(*this, CustomItemPage::id);
         case SECTION_P1_WIFI_VS_VOTING:  // 0x60
@@ -172,6 +175,8 @@ void ExpSection::CreatePulPages() {
             }
             break;
         case SECTION_LOCAL_MULTIPLAYER:  // 0x54
+            if (Tag::count)
+                CreateAndInitPage(*this, TagUnlock::id);
             this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, CustomItemPage::id);
@@ -297,6 +302,9 @@ void ExpSection::CreateAndInitPage(ExpSection &self, u32 id) {
             break;
         case CustomEngineClassPage::id:
             page = new CustomEngineClassPage;
+            break;
+        case TagUnlock::id:
+            page = new TagUnlock;
             break;
         case TagUI::id:
             page = new TagUI;

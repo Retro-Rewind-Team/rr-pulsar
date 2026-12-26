@@ -15,6 +15,7 @@
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <UI/UI.hpp>
+#include <Network/UI/TagUnlock.hpp>
 #include <core/egg/DVD/DvdRipper.hpp>
 #include <core/egg/mem/ExpHeap.hpp>
 #include <core/rvl/PAD.hpp>
@@ -282,6 +283,8 @@ static void DrawDriverModels(MenuDriverModelMgr *manager, u8 playerId) {
 kmCall(0x8059e528, DrawDriverModels);
 
 static void PageCheckActions(Page *page) {
+    if (UI::TagUnlock::ShowPending(*page))
+        return;
     if (page->pageId != PAGE_CHARACTER_SELECT) {
         page->CheckActions();
         return;

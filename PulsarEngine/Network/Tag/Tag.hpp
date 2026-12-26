@@ -40,10 +40,19 @@ struct Section {
     Definition tags[1];
 };
 
+struct UnlockQueue {
+    u32 pid;
+    u8 indices[RRTag::capacity];
+    u8 size;
+    u8 saved;
+};
+
 extern u32 count;
 extern Definition *tags;
 void Load(const ConfigFile &config, u32 size);
 void Refresh();
+const Definition *NextUnlock();
+void AcknowledgeUnlock(const Definition &tag);
 void FinishRace(u8 playerId);
 void CheckRatings(u32 pid, u32 vr, u32 br);
 bool IsUnlocked(u32 id);

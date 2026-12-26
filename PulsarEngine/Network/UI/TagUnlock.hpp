@@ -1,0 +1,32 @@
+#ifndef _PULSAR_TAG_UNLOCK_
+#define _PULSAR_TAG_UNLOCK_
+
+#include <Network/Tag/Tag.hpp>
+#include <UI/UI.hpp>
+
+namespace Pulsar {
+namespace UI {
+class TagUnlock : public Page {
+public:
+    static const PulPageId id = PULPAGE_TAGUNLOCK;
+    static bool ShowPending(const Page &page);
+    void OnInit() override;
+    void OnActivate() override;
+    void Continue(u32 hudSlotId);
+
+private:
+    const Tag::Definition *tag;
+    PageManipulatorManager manipulator;
+    PtmfHolder_1A<TagUnlock, void, u32> onContinue;
+    MiiGroup player;
+    LayoutUIControl backdrop;
+    LayoutUIControlScaleFade portrait;
+    LayoutUIControlScaleFade heading;
+    LayoutUIControlScaleFade name;
+    LayoutUIControlScaleFade requirement;
+    LayoutUIControlScaleFade prompt;
+};
+}  // namespace UI
+}  // namespace Pulsar
+
+#endif
