@@ -1,4 +1,5 @@
 #include <Network/UI/TagUnlock.hpp>
+#include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <core/nw4r/lyt/TextBox.hpp>
 
@@ -64,9 +65,7 @@ void TagUnlock::OnInit() {
         text->fontSizeY = text->fontSizeX * 1.2f;
         text->trans.y = 48.0f - 48.0f * i;
     }
-    Text::Info info;
-    info.strings[0] = L"You unlocked a new Tag!";
-    heading.SetMessage(BMG_TEXT, &info);
+    heading.SetMessage(BMG_TAG_UNLOCKED);
 
     AddControl(5, prompt, 0);
     ControlLoader button(&prompt);
@@ -94,23 +93,12 @@ void TagUnlock::OnActivate() {
     title->fontSizeX = length > 17 ? 490.0f / length : 29.0f;
     Tag::Show(name, "text", *tag);
 
-    static const wchar_t *characters[] = {L"Mario", L"Baby Peach", L"Waluigi", L"Bowser", L"Baby Daisy", L"Dry Bones", L"Baby Mario", L"Luigi", L"Toad", L"Donkey Kong", L"Yoshi", L"Wario",
-        L"Baby Luigi", L"Toadette", L"Koopa Troopa", L"Daisy", L"Peach", L"Birdo", L"Diddy Kong", L"King Boo", L"Bowser Jr.", L"Dry Bowser", L"Funky Kong", L"Rosalina", L"Mii"};
-    static const wchar_t *conditions[] = {L"Races as %ls: %u", L"Time Trial trophies: %u", L"Reached %u VR", L"Custom character races: %u", L"%ls (slot %u) races: %u", L"Wins as %ls: %u",
-        L"Races finished: %u", L"Race wins: %u", L"Podium finishes: %u", L"Reached %u BR", L"Custom track trophies: %u"};
-    static_assert(sizeof(characters) / sizeof(*characters) == Driver::CHARACTER_COUNT + 1, "Tag characters");
-    static_assert(sizeof(conditions) / sizeof(*conditions) == Tag::CT_TROPHIES + 1, "Tag conditions");
-    wchar_t message[64];
-    const wchar_t *format = conditions[tag->rule];
-    if (tag->rule == Tag::SLOT_RACES)
-        swprintf(message, 64, format, characters[tag->character], tag->slot, tag->threshold);
-    else if (tag->rule == Tag::CHARACTER_RACES || tag->rule == Tag::CHARACTER_WINS)
-        swprintf(message, 64, format, characters[tag->character], tag->threshold);
-    else
-        swprintf(message, 64, format, tag->threshold);
     Text::Info info;
-    info.strings[0] = message;
-    requirement.SetMessage(BMG_TEXT, &info);
+    info.intToPass[0] = tag->threshold;
+    info.intToPass[1] = tag->slot;
+    if (tag->rule == Tag::CHARACTER_RACES || tag->rule == Tag::CHARACTER_WINS || tag->rule == Tag::SLOT_RACES)
+        info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag->character), true);
+    requirement.SetMessage(BMG_TAG_REQUIREMENT + tag->rule, &info);
 }
 
 void TagUnlock::Continue(u32) {

@@ -119,10 +119,8 @@ void SettingsPageSelect::OnActivate() {
         else if (isRegion)
             button.SetMessage(BMG_REGION_BUTTON);
         else if (isTag) {
-            Text::Info info;
             tagButton = i;
-            info.strings[0] = TagUI::label;
-            button.SetMessage(BMG_TEXT, &info);
+            button.SetMessage(BMG_TAG_BUTTON);
         }
     }
     if (contextDef.pageCount > 0)

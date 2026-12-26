@@ -10,7 +10,6 @@ class TagUI : public RegionPage {
 public:
     static const PulPageId id = PULPAGE_TAG;
     static TagUI *active;
-    static wchar_t label[];
     ~TagUI() override {
         if (active == this)
             active = nullptr;

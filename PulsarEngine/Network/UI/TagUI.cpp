@@ -6,13 +6,10 @@ namespace Pulsar {
 namespace UI {
 
 TagUI *TagUI::active;
-wchar_t TagUI::label[] = {0x001a, 0x0800, 0x0000, 0x0055, L'T', L'a', L'g', L's', 0};
 
 void TagUI::OnInit() {
     RegionPage::OnInit();
-    Text::Info info;
-    info.strings[0] = label;
-    titleText.SetMessage(BMG_TEXT, &info);
+    titleText.SetMessage(BMG_TAG_BUTTON);
 }
 
 u32 TagUI::InitialChoice() {
@@ -38,13 +35,16 @@ u32 TagUI::GetChoiceCount() const {
 }
 
 void TagUI::SetRow(PushButton &button, u32 index) {
-    Text::Info info;
-    wchar_t text[33] = L"Show country";
     const Tag::Definition *tag = choices[index];
-    if (tag)
+    if (tag) {
+        Text::Info info;
+        wchar_t text[33] = {};
         memcpy(text, tag->text, sizeof(tag->text));
-    info.strings[0] = text;
-    button.SetMessage(BMG_TEXT, &info);
+        info.strings[0] = text;
+        button.SetMessage(BMG_TEXT, &info);
+    } else {
+        button.SetMessage(BMG_TAG_SHOW_COUNTRY);
+    }
 
     lyt::TextBox *label = static_cast<lyt::TextBox *>(button.layout.GetPaneByName("text"));
     const u32 color = tag ? tag->color : 0xffffff;
