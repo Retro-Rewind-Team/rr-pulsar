@@ -19,7 +19,8 @@ enum Rule {
     TOTAL_WINS,
     PODIUMS,
     BR,
-    CT_TROPHIES
+    CT_TROPHIES,
+    RANKING_BADGE
 };
 
 struct Definition {
@@ -45,6 +46,12 @@ struct UnlockQueue {
     u8 indices[RRTag::capacity];
     u8 size;
     u8 saved;
+
+    void Pop() {
+        --saved;
+        --size;
+        memmove(indices, indices + 1, size);
+    }
 };
 
 extern u32 count;

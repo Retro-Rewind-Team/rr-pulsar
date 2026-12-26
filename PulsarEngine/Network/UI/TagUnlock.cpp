@@ -94,6 +94,9 @@ void TagUnlock::OnActivate() {
     Tag::Show(name, "text", *tag);
 
     Text::Info info;
+    wchar_t badge[] = {static_cast<wchar_t>(0xF07C + tag->threshold), 0};
+    if (tag->rule == Tag::RANKING_BADGE)
+        info.strings[0] = badge;
     info.intToPass[0] = tag->threshold;
     info.intToPass[1] = tag->slot;
     if (tag->rule == Tag::CHARACTER_RACES || tag->rule == Tag::CHARACTER_WINS || tag->rule == Tag::SLOT_RACES)

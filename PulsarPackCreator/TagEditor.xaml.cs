@@ -22,7 +22,9 @@ namespace Pulsar_Pack_Creator
     public record TagDefinition
     {
         public static readonly string[] Rules = { "Character races", "TT trophies", "VR", "Any custom races",
-            "Custom slot races", "Character wins", "Total races", "Total wins", "Podiums", "BR", "CT trophies" };
+            "Custom slot races", "Character wins", "Total races", "Total wins", "Podiums", "BR", "CT trophies", "Ranking Badge" };
+        public static readonly string[] Badges = { "Developer", "RWFC Moderator", "Major Contributor", "Contributor",
+            "Supporter", "Translator", "Discord Staff", "Beta Tester" };
         public static readonly string[] Characters = { "Mario", "Baby Peach", "Waluigi", "Bowser", "Baby Daisy",
             "Dry Bones", "Baby Mario", "Luigi", "Toad", "Donkey Kong", "Yoshi", "Wario", "Baby Luigi",
             "Toadette", "Koopa Troopa", "Daisy", "Peach", "Birdo", "Diddy Kong", "King Boo", "Bowser Jr.",
@@ -33,6 +35,7 @@ namespace Pulsar_Pack_Creator
         public string Color { get; set; } = "#FFFFFF";
         public string Rule { get; set; } = Rules[0];
         public string Character { get; set; } = Characters[0];
+        public string Badge { get; set; }
         public byte Slot { get; set; } = 1;
         public uint Threshold { get; set; } = 1;
 
@@ -51,12 +54,18 @@ namespace Pulsar_Pack_Creator
             foreach (var tag in tags) {
                 int rule = Array.IndexOf(Rules, tag.Rule);
                 int character = Array.IndexOf(Characters, tag.Character);
+                uint required = tag.Threshold;
+                if (tag.Rule == "Ranking Badge") {
+                    int badge = Array.IndexOf(Badges, tag.Badge);
+                    if (badge < 0) throw new InvalidDataException("Select a ranking badge.");
+                    required = (uint)(10 + badge);
+                }
                 if (tag.Id == 0 || string.IsNullOrWhiteSpace(tag.Text) || tag.Text.Length > 32 ||
-                    tag.Text.Any(c => char.IsControl(c) || char.IsSurrogate(c)) || tag.Threshold == 0 ||
+                    tag.Text.Any(c => char.IsControl(c) || char.IsSurrogate(c)) || required == 0 ||
                     rule < 0 || character < 0 || (rule == 4 && (character == 24 || tag.Slot is < 1 or > 100)))
                     throw new InvalidDataException("Use 1-32 printable characters and a positive requirement. Custom slots require a non-Mii character and slot 1-100.");
                 writer.Write(tag.Id);
-                writer.Write(tag.Threshold);
+                writer.Write(required);
                 writer.Write(Convert.ToUInt32(tag.Color.Substring(1), 16));
                 writer.Write((byte)rule);
                 writer.Write((byte)character);
@@ -83,6 +92,11 @@ namespace Pulsar_Pack_Creator
                     Rule = Rules[reader.ReadByte()], Character = Characters[reader.ReadByte()], Slot = reader.ReadByte()
                 };
                 reader.ReadByte();
+                if (tag.Rule == "Ranking Badge") {
+                    if (tag.Threshold < 10 || tag.Threshold >= 10 + Badges.Length)
+                        throw new InvalidDataException("Invalid ranking badge.");
+                    tag.Badge = Badges[tag.Threshold - 10];
+                }
                 tag.Text = Encoding.BigEndianUnicode.GetString(reader.ReadBytes(64)).TrimEnd((char)0);
                 tags[i] = tag;
             }
@@ -99,6 +113,7 @@ namespace Pulsar_Pack_Creator
             InitializeComponent();
             Rules.ItemsSource = TagDefinition.Rules;
             Characters.ItemsSource = TagDefinition.Characters;
+            Badges.ItemsSource = TagDefinition.Badges;
             Tags = new(tags.Select(t => t with { }));
             Rows.ItemsSource = Tags;
         }

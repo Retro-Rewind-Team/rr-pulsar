@@ -1,9 +1,9 @@
 <Window x:Class="Pulsar_Pack_Creator.TagEditor"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Online tags" Width="850" Height="470" MinWidth="750" MinHeight="320" WindowStartupLocation="CenterOwner">
+        Title="Online tags" Width="1010" Height="470" MinWidth="750" MinHeight="320" WindowStartupLocation="CenterOwner">
     <DockPanel Margin="14">
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" Text="Up to 255 tags across RT, CT and BT. Edit existing rows to keep player unlocks. Deleting and recreating a tag gives it a new ID. For custom slot races, select the base character and slot 1-100." TextWrapping="Wrap"/>
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" Text="Up to 255 tags across RT, CT and BT. Edit existing rows to keep player unlocks. Deleting and recreating a tag gives it a new ID. For custom slot races, select the base character and slot 1-100. For Ranking Badge, select a badge instead of a required count." TextWrapping="Wrap"/>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Add tag" Width="90" Click="AddTag"/>
             <Button x:Name="MoveUp" Content="Move up" Width="80" Margin="6,0,0,0" Click="MoveTag"/>
@@ -23,6 +23,7 @@
                 <DataGridComboBoxColumn x:Name="Rules" Header="Unlock when" SelectedItemBinding="{Binding Rule}" Width="165"/>
                 <DataGridComboBoxColumn x:Name="Characters" Header="Character" SelectedItemBinding="{Binding Character}" Width="165"/>
                 <DataGridTextColumn Header="Slot" Width="48" Binding="{Binding Slot}"/>
+                <DataGridComboBoxColumn x:Name="Badges" Header="Ranking Badge" SelectedItemBinding="{Binding Badge}" Width="158"/>
                 <DataGridTextColumn Header="Required" Width="90" Binding="{Binding Threshold}"/>
             </DataGrid.Columns>
         </DataGrid>

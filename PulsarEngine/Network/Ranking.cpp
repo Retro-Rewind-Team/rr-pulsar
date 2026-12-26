@@ -43,6 +43,7 @@ static u32 s_badgePid = 0;
 static u32 s_badgeMask = 0;
 static bool s_badgeRequestActive = false;
 static bool s_badgeRefreshPending = false;
+static bool s_tagRefreshPending = false;
 static u32 s_pendingBadgePid = 0;
 static const u32 MIN_VS_MATCHES = 100;
 
@@ -431,11 +432,11 @@ u32 GetCurrentLicensePID() {
 }
 
 bool IsSpecialBadgeAvailable(u8 badge) {
-    return badge >= SPECIAL_BADGE_FIRST && badge <= SPECIAL_BADGE_LAST && (s_badgeMask & (1u << badge)) != 0;
+    return badge >= SPECIAL_BADGE_FIRST && badge <= SPECIAL_BADGE_LAST && (s_badgeMask & (1u << badge)) != 0 && s_badgePid == GetCurrentLicensePID();
 }
 
 bool HasSpecialBadges() {
-    return s_badgePid != 0 && s_badgeMask != 0;
+    return s_badgeMask != 0 && s_badgePid == GetCurrentLicensePID();
 }
 
 u32 GetSpecialBadgeCount() {
@@ -481,10 +482,11 @@ static void OnBadgeResponse(s32 result, void *response, void *userdata) {
         return;
     }
 
-    if (result == 0) {
+    if (result == 0 && ctx->pid == GetCurrentLicensePID() && !s_badgeRefreshPending) {
         char *body = nullptr;
         const int bodyLen = NHTTP::GetBodyAll(reinterpret_cast<NHTTP::Res *>(response), &body);
         s_badgeMask = ParseBadgeJson(body, bodyLen, ctx->pid);
+        s_tagRefreshPending = true;
         if (Settings::Mgr::IsCreated()) {
             Settings::Mgr &settings = Settings::Mgr::Get();
             const u8 selectedBadge = settings.GetRankingBadge();
@@ -545,7 +547,6 @@ static void StartBadgeRefresh(u32 pid) {
 }
 
 static void BeginBadgeDownloads() {
-    Tag::Refresh();
     const u32 pid = GetCurrentLicensePID();
     if (pid == 0)
         return;
@@ -557,6 +558,7 @@ static void BeginBadgeDownloads() {
     }
 
     StartBadgeRefresh(pid);
+    Tag::Refresh();
 }
 
 static void ProcessPendingBadgeRequests() {
@@ -565,6 +567,10 @@ static void ProcessPendingBadgeRequests() {
 
     if (s_badgeRefreshPending) {
         StartBadgeRefresh(s_pendingBadgePid);
+    } else if (s_tagRefreshPending) {
+        s_tagRefreshPending = false;
+        if (s_badgePid == GetCurrentLicensePID())
+            Tag::Refresh();
     }
 }
 

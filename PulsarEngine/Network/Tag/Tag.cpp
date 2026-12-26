@@ -38,7 +38,8 @@ void Load(const ConfigFile &config, u32 size) {
     }
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
-        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > CT_TROPHIES || tag.character > Driver::CHARACTER_COUNT
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > RANKING_BADGE || tag.character > Driver::CHARACTER_COUNT
+          || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
           || (tag.rule == SLOT_RACES && (tag.character == Driver::CHARACTER_COUNT || !tag.slot || tag.slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)))
             Debug::FatalError(ConfigFile::error);
         for (u32 c = 0; c < 32 && tag.text[c]; ++c)
@@ -52,6 +53,10 @@ void Load(const ConfigFile &config, u32 size) {
             tags[count++] = tag;
         }
     }
+}
+
+static bool HasRequiredBadge(const Definition &tag) {
+    return tag.rule != RANKING_BADGE || Ranking::IsSpecialBadgeAvailable(tag.threshold);
 }
 
 static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
@@ -69,6 +74,10 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
     u32 equipped = 0;
     for (u32 i = 0; i < count; ++i) {
         const Definition &tag = tags[i];
+        if (!HasRequiredBadge(tag)) {
+            unlocked[i] = false;
+            continue;
+        }
         u32 slot = 0;
         while (slot < RRTag::capacity && profile.unlocked[slot] && profile.unlocked[slot] != tag.id) ++slot;
         unlocked[i] = slot < RRTag::capacity && profile.unlocked[slot] == tag.id;
@@ -80,6 +89,9 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
                     break;
                 case TROPHIES:
                     value = trophies;
+                    break;
+                case RANKING_BADGE:
+                    value = tag.threshold;
                     break;
                 case CT_TROPHIES:
                     value = ctTrophies;
@@ -141,9 +153,13 @@ const Definition *NextUnlock() {
     if (!pid || !count)
         return nullptr;
     nw4r::ut::AutoMutexLock lock(mutex);
-    const UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
-    if (queue.pid == pid && queue.saved)
-        return &tags[queue.indices[0]];
+    UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
+    while (queue.pid == pid && queue.saved) {
+        const Definition &tag = tags[queue.indices[0]];
+        if (HasRequiredBadge(tag))
+            return &tag;
+        queue.Pop();
+    }
     return nullptr;
 }
 
@@ -154,9 +170,7 @@ void AcknowledgeUnlock(const Definition &tag) {
         return;
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
     if (queue.pid == pid && queue.saved && &tags[queue.indices[0]] == &tag) {
-        --queue.saved;
-        --queue.size;
-        memmove(queue.indices, queue.indices + 1, queue.size);
+        queue.Pop();
     }
 }
 
@@ -217,7 +231,7 @@ bool IsUnlocked(u32 id) {
         return false;
     for (u32 i = 0; i < count; ++i)
         if (tags[i].id == id)
-            return unlocked[i];
+            return unlocked[i] && HasRequiredBadge(tags[i]);
     return false;
 }
 
@@ -235,7 +249,7 @@ void Select(u32 id) {
 const Definition *Selected() {
     if (selected && currentPid == Ranking::GetCurrentLicensePID()) {
         for (u32 i = 0; i < count; ++i)
-            if (tags[i].id == selected)
+            if (tags[i].id == selected && HasRequiredBadge(tags[i]))
                 return &tags[i];
     }
     return nullptr;
