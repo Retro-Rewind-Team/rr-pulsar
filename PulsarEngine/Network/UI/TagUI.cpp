@@ -55,10 +55,13 @@ void TagUI::SetRow(PushButton &button, u32 index) {
 void TagUI::OnUpdate() {
     for (u32 i = 0; i < rowCount && firstRow + i < choiceCount; ++i) {
         // Focus changes rebind the gold animation.
-        lyt::Pane *text = buttons[i].layout.GetPaneByName("text");
+        lyt::TextBox *text = static_cast<lyt::TextBox *>(buttons[i].layout.GetPaneByName("text"));
         if (text->material->animLinkList.GetSize())
             text->material->UnbindAllAnimation();
-        ResetMatColor(text, 0x69696900);
+
+        const ut::Color &color = text->color1[0];
+        const bool dark = 299 * color.r + 587 * color.g + 114 * color.b < 140000;
+        ResetMatColor(text, dark ? 0xb0b0b000 : 0x69696900);
     }
 }
 
