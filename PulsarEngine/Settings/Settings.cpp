@@ -1,3 +1,4 @@
+#include <Network/Tag/Tag.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <Settings/Settings.hpp>
 #include <Settings/Region.hpp>
@@ -173,6 +174,7 @@ void Mgr::Init(const u16 *totalTrophyCount, const char *settingsPath, const char
     this->InitTrophyEntries(totalTrophyCount);
     this->LoadTrophiesFromFiles();
     this->MigrateLegacyTrophies();
+    Tag::Refresh();
 
     if (io->OpenFile(this->filePath, FILE_MODE_WRITE) || io->CreateAndOpen(this->filePath, FILE_MODE_WRITE)) {
         io->Overwrite(this->rawBin->header.fileSize, this->rawBin);
@@ -286,6 +288,7 @@ void Mgr::InitTrophyEntries(const u16 *totalTrophyCount) {
     this->trophyEntries = new (System::sInstance->heap) TrophyEntry[this->trophyEntryCount];
     memset(this->trophyEntries, 0, sizeof(TrophyEntry) * this->trophyEntryCount);
 
+    this->firstCTTrophy = this->trophyEntryCount;
     u32 entryIdx = 0;
     for (u32 i = 0; i < regTrackCount; ++i) {
         this->trophyEntries[entryIdx].crc32 = cups->GetCRC32(static_cast<PulsarId>(i));
@@ -297,6 +300,8 @@ void Mgr::InitTrophyEntries(const u16 *totalTrophyCount) {
         const PulsarId id = static_cast<PulsarId>(PULSARID_FIRSTCT + i);
         const Track &track = cups->GetTrack(id);
 
+        if (i == cups->GetRetroTrackCount())
+            this->firstCTTrophy = entryIdx;
         this->trophyEntries[entryIdx].crc32 = track.crc32;
         this->trophyEntries[entryIdx].variantIdx = 0;
         ++entryIdx;
@@ -420,6 +425,7 @@ void Mgr::AddTrophy(u32 crc32, u8 variantIdx, TTMode mode) {
     if (trophy != nullptr && !trophy->hasTrophy[mode]) {
         ++this->trophyCount[mode];
         trophy->hasTrophy[mode] = true;
+        Tag::Refresh();
         this->RequestTrophiesSave();
     }
 }
@@ -455,6 +461,16 @@ bool Mgr::HasTrophyForAllVariants(PulsarId id, TTMode mode) const {
             return false;
     }
     return true;
+}
+
+u32 Mgr::GetCTTrophyCount() const {
+    u32 count = 0;
+    for (u32 i = firstCTTrophy; i < trophyEntryCount; ++i) {
+        for (u32 mode = 0; mode < 4; ++mode)
+            if (trophyEntries[i].hasTrophy[mode])
+                ++count;
+    }
+    return count;
 }
 
 u32 Mgr::CountTrophiesInTrackRange(u32 firstTrackIdx, u32 trackCount, TTMode mode) const {

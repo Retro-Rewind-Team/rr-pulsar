@@ -1,3 +1,4 @@
+#include <Network/Tag/Tag.hpp>
 #include <MarioKartWii/Scene/RaceScene.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Driver/DriverManager.hpp>
@@ -28,6 +29,7 @@ void UpdateRaceInstances() {
 
 void EndPlayerRaceHook(Raceinfo *_this, u8 playerIdx) {
     _this->EndPlayerRace(playerIdx);
+    Tag::FinishRace(playerIdx);
     if (!DriverMgr::isOnlineRace)
         return;
 

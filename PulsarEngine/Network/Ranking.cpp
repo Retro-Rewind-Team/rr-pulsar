@@ -1,3 +1,4 @@
+#include <Network/Tag/Tag.hpp>
 #include <RetroRewind.hpp>
 #include <Network/Json.hpp>
 #include <Network/Ranking.hpp>
@@ -419,7 +420,7 @@ int FormatRankDetailsMessage(wchar_t *dst, size_t dstLen) {
     return ::swprintf(dst, dstLen, text.detailsFormat, vr, winPct, times1st, distTravelled, distInFirst, score, scoreNeededForNextRank, nextRankLabel);
 }
 
-static u32 GetCurrentLicensePID() {
+u32 GetCurrentLicensePID() {
     RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
     if (rksysMgr == nullptr || rksysMgr->curLicenseId < 0 || rksysMgr->curLicenseId >= 4)
         return 0;
@@ -544,6 +545,7 @@ static void StartBadgeRefresh(u32 pid) {
 }
 
 static void BeginBadgeDownloads() {
+    Tag::Refresh();
     const u32 pid = GetCurrentLicensePID();
     if (pid == 0)
         return;

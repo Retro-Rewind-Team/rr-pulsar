@@ -1,7 +1,7 @@
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <UI/CustomItems/CustomItemPage.hpp>
 #include <Settings/UI/SettingsPanel.hpp>
-#include <Settings/UI/RegionPage.hpp>
+#include <Network/UI/TagUI.hpp>
 #include <Settings/Settings.hpp>
 #include <MarioKartWii/UI/Page/Menu/VSSettings.hpp>
 #include <MarioKartWii/UI/Page/Other/SELECTStageMgr.hpp>
@@ -101,13 +101,15 @@ void SettingsPageSelect::OnActivate() {
 
     const Settings::SettingsContextDef &contextDef = Settings::Params::GetContextDef(context);
     const bool showBadge = CanSelectRankingBadge(context);
+    tagButton = settingsButtonCount;
     const SectionId sectionId = SectionMgr::sInstance->curSection->sectionId;
     for (u32 i = 0; i < settingsButtonCount; ++i) {
         PushButton &button = pageButtons[i];
         const bool isPage = i < contextDef.pageCount;
         const bool isBadge = showBadge && i == contextDef.pageCount;
         const bool isRegion = context == Settings::SETTINGS_CONTEXT_OFFLINE && i == contextDef.pageCount && sectionId >= SECTION_SINGLE_P_FROM_MENU && sectionId <= SECTION_SINGLE_P_LIST_RACE_GHOST;
-        const bool hidden = !isPage && !isBadge && !isRegion;
+        const bool isTag = context == Settings::SETTINGS_CONTEXT_ONLINE && i == contextDef.pageCount + showBadge && ExpSection::GetSection()->GetPulPage<TagUI>();
+        const bool hidden = !isPage && !isBadge && !isRegion && !isTag;
         button.isHidden = hidden;
         button.manipulator.inaccessible = hidden;
         if (isPage)
@@ -116,6 +118,12 @@ void SettingsPageSelect::OnActivate() {
             button.SetMessage(BMG_RANKING_BUTTON);
         else if (isRegion)
             button.SetMessage(BMG_REGION_BUTTON);
+        else if (isTag) {
+            Text::Info info;
+            tagButton = i;
+            info.strings[0] = TagUI::label;
+            button.SetMessage(BMG_TEXT, &info);
+        }
     }
     if (contextDef.pageCount > 0)
         pageButtons[0].Select(0);
@@ -157,6 +165,11 @@ void SettingsPageSelect::OnButtonClick(PushButton &button, u32) {
     }
 
     const Settings::SettingsContextDef &contextDef = Settings::Params::GetContextDef(context);
+    if (context == Settings::SETTINGS_CONTEXT_ONLINE && selected == tagButton) {
+        nextPageId = static_cast<PageId>(TagUI::id);
+        EndStateAnimated(0, button.GetAnimationFrameSize());
+        return;
+    }
     if (selected == contextDef.pageCount) {
         if (context == Settings::SETTINGS_CONTEXT_OFFLINE) {
             RegionPage::Open(*this, button);

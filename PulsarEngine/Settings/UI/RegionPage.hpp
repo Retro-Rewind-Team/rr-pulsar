@@ -22,13 +22,19 @@ public:
     static bool CreatePages(ExpSection &section);
     void ComposeGlobe();
 
-private:
+protected:
+    virtual u32 InitialChoice();
+    virtual void SetRow(PushButton &button, u32 index);
+    virtual void Choose(u32 index);
+    virtual void Focus(u32 index);
+    virtual void Leave();
+    virtual void SetPreviewMessage();
     void RefreshRows();
-    void Preview();
+    virtual void Preview();
     void UpdateMiiNameAndFlag();
     void OpenSubregions(u8 country);
     void SaveAndExit(u8 country, u8 subregion);
-    u32 GetChoiceCount() const;
+    virtual u32 GetChoiceCount() const;
     void OnClick(PushButton &button, u32 hudSlotId);
     void OnSelect(PushButton &button, u32 hudSlotId);
     void OnDeselect(PushButton &, u32) {

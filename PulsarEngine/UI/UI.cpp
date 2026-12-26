@@ -32,7 +32,7 @@
 #include <Settings/UI/SettingsPanel.hpp>
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <Settings/UI/CustomEngineClassPage.hpp>
-#include <Settings/UI/RegionPage.hpp>
+#include <Network/UI/TagUI.hpp>
 #include <Settings/UI/RestrictionPages.hpp>
 #include <UI/SelectStage/VariantSelect.hpp>
 #include <UI/TransmissionSelect/TransmissionSelect.hpp>
@@ -141,6 +141,14 @@ void ExpSection::CreatePulPages() {
                 this->CreateAndInitPage(*this, PULPAGE_EXTENDEDTEAMS_RESULT_TOTAL_IRREGULAR);
             }
             break;
+        case SECTION_P1_WIFI:  // 0x55
+        case SECTION_P1_WIFI_FROM_FROOM_RACE:  // 0x56
+        case SECTION_P1_WIFI_FROM_FIND_FRIEND:  // 0x57
+        case SECTION_P2_WIFI:  // 0x5b
+        case SECTION_P2_WIFI_FROM_FROOM_RACE:  // 0x5c
+        case SECTION_P2_WIFI_FROM_FIND_FRIEND:
+            if (Tag::count)
+                CreateAndInitPage(*this, TagUI::id);
         case SECTION_SINGLE_P_FROM_MENU:  // 0x48
         case SECTION_SINGLE_P_TT_CHANGE_CHARA:  // 0x49
         case SECTION_SINGLE_P_TT_CHANGE_COURSE:  // 0x4a
@@ -149,11 +157,6 @@ void ExpSection::CreatePulPages() {
         case SECTION_SINGLE_P_MR_CHOOSE_MISSION:  // 0x4d
         case SECTION_SINGLE_P_CHAN_RACE_GHOST:  // 0x4e
         case SECTION_SINGLE_P_LIST_RACE_GHOST:  // 0x50
-        case SECTION_P1_WIFI:  // 0x55
-        case SECTION_P1_WIFI_FROM_FROOM_RACE:  // 0x56
-        case SECTION_P1_WIFI_FROM_FIND_FRIEND:  // 0x57
-        case SECTION_P2_WIFI:  // 0x5b
-        case SECTION_P2_WIFI_FROM_FROOM_RACE:  // 0x5c
         case SECTION_OPTIONS:  // 0x8c
             this->CreateAndInitPage(*this, CustomItemPage::id);
         case SECTION_P1_WIFI_VS_VOTING:  // 0x60
@@ -294,6 +297,9 @@ void ExpSection::CreateAndInitPage(ExpSection &self, u32 id) {
             break;
         case CustomEngineClassPage::id:
             page = new CustomEngineClassPage;
+            break;
+        case TagUI::id:
+            page = new TagUI;
             break;
         case RegionPage::id:
             page = new RegionPage;

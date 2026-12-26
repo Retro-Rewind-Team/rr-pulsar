@@ -187,6 +187,9 @@ namespace Pulsar_Pack_Creator.IO {
                     configHeader.offsetToInfo = Marshal.SizeOf(configHeader);
                     configHeader.offsetToCups = Marshal.SizeOf(infoSection) + configHeader.offsetToInfo;
                     configHeader.offsetToBMG = (int)(configHeader.offsetToCups + cupsSection.header.size);
+                    byte[] tags = TagDefinition.Encode(parameters.tags);
+                    int tagPadding = tags.Length == 0 ? 0 : (-configHeader.offsetToBMG & 3);
+                    configHeader.offsetToBMG += tagPadding + tags.Length;
                     byte[] rawHeader = PulsarGame.BytesFromStruct(configHeader);
                     byte[] rawInfo = PulsarGame.BytesFromStruct(infoSection);
                     byte[] rawCupsSection = PulsarGame.BytesFromStruct(cupsSection);
@@ -211,6 +214,8 @@ namespace Pulsar_Pack_Creator.IO {
                             bin.Write((ushort)Array.IndexOf(trackNamesTuple.Item2, trackNamesTuple.Item1[i]));
                         }
                     }
+                    if (tagPadding > 0) bin.Write(new byte[tagPadding]);
+                    bin.Write(tags);
                     bin.Write(bmgReader.ReadBytes((int)bmgReader.BaseStream.Length));
                     bin.Write(fileSectStream.ToArray());
 

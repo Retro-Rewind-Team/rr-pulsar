@@ -89,7 +89,7 @@ private:
     }
 
 public:
-    Mgr() : rawBin(nullptr), trophyEntries(nullptr), trophyEntryCount(0) {
+    Mgr() : rawBin(nullptr), trophyEntries(nullptr), trophyEntryCount(0), firstCTTrophy(0) {
         for (int i = 0; i < 4; ++i) this->trophyCount[i] = 0;
     }
     static Mgr &Get() {
@@ -115,6 +115,7 @@ public:
         return this->trophyCount[mode];
     }
     int GetTrophyCount(PulsarId id, TTMode mode) const;
+    u32 GetCTTrophyCount() const;
     PulsarCupId GetSavedSelectedCup() const {
         return this->rawBin->GetSection<MiscParams>().lastSelectedCup;
     }
@@ -217,6 +218,7 @@ private:
     u16 trophyCount[4];
     TrophyEntry *trophyEntries;
     u32 trophyEntryCount;
+    u32 firstCTTrophy;
     friend class System;
     friend class UI::SettingsPanel;
     friend class Ghosts::Mgr;

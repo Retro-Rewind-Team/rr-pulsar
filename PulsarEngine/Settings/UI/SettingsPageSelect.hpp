@@ -49,6 +49,7 @@ private:
     PtmfHolder_2A<SettingsPageSelect, void, PushButton &, u32> onBackButtonClickHandler;
     Settings::SettingsContext context;
     bool badgeSelectMode;
+    u8 tagButton;
 };
 
 }  // namespace UI

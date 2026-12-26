@@ -1,3 +1,4 @@
+#include <Network/UI/TagUI.hpp>
 #include <MarioKartWii/UI/Page/Other/Globe.hpp>
 #include <MarioKartWii/3D/GlobeMgr.hpp>
 #include <PulsarSystem.hpp>
@@ -113,8 +114,10 @@ void ExpFroom::AfterControlUpdate() {
         waiting->messageWindow.isHidden = hidden;
         mgr->busySymbol.isHidden = hidden;
         GlobeMgr *globeMgr = GlobeMgr::sInstance;
-        globeMgr->earthmodel->isMiiShown = false;
-        globeMgr->ResetGlobeMii();
+        if (!TagUI::active && globeMgr->earthmodel->isMiiShown) {
+            globeMgr->earthmodel->isMiiShown = false;
+            globeMgr->ResetGlobeMii();
+        }
 
     } else {  // if controls are enabled, teamsButton is only visible for hosts when >2players in room
         const RKNet::Controller *controller = RKNet::Controller::sInstance;

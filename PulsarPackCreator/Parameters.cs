@@ -12,6 +12,7 @@ namespace Pulsar_Pack_Creator
     {
         public class Parameters
         {
+            public TagDefinition[] tags = Array.Empty<TagDefinition>();
             public byte regsMode = 0;
             public bool hasTTTrophies = false;
             public bool has200cc = false;

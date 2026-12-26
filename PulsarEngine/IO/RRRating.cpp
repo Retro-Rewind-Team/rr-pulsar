@@ -1,3 +1,4 @@
+#include <Network/Tag/Tag.hpp>
 #include <IO/IO.hpp>
 #include <IO/RRRating.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
@@ -164,6 +165,7 @@ bool StoreRating(const RKSYS::Binary &raw, u32 pid, u32 vr, u32 br) {
         return false;
 
     nw4r::ut::AutoMutexLock lock(ratingMutex);
+    Tag::CheckRatings(pid, vr, br);
     return CreateRatingFile(*ratingIO, System::sInstance->GetModFolder(), raw) && WriteRatingToFile(*ratingIO, pid, vr, br);
 }
 

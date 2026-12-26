@@ -14,6 +14,7 @@ static const u8 SPECIAL_BADGE_FIRST = 10;
 static const u8 SPECIAL_BADGE_LAST = 17;
 static const u32 SPECIAL_BADGE_COUNT = SPECIAL_BADGE_LAST - SPECIAL_BADGE_FIRST + 1;
 
+u32 GetCurrentLicensePID();
 int GetCurrentLicenseRankVS();
 int GetCurrentLicenseScore();
 int FormatRankMessage(wchar_t *dst, size_t dstLen);

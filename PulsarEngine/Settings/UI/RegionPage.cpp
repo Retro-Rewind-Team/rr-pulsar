@@ -1,4 +1,5 @@
 #include <Settings/UI/RegionPage.hpp>
+#include <Network/UI/TagUI.hpp>
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <Settings/Region.hpp>
 #include <Settings/Settings.hpp>
@@ -119,10 +120,14 @@ void RegionPage::OnActivate() {
     subregionPage = false;
     previewCountry = Region::GetSelectedCountry();
     previewSubregion = Region::GetSelectedSubregion();
-    const u32 index = Region::GetListIndex(previewCountry);
+    const u32 index = InitialChoice();
     firstRow = index / rowCount * rowCount;
     RefreshRows();
     buttons[index - firstRow].SelectInitial(0);
+}
+
+u32 RegionPage::InitialChoice() {
+    return Region::GetListIndex(previewCountry);
 }
 
 void RegionPage::OnDeactivate() {
@@ -148,17 +153,7 @@ void RegionPage::RefreshRows() {
         if (hidden)
             continue;
 
-        if (!subregionPage) {
-            const u8 country = Region::GetCountryAt(index);
-            if (country == 0)
-                button.SetMessage(BMG_REGION_USE_WII_LOCATION);
-            else
-                button.SetMessage(Region::GetCountry(country)->nameBmg);
-        } else if (index == 0) {
-            button.SetMessage(BMG_REGION_DEFAULT_LOCATION);
-        } else {
-            button.SetMessage(Region::GetSubregionAt(previewCountry, index - 1)->nameBmg);
-        }
+        SetRow(button, index);
     }
 
     const bool paging = count > rowCount;
@@ -167,6 +162,20 @@ void RegionPage::RefreshRows() {
     arrows.rightArrow.isHidden = !paging;
     arrows.leftArrow.manipulator.inaccessible = !paging;
     arrows.rightArrow.manipulator.inaccessible = !paging;
+}
+
+void RegionPage::SetRow(PushButton &button, u32 index) {
+    if (!subregionPage) {
+        const u8 country = Region::GetCountryAt(index);
+        if (country == 0)
+            button.SetMessage(BMG_REGION_USE_WII_LOCATION);
+        else
+            button.SetMessage(Region::GetCountry(country)->nameBmg);
+    } else if (index == 0) {
+        button.SetMessage(BMG_REGION_DEFAULT_LOCATION);
+    } else {
+        button.SetMessage(Region::GetSubregionAt(previewCountry, index - 1)->nameBmg);
+    }
 }
 
 void RegionPage::Preview() {
@@ -211,7 +220,11 @@ void RegionPage::UpdateMiiNameAndFlag() {
     }
     miiName.SetPaneVisibility("flag_null", hasFlag);
 
-    const Region::Country *entry = Region::GetCountry(country);
+    SetPreviewMessage();
+}
+
+void RegionPage::SetPreviewMessage() {
+    const Region::Country *entry = Region::GetCountry(previewCountry == 0 ? Region::GetWiiCountry() : previewCountry);
     if (entry != nullptr) {
         miiName.SetTextBoxMessage("user_id", entry->nameBmg);
         miiName.SetTextBoxMessage("user_id_shadow", entry->nameBmg);
@@ -241,10 +254,7 @@ void RegionPage::SaveAndExit(u8 country, u8 subregion) {
     Settings::Mgr::Get().SetDisplayLocation(country, subregion);
     previewCountry = country;
     previewSubregion = subregion;
-    leaving = true;
-    regionScene = false;
-    returnToSettings = true;
-    ChangeSectionBySceneChange(returnSection, 0, 0.0f);
+    Leave();
 }
 
 void RegionPage::OnClick(PushButton &button, u32) {
@@ -262,6 +272,10 @@ void RegionPage::OnClick(PushButton &button, u32) {
     if (index >= GetChoiceCount())
         return;
 
+    Choose(index);
+}
+
+void RegionPage::Choose(u32 index) {
     if (!subregionPage) {
         const u8 country = Region::GetCountryAt(index);
         if (country == 0 || Region::GetSubregionCount(country) == 0)
@@ -287,6 +301,10 @@ void RegionPage::OnSelect(PushButton &button, u32) {
     if (index >= GetChoiceCount())
         return;
 
+    Focus(index);
+}
+
+void RegionPage::Focus(u32 index) {
     if (!subregionPage) {
         previewCountry = Region::GetCountryAt(index);
         previewSubregion = 0;
@@ -338,6 +356,10 @@ void RegionPage::OnBack(u32) {
         return;
     }
 
+    Leave();
+}
+
+void RegionPage::Leave() {
     leaving = true;
     regionScene = false;
     returnToSettings = true;
@@ -369,7 +391,9 @@ void RegionPage::ComposeGlobe() {
 
 static void UpdateGlobe(GlobeMgr &globe) {
     globe.Update();
-    if (RegionPage::IsOpen()) {
+    if (TagUI::active) {
+        TagUI::active->ComposeGlobe();
+    } else if (RegionPage::IsOpen()) {
         RegionPage *page = ExpSection::GetSection()->GetPulPage<RegionPage>();
         if (page != nullptr)
             page->ComposeGlobe();

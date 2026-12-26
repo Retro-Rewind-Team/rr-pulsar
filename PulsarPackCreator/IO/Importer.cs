@@ -41,7 +41,8 @@ namespace Pulsar_Pack_Creator.IO
             if (ret != Result.Success) return ret;
 
             //CUPS reading
-            ret = ReadCups(CreateSubCat<PulsarGame.CupsHolderV3>(raw, header.offsetToCups));
+            var cupsHeader = CreateSubCat<PulsarGame.CupsHolderV3>(raw, header.offsetToCups);
+            ret = ReadCups(cupsHeader);
             if (ret != Result.Success) return ret;
 
             nint tracksOffset = header.offsetToCups
@@ -78,6 +79,8 @@ namespace Pulsar_Pack_Creator.IO
 
             }
 
+            parameters.tags = TagDefinition.Decode(raw, header.offsetToCups + (int)cupsHeader.header.size, header.offsetToBMG);
+
             //BMG reading
             int bmgSize;
             ret = ReadBMG(raw.Skip(header.offsetToBMG).Take(raw.Length - header.offsetToBMG).ToArray(), out bmgSize);
@@ -110,6 +113,7 @@ namespace Pulsar_Pack_Creator.IO
                 if (header.magic != configMagic || header.version > CONFIGVERSION) return Result.InvalidConfigFile;
 
                 Result ret = Result.UnknownError;
+                parameters.tags = Array.Empty<TagDefinition>();
                 if (configVersion == 1) ret = ImportV1();
                 else if (configVersion == 2) ret = ImportV2();
                 else ret = ImportV3();

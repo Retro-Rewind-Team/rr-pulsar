@@ -47,7 +47,10 @@ public:
     ModelDirector *blackBoard;  // 0x28 of same name brres
     Mtx34 matrix_0x2c;
     float unknown_0x5c[3];  // 0x5c
-    u8 unknown_0x68[0xf4 - 0x68];  // mostly floats
+    u8 unknown_0x68[0xcc - 0x68];
+    float latitudeOffset;  // 0xcc latitude minus 30 degrees
+    float longitude;  // 0xd0
+    u8 unknown_0xd4[0xf4 - 0xd4];
     nw4r::g3d::ResFile earth_with_dummy_tex;  // 0xf4
     u8 unknown_0xf8;
     bool isMiiShown;  // 0xf9

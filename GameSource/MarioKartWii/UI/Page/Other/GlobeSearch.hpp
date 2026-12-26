@@ -32,6 +32,8 @@ class RandomMatchingPlayer : public LayoutUIControl {
     bool IsShowing();  // 80607be4 checks if Fade anim group is currently on "Show"
     void CalcAngle();  // 80607cdc
     void OnMiiShowing();
+
+public:
     PtmfHolder_0A<RandomMatchingPlayer, void> onMiiShowing;  // 0x174 80607c1c triggers when the animations that makes the bubble change from ? to the mii plays
     lyt::Pane *all_null;  // 0x188
     u32 localPlayerCount;  // 0x18c

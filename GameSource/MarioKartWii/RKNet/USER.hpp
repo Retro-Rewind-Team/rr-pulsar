@@ -31,7 +31,7 @@ struct USERPacket {
     u16 br;  // 0xba
     char gameRegion;  // 0xbc P,E,J,K
     u8 regionId;  // 0xbd  0=NTSC-J, 1=NTSC-U, 2=PAL/EUR, 3=PAL/AUS, 4=Taiwan 5=South Korea
-    u16 unknown_0xbe;
+    u16 tagCode;
 };
 size_assert(USERPacket, 0xc0);
 

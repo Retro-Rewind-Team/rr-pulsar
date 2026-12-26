@@ -3,6 +3,7 @@
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/RKNet/USER.hpp>
 #include <Network/Network.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <UI/UI.hpp>
 
 #define pushStack       \
@@ -32,16 +33,17 @@ namespace DisplayFc {
 typedef struct {
     unsigned int pid[12];
     unsigned char country[12];
+    const Tag::Definition *tags[12];
 } SavedFc;
 
 SavedFc savedFc;
 
-void saveFcAndCountry(unsigned char *r3, unsigned int r19) {
-    unsigned int index = r19 / 4;
-    unsigned char country = *(r3 + 0x178);
-    unsigned int pid = *((unsigned int *)((void *)(r3 + 0x174)));
-    savedFc.pid[index] = pid;
-    savedFc.country[index] = country;
+void saveFcAndCountry(const u8 *base, u32 playerOffset, u32 slot) {
+    const u32 index = playerOffset / sizeof(u32);
+    const RKNet::USERPacket &packet = *reinterpret_cast<const RKNet::USERPacket *>(base + offsetof(RKNet::USERHandler, receivedPackets));
+    savedFc.pid[index] = static_cast<u32>(packet.fc);
+    savedFc.country[index] = packet.country;
+    savedFc.tags[index] = Tag::ReceiveTag(slot ? 0 : packet.tagCode);
 }
 
 asmFunc saveFcAndCountryHook() {
@@ -50,6 +52,7 @@ asmFunc saveFcAndCountryHook() {
         pushStack
         mr r4,
         r19;
+        mr r5, r16;
         bl saveFcAndCountry;
         popStack
         lbz r4,
@@ -67,6 +70,7 @@ asmFunc saveFcAndCountryInLiveHook() {
         pushStack
         mr r4,
         r19;
+        mr r5, r16;
         bl saveFcAndCountry;
         popStack
         lbz r4,
@@ -137,6 +141,7 @@ void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
     unsigned int pid = 0;
     unsigned char country = 0;
     unsigned int index = r4;
+    const Tag::Definition *tag = nullptr;
 
     unsigned int hudSlot = Racedata::sInstance->GetHudSlotId(r4);
 
@@ -146,9 +151,12 @@ void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
         return;
     }
     if (hudSlot < 2 && (!isInLiveViewSection(SectionMgr::sInstance->curSection->sectionId))) {  // for local player
+        if (hudSlot == 0)
+            tag = Tag::Selected();
         country = RKNet::USERHandler::sInstance->toSendPacket.country;
         pid = (unsigned int)(RKNet::USERHandler::sInstance->toSendPacket.fc);
     } else {  // for remote player
+        tag = savedFc.tags[index];
         pid = savedFc.pid[index];
         country = savedFc.country[index];
     }
@@ -165,6 +173,12 @@ void displayFcAndCountry(LayoutUIControl *r3, unsigned int r4) {
     if (!r3->layout.GetPaneByName("user_id"))
         return;
     calcFc(pid, fcDisplayStr);
+    if (tag && Racedata::sInstance->racesScenario.players[index].playerType != PLAYER_CPU) {
+        Tag::Show(*r3, "user_id", *tag, fcDisplayStr);
+        return;
+    }
+    if (Tag::count)
+        Tag::ClearColor(*r3);
     textInfo.strings[0] = fcDisplayStr;
     r3->SetTextBoxMessage("user_id", UI::BMG_TEXT, &textInfo);
 }

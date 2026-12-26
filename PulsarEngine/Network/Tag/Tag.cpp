@@ -1,0 +1,308 @@
+#include <Network/Tag/Tag.hpp>
+#include <Network/Ranking.hpp>
+#include <Race/CustomCharacters.hpp>
+#include <Settings/Settings.hpp>
+#include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
+#include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <core/nw4r/ut/Misc.hpp>
+#include <core/rvl/OS/OSMutex.hpp>
+#include <UI/UI.hpp>
+#include <MarioKartWii/UI/Page/Other/Globe.hpp>
+#include <MarioKartWii/UI/Page/Other/GlobeSearch.hpp>
+#include <MarioKartWii/RKNet/RKNetController.hpp>
+#include <MarioKartWii/RKNet/USER.hpp>
+#include <core/nw4r/lyt/TextBox.hpp>
+
+namespace Pulsar {
+namespace Tag {
+
+u32 count;
+Definition *tags;
+static OS::Mutex mutex;
+static u32 currentPid;
+static u32 selected;
+static bool unlocked[RRTag::capacity];
+
+void Load(const ConfigFile &config, u32 size) {
+    const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
+    const u32 end = config.header.offsets[SECTION_BMG];
+    if (start >= end || end > size || end - start < 8)
+        return;
+    const Section &section = *reinterpret_cast<const Section *>(reinterpret_cast<const u8 *>(&config) + start);
+    if (section.magic != 'TAG1' || section.count > RRTag::capacity || end - start != 8 + section.count * sizeof(Definition))
+        return;
+    if (tags == nullptr) {
+        OS::InitMutex(&mutex);
+        tags = new Definition[RRTag::capacity];
+    }
+    for (u32 i = 0; i < section.count; ++i) {
+        const Definition &tag = section.tags[i];
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > CT_TROPHIES || tag.character > Driver::CHARACTER_COUNT
+          || (tag.rule == SLOT_RACES && (tag.character == Driver::CHARACTER_COUNT || !tag.slot || tag.slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)))
+            Debug::FatalError(ConfigFile::error);
+        for (u32 c = 0; c < 32 && tag.text[c]; ++c)
+            if (tag.text[c] < 32)
+                Debug::FatalError(ConfigFile::error);
+        u32 j = 0;
+        while (j < count && tags[j].id != tag.id) ++j;
+        if (j == count) {
+            if (count == RRTag::capacity)
+                Debug::FatalError("Too many online tags. Use up to 255 unique tags across RT, CT and BT.");
+            tags[count++] = tag;
+        }
+    }
+}
+
+static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
+    u32 trophies = 0;
+    u32 ctTrophies = 0;
+    if (Settings::Mgr::IsCreated()) {
+        ctTrophies = Settings::Mgr::Get().GetCTTrophyCount();
+        for (u32 mode = 0; mode < 4; ++mode) trophies += Settings::Mgr::Get().GetTrophyCount(static_cast<TTMode>(mode));
+    }
+    u32 equipped = 0;
+    for (u32 i = 0; i < count; ++i) {
+        const Definition &tag = tags[i];
+        u32 slot = 0;
+        while (slot < RRTag::capacity && profile.unlocked[slot] && profile.unlocked[slot] != tag.id) ++slot;
+        unlocked[i] = slot < RRTag::capacity && profile.unlocked[slot] == tag.id;
+        if (!unlocked[i]) {
+            u32 value = 0;
+            switch (tag.rule) {
+                case CHARACTER_RACES:
+                    value = profile.characterRaces[tag.character];
+                    break;
+                case TROPHIES:
+                    value = trophies;
+                    break;
+                case CT_TROPHIES:
+                    value = ctTrophies;
+                    break;
+                case VR:
+                    value = vr;
+                    break;
+                case CUSTOM_RACES:
+                    value = profile.customRaces;
+                    break;
+                case SLOT_RACES:
+                    value = profile.slotRaces[tag.character][tag.slot - 1];
+                    break;
+                case CHARACTER_WINS:
+                    value = profile.characterWins[tag.character];
+                    break;
+                case TOTAL_RACES:
+                    value = profile.races;
+                    break;
+                case TOTAL_WINS:
+                    value = profile.wins;
+                    break;
+                case PODIUMS:
+                    value = profile.podiums;
+                    break;
+                case BR:
+                    value = br;
+                    break;
+            }
+            if (value < tag.threshold)
+                continue;
+            if (slot == RRTag::capacity) {
+                // Reuse a retired ID only when the unlock history is full.
+                for (slot = 0; slot < RRTag::capacity; ++slot) {
+                    u32 j = 0;
+                    while (j < count && profile.unlocked[slot] != tags[j].id) ++j;
+                    if (j == count)
+                        break;
+                }
+            }
+            if (slot < RRTag::capacity) {
+                profile.unlocked[slot] = tag.id;
+                unlocked[i] = true;
+                changed = true;
+            }
+        }
+        if (unlocked[i] && profile.selected == tag.id)
+            equipped = tag.id;
+    }
+    selected = equipped;
+    currentPid = profile.pid;
+    if (changed)
+        RRTag::Save();
+}
+
+void CheckRatings(u32 pid, u32 vr, u32 br) {
+    if (!count || !pid || pid != Ranking::GetCurrentLicensePID())
+        return;
+    nw4r::ut::AutoMutexLock lock(mutex);
+    RRTag::Profile *profile = RRTag::Load(pid);
+    if (profile)
+        Evaluate(*profile, vr, br, false);
+}
+
+void Refresh() {
+    const u32 pid = Ranking::GetCurrentLicensePID();
+    if (pid && count) {
+        RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+        const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+        CheckRatings(pid, license.vr.points, license.br.points);
+    }
+}
+
+void FinishRace(u8 playerId) {
+    if (!count)
+        return;
+    const RacedataScenario &race = Racedata::sInstance->racesScenario;
+    const GameMode mode = race.settings.gamemode;
+    if (mode != MODE_GRAND_PRIX && mode != MODE_VS_RACE && mode != MODE_PRIVATE_VS && mode != MODE_PUBLIC_VS)
+        return;
+    const RacedataPlayer &player = race.players[playerId];
+    const RaceinfoPlayer &info = *Raceinfo::sInstance->players[playerId];
+    if (player.playerType != PLAYER_REAL_LOCAL || player.hudSlotId != 0 || race.settings.gametype != GAMETYPE_DEFAULT || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
+        return;
+    nw4r::ut::AutoMutexLock lock(mutex);
+    RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+    if (!profile)
+        return;
+    const u32 character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
+    const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId);
+    ++profile->races;
+    ++profile->characterRaces[character];
+    if (slot) {
+        ++profile->customRaces;
+        ++profile->slotRaces[character][slot - 1];
+    }
+    if (info.position <= 3)
+        ++profile->podiums;
+    if (info.position == 1) {
+        ++profile->wins;
+        ++profile->characterWins[character];
+    }
+    RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+    Evaluate(*profile, license.vr.points, license.br.points, true);
+}
+
+bool IsUnlocked(u32 id) {
+    if (!currentPid || currentPid != Ranking::GetCurrentLicensePID())
+        return false;
+    for (u32 i = 0; i < count; ++i)
+        if (tags[i].id == id)
+            return unlocked[i];
+    return false;
+}
+
+void Select(u32 id) {
+    nw4r::ut::AutoMutexLock lock(mutex);
+    if (id && !IsUnlocked(id))
+        return;
+    RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+    if (profile && profile->selected != id) {
+        profile->selected = selected = id;
+        RRTag::Save();
+    }
+}
+
+const Definition *Selected() {
+    if (selected && currentPid == Ranking::GetCurrentLicensePID()) {
+        for (u32 i = 0; i < count; ++i)
+            if (tags[i].id == selected)
+                return &tags[i];
+    }
+    return nullptr;
+}
+
+// The USER packet carries a one-based index and a check byte for mismatched packs.
+static u16 GetCode(u32 index) {
+    const u32 id = tags[index].id;
+    return ((id ^ (id >> 8) ^ (id >> 16) ^ (id >> 24)) & 0xff) << 8 | (index + 1);
+}
+
+u16 SendTag() {
+    const Definition *tag = Selected();
+    return tag ? GetCode(tag - tags) : 0;
+}
+
+const Definition *ReceiveTag(u16 code) {
+    const u32 index = (code & 0xff) - 1;
+    if (index < count && code == GetCode(index))
+        return &tags[index];
+    return nullptr;
+}
+
+void ClearColor(LayoutUIControl &control) {
+    lyt::TextBox *pane = static_cast<lyt::TextBox *>(control.layout.GetPaneByName("user_id"));
+    if (pane)
+        pane->color1[0] = pane->color1[1] = ut::Color(255, 255, 255, 255);
+}
+
+void Show(LayoutUIControl &control, const char *pane, const Definition &tag, const wchar_t *friendCode) {
+    Text::PaneHandler *handler = control.layout.GetTextPaneHandlerByName(pane);
+    if (!handler)
+        return;
+    lyt::TextBox *box = handler->pane;
+    const u32 length = friendCode ? 48 : 33;
+    if (handler->stringBufferLength < length) {
+        box->AllocStringBuffer(length);
+        handler->~PaneHandler();
+        handler->Init(box);
+    }
+    wchar_t text[48] = {};
+    u32 start = 0;
+    if (friendCode) {
+        memcpy(text, friendCode, 14 * sizeof(wchar_t));
+        text[14] = L'\n';
+        start = 15;
+    }
+    memcpy(text + start, tag.text, sizeof(tag.text));
+    Text::Info info;
+    info.strings[0] = text;
+    const float height = box->fontSizeY;
+    const float spacing = box->lineSpace;
+    if (friendCode) {
+        box->fontSizeY *= 0.5f;
+        box->lineSpace = 0.0f;
+    }
+    control.SetTextBoxMessage(pane, UI::BMG_TEXT, &info);
+    box->fontSizeY = height;
+    box->lineSpace = spacing;
+    if (strcmp(pane, "user_id") == 0)
+        box->color1[0] = box->color1[1] = ut::Color(tag.color >> 16, tag.color >> 8, tag.color, 255);
+}
+
+static const Definition *globeTags[12];
+
+static void SetMatchingMii(MiiGroup &group, u8 index, u8 aid, u8 slot) {
+    group.ReplaceMiiByPlayerMii(index, aid, slot);
+    globeTags[index] = ReceiveTag(slot ? 0 : RKNet::USERHandler::sInstance->receivedPackets[aid].tagCode);
+}
+kmCall(0x80609e20, SetMatchingMii);
+
+static void ShowGlobeTag(LayoutUIControl &control, const char *pane, u32 bmg, const Text::Info *info) {
+    register Pages::Globe *globe;
+    asm(mr globe, r31;);
+    Pages::GlobeSearch *search = SectionMgr::sInstance->curSection->Get<Pages::GlobeSearch>();
+    if (count && search) {
+        const RKNet::Controller &net = *RKNet::Controller::sInstance;
+        for (u32 i = 0; i < 12; ++i) {
+            const RandomMatchingPlayer &player = search->matchingPlayers[i];
+            if (static_cast<const void *>(&player.onMiiShowing) != globe->onMessageSentHandler)
+                continue;
+            const Definition *tag = nullptr;
+            if (i == 0)
+                tag = Selected();
+            else if (i >= net.subs[net.currentSub].localPlayerCount)
+                tag = globeTags[i];
+            if (tag) {
+                Show(control, pane, *tag);
+                return;
+            }
+            break;
+        }
+        ClearColor(control);
+    }
+    control.SetTextBoxMessage(pane, bmg, info);
+}
+kmCall(0x805e49b8, ShowGlobeTag);
+kmCall(0x805e49cc, ShowGlobeTag);
+
+}  // namespace Tag
+}  // namespace Pulsar

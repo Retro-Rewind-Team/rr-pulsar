@@ -10,6 +10,7 @@
 #include <Settings/Settings.hpp>
 #include <PulsarSystem.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <GlobalFunction.hpp>
 
 namespace Pulsar {
@@ -238,6 +239,7 @@ static void CopySendToPacketHolderHook(RKNet::USERHandler *handler, u32 aid) {
 
     RKNet::USERPacket packet = handler->toSendPacket;
     ReplaceWithRandomPlayerMii(handler, aid, &packet);
+    packet.tagCode = Tag::SendTag();
 
     RKNet::Controller *controller = RKNet::Controller::sInstance;
     u32 bufferIdx = controller->lastSendBufferUsed[aid];

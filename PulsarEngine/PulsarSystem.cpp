@@ -23,6 +23,7 @@
 #include <Network/PacketExpansion.hpp>
 #include <IO/RRFriend.hpp>
 #include <IO/RRRating.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <hooks.hpp>
 #include <GlobalFunction.hpp>
 
@@ -173,6 +174,9 @@ void System::Init(const ConfigFile &confRT, const ConfigFile &confCT, const Conf
 
     CupsConfig::sInstance = new CupsConfig(rtCups, ctCups, btCups);
     this->info.Init(confRT.GetSection<InfoHolder>().info);
+    Tag::Load(confRT, rtReadBytes);
+    Tag::Load(confCT, ctReadBytes);
+    Tag::Load(confBT, btReadBytes);
     this->InitIO(type);
     this->InitSettings(&CupsConfig::sInstance->trophyCount[0]);
     Driver::CreateCharacterTable();
@@ -244,6 +248,7 @@ void System::InitIO(IOType type) const {
     snprintf(ghostPath, IOS::ipcMaxPath, "%s%s", modFolder, "/Ghosts");
     io->CreateFolder(ghostPath);
     RRFriend::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
+    RRTag::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
     RRRating::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
 }
 #pragma suppress_warnings reset
