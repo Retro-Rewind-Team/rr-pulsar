@@ -60,7 +60,7 @@ void Select(u32 id);
 const Definition *Selected();
 u16 SendTag();
 const Definition *ReceiveTag(u16 code);
-void ClearColor(LayoutUIControl &control);
+void ClearColor(LayoutUIControl &control, bool globe = false);
 void Show(LayoutUIControl &control, const char *pane, const Definition &tag, const wchar_t *friendCode = nullptr);
 }  // namespace Tag
 }  // namespace Pulsar

@@ -1,5 +1,6 @@
 #include <Network/UI/TagUI.hpp>
 #include <MarioKartWii/3D/GlobeMgr.hpp>
+#include <core/nw4r/lyt/TextBox.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -38,13 +39,27 @@ u32 TagUI::GetChoiceCount() const {
 
 void TagUI::SetRow(PushButton &button, u32 index) {
     Text::Info info;
-    wchar_t text[33] = {};
-    if (index)
-        memcpy(text, choices[index]->text, sizeof(choices[index]->text));
+    wchar_t text[33] = L"Show country";
+    const Tag::Definition *tag = choices[index];
+    if (tag)
+        memcpy(text, tag->text, sizeof(tag->text));
     info.strings[0] = text;
-    if (!index)
-        info.strings[0] = L"Show country";
     button.SetMessage(BMG_TEXT, &info);
+
+    lyt::TextBox *label = static_cast<lyt::TextBox *>(button.layout.GetPaneByName("text"));
+    const u32 color = tag ? tag->color : 0xffffff;
+    label->color1[0] = label->color1[1] = ut::Color(color >> 16, color >> 8, color, 255);
+    ResetMatColor(button.layout.GetPaneByName("text_light_01"), 0xeeeeee00);
+}
+
+void TagUI::OnUpdate() {
+    for (u32 i = 0; i < rowCount && firstRow + i < choiceCount; ++i) {
+        // Focus changes rebind the gold animation.
+        lyt::Pane *text = buttons[i].layout.GetPaneByName("text");
+        if (text->material->animLinkList.GetSize())
+            text->material->UnbindAllAnimation();
+        ResetMatColor(text, 0x69696900);
+    }
 }
 
 void TagUI::Preview() {
@@ -63,7 +78,7 @@ void TagUI::SetPreviewMessage() {
         Tag::Show(miiName, "user_id", *choices[focused]);
         Tag::Show(miiName, "user_id_shadow", *choices[focused]);
     } else {
-        Tag::ClearColor(miiName);
+        Tag::ClearColor(miiName, true);
         RegionPage::SetPreviewMessage();
     }
 }

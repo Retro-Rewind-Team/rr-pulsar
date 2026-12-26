@@ -16,6 +16,7 @@ public:
             active = nullptr;
     }
     void OnInit() override;
+    void OnUpdate() override;
     void OnDeactivate() override;
     PageId GetNextPage() const override;
 

@@ -259,10 +259,13 @@ const Definition *ReceiveTag(u16 code) {
     return nullptr;
 }
 
-void ClearColor(LayoutUIControl &control) {
+void ClearColor(LayoutUIControl &control, bool globe) {
     lyt::TextBox *pane = static_cast<lyt::TextBox *>(control.layout.GetPaneByName("user_id"));
-    if (pane)
-        pane->color1[0] = pane->color1[1] = ut::Color(255, 255, 255, 255);
+    if (!pane)
+        return;
+    pane->color1[0] = pane->color1[1] = ut::Color(255, 255, 255, 255);
+    if (globe)
+        pane->material->tevColours[1] = ut::Color(0xccffffff);
 }
 
 void Show(LayoutUIControl &control, const char *pane, const Definition &tag, const wchar_t *friendCode) {
@@ -295,7 +298,10 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
     control.SetTextBoxMessage(pane, UI::BMG_TEXT, &info);
     box->fontSizeY = height;
     box->lineSpace = spacing;
-    if (strcmp(pane, "user_id") == 0 || strcmp(pane, "text") == 0)
+    const bool userId = strcmp(pane, "user_id") == 0;
+    if (userId && !friendCode)
+        UI::ResetMatColor(box, 0);
+    if (userId || strcmp(pane, "text") == 0)
         box->color1[0] = box->color1[1] = ut::Color(tag.color >> 16, tag.color >> 8, tag.color, 255);
 }
 
@@ -328,7 +334,7 @@ static void ShowGlobeTag(LayoutUIControl &control, const char *pane, u32 bmg, co
             }
             break;
         }
-        ClearColor(control);
+        ClearColor(control, true);
     }
     control.SetTextBoxMessage(pane, bmg, info);
 }
