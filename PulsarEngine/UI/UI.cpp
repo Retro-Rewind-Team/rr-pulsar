@@ -148,8 +148,10 @@ void ExpSection::CreatePulPages() {
         case SECTION_P2_WIFI:  // 0x5b
         case SECTION_P2_WIFI_FROM_FROOM_RACE:  // 0x5c
         case SECTION_P2_WIFI_FROM_FIND_FRIEND:
-            if (Tag::count)
+            if (Tag::count) {
                 CreateAndInitPage(*this, TagUI::id);
+                CreateAndInitPage(*this, TagUnlock::id);
+            }
         case SECTION_SINGLE_P_FROM_MENU:  // 0x48
         case SECTION_SINGLE_P_TT_CHANGE_CHARA:  // 0x49
         case SECTION_SINGLE_P_TT_CHANGE_COURSE:  // 0x4a
@@ -158,8 +160,6 @@ void ExpSection::CreatePulPages() {
         case SECTION_SINGLE_P_MR_CHOOSE_MISSION:  // 0x4d
         case SECTION_SINGLE_P_CHAN_RACE_GHOST:  // 0x4e
         case SECTION_SINGLE_P_LIST_RACE_GHOST:  // 0x50
-            if (Tag::count)
-                CreateAndInitPage(*this, TagUnlock::id);
         case SECTION_OPTIONS:  // 0x8c
             this->CreateAndInitPage(*this, CustomItemPage::id);
         case SECTION_P1_WIFI_VS_VOTING:  // 0x60
@@ -175,8 +175,6 @@ void ExpSection::CreatePulPages() {
             }
             break;
         case SECTION_LOCAL_MULTIPLAYER:  // 0x54
-            if (Tag::count)
-                CreateAndInitPage(*this, TagUnlock::id);
             this->CreateAndInitPage(*this, SettingsPanel::id);
             this->CreateAndInitPage(*this, SettingsPageSelect::id);
             this->CreateAndInitPage(*this, CustomItemPage::id);

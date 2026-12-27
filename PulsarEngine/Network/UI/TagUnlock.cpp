@@ -13,12 +13,9 @@ bool TagUnlock::ShowPending(const Page &page) {
         return false;
     switch (page.pageId) {
         case PAGE_WFC_MAIN:
-        case PAGE_SINGLE_PLAYER_MENU:
-        case PAGE_MULTIPLAYER_MENU:
         case PAGE_CHARACTER_SELECT:
         case PAGE_CUP_SELECT:
         case PAGE_COURSE_SELECT:
-        case PAGE_GHOST_SELECT:
             break;
         default:
             return false;
