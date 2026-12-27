@@ -23,6 +23,7 @@ void UpdateRaceInstances() {
         sLastRaceStage = raceInfo->stage;
         if (sLastRaceStage == RACESTAGE_FINISHED) {
             Network::ReportU32("wl:mkw_race_stage", sLastRaceStage);
+            Tag::FinishOnlineRace();
         }
     }
 }

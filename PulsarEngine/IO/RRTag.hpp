@@ -26,6 +26,14 @@ struct Profile {
 };
 static_assert(sizeof(Profile) % 32 == 0, "RRTag record alignment");
 
+struct RaceCount {
+    u32 crc32;
+    u32 id;
+    u32 races;
+    u32 wins;
+    u32 padding[4];
+};
+
 struct Header {
     u32 magic;
     u32 version;
@@ -36,6 +44,7 @@ struct Header {
 void Init(IO &io);
 Profile *Load(u32 pid);
 bool Save();
+const RaceCount *RecordRace(u32 pid, u32 crc32, u32 id, bool win);
 
 }  // namespace RRTag
 }  // namespace Pulsar

@@ -175,9 +175,9 @@ void System::Init(const ConfigFile &confRT, const ConfigFile &confCT, const Conf
 
     CupsConfig::sInstance = new CupsConfig(rtCups, ctCups, btCups);
     this->info.Init(confRT.GetSection<InfoHolder>().info);
-    Tag::Load(confRT, rtReadBytes);
-    Tag::Load(confCT, ctReadBytes);
-    Tag::Load(confBT, btReadBytes);
+    Tag::Load(confRT, rtReadBytes, 0);
+    Tag::Load(confCT, ctReadBytes, rtCups.ctsCupCount * 4);
+    Tag::Load(confBT, btReadBytes, (rtCups.ctsCupCount + ctCups.ctsCupCount) * 4);
     this->InitIO(type);
     this->InitSettings(&CupsConfig::sInstance->trophyCount[0]);
     Driver::CreateCharacterTable();

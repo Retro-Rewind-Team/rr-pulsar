@@ -14,7 +14,9 @@ namespace Pulsar_Pack_Creator
     {
         void OnTagsClick(object sender, RoutedEventArgs e)
         {
-            var editor = new TagEditor(parameters.tags) { Owner = this };
+            var tracks = cups.Take(ctsCupCount).SelectMany(cup => cup.tracks)
+                .Select(t => string.IsNullOrWhiteSpace(t.commonName) ? t.main.trackName : t.commonName).ToArray();
+            var editor = new TagEditor(parameters.tags, tracks) { Owner = this };
             if (editor.ShowDialog() == true)
                 parameters.tags = editor.Tags.ToArray();
         }
@@ -23,7 +25,17 @@ namespace Pulsar_Pack_Creator
     public record TagDefinition
     {
         public static readonly string[] Rules = { "Character races", "TT trophies", "VR", "Any custom races",
-            "Custom slot races", "Character wins", "Total races", "Total wins", "Podiums", "BR", "CT trophies", "Ranking Badge" };
+            "Custom slot races", "Character wins", "Total races", "Total wins", "Podiums", "BR", "CT trophies", "Ranking Badge",
+            "Online track races", "Lose to player", "Beat staff ghost", "Vehicle races", "Vehicle wins" };
+        public static readonly string[] Vehicles = {
+            "Standard Kart S", "Standard Kart M", "Standard Kart L", "Booster Seat", "Classic Dragster", "Offroader",
+            "Mini Beast", "Wild Wing", "Flame Flyer", "Cheep Charger", "Super Blooper", "Piranha Prowler",
+            "Tiny Titan", "Daytripper", "Jetsetter", "Blue Falcon", "Sprinter", "Honeycoupe",
+            "Standard Bike S", "Standard Bike M", "Standard Bike L", "Bullet Bike", "Mach Bike", "Flame Runner",
+            "Bit Bike", "Sugarscoot", "Wario Bike", "Quacker", "Zip Zip", "Shooting Star",
+            "Magikruiser", "Sneakster", "Spear", "Jet Bubble", "Dolphin Dasher", "Phantom"
+        };
+        public static readonly string[] Modes = { "Any mode", "150cc", "200cc", "150cc Feather", "200cc Feather" };
         public static readonly string[] Badges = { "Developer", "RWFC Moderator", "Major Contributor", "Contributor",
             "Supporter", "Translator", "Discord Staff", "Beta Tester" };
         public static readonly string[] Characters = { "Mario", "Baby Peach", "Waluigi", "Bowser", "Baby Daisy",
@@ -40,13 +52,31 @@ namespace Pulsar_Pack_Creator
         public byte Slot { get; set; } = 1;
         public uint Threshold { get; set; } = 1;
 
+        public int Vehicle { get; set; } = -1;
+        public bool UsesVehicle => Rule is "Vehicle races" or "Vehicle wins";
+        public int TrackIndex { get; set; } = -1;
+        public int Mode { get; set; }
+        public string FriendCode { get; set; } = "";
+        public bool UsesTrack => Rule is "Online track races" or "Beat staff ghost";
+
+        public bool TryGetFriendCode(out ulong code)
+        {
+            code = 0;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(FriendCode, @"^([0-9]{12}|[0-9]{4}-[0-9]{4}-[0-9]{4})$"))
+                return false;
+            code = ulong.Parse(FriendCode.Replace("-", ""));
+            uint pid = (uint)code;
+            byte[] data = { (byte)pid, (byte)(pid >> 8), (byte)(pid >> 16), (byte)(pid >> 24), (byte)'J', (byte)'C', (byte)'M', (byte)'R' };
+            return pid != 0 && code >> 32 == (uint)(System.Security.Cryptography.MD5.HashData(data)[0] >> 1);
+        }
+
         // WPF tracks selected items by hash while their editable fields change.
         public override int GetHashCode() => Id.GetHashCode();
 
         const int RecordSize = 80;
         const uint Magic = 0x54414731;
 
-        public static byte[] Encode(TagDefinition[] tags)
+        public static byte[] Encode(TagDefinition[] tags, int trackCount = 65536)
         {
             if (tags.Length == 0) return Array.Empty<byte>();
             if (tags.Length > 255 || tags.Select(t => t.Id).Distinct().Count() != tags.Length)
@@ -59,7 +89,31 @@ namespace Pulsar_Pack_Creator
                 int rule = Array.IndexOf(Rules, tag.Rule);
                 int character = Array.IndexOf(Characters, tag.Character);
                 uint required = tag.Threshold;
-                if (tag.Rule == "Ranking Badge") {
+                byte slot = tag.Slot;
+                byte mode = 0;
+                if (tag.UsesTrack) {
+                    if (tag.TrackIndex < 0 || tag.TrackIndex >= trackCount || tag.TrackIndex > ushort.MaxValue)
+                        throw new InvalidDataException($"Select a track for {tag.Text}.");
+                    character = tag.TrackIndex >> 8;
+                    slot = (byte)tag.TrackIndex;
+                    if (tag.Rule == "Beat staff ghost") {
+                        if (tag.Mode < 0 || tag.Mode >= Modes.Length)
+                            throw new InvalidDataException("Select a Time Trial mode.");
+                        mode = (byte)tag.Mode;
+                        required = 1;
+                    }
+                } else if (tag.Rule == "Lose to player") {
+                    if (!tag.TryGetFriendCode(out ulong code))
+                        throw new InvalidDataException($"Enter a valid Mario Kart Wii friend code for {tag.Text}.");
+                    required = (uint)code;
+                    character = (int)(code >> 32);
+                    slot = 0;
+                } else if (tag.UsesVehicle) {
+                    if (tag.Vehicle < 0 || tag.Vehicle >= Vehicles.Length)
+                        throw new InvalidDataException($"Select a vehicle for {tag.Text}.");
+                    character = tag.Vehicle;
+                    slot = 0;
+                } else if (tag.Rule == "Ranking Badge") {
                     int badge = Array.IndexOf(Badges, tag.Badge);
                     if (badge < 0) throw new InvalidDataException("Select a ranking badge.");
                     required = (uint)(10 + badge);
@@ -73,8 +127,8 @@ namespace Pulsar_Pack_Creator
                 writer.Write(Convert.ToUInt32(tag.Color.Substring(1), 16));
                 writer.Write((byte)rule);
                 writer.Write((byte)character);
-                writer.Write(tag.Slot);
-                writer.Write((byte)0);
+                writer.Write(slot);
+                writer.Write(mode);
                 writer.Write(Encoding.BigEndianUnicode.GetBytes(tag.Text.PadRight(32, (char)0)));
             }
             return stream.ToArray();
@@ -93,9 +147,27 @@ namespace Pulsar_Pack_Creator
             for (int i = 0; i < count; i++) {
                 var tag = new TagDefinition {
                     Id = reader.ReadUInt32(), Threshold = reader.ReadUInt32(), Color = $"#{reader.ReadUInt32():X6}",
-                    Rule = Rules[reader.ReadByte()], Character = Characters[reader.ReadByte()], Slot = reader.ReadByte()
                 };
-                reader.ReadByte();
+                int rule = reader.ReadByte();
+                int character = reader.ReadByte();
+                byte slot = reader.ReadByte();
+                byte mode = reader.ReadByte();
+                if (rule >= Rules.Length) throw new InvalidDataException("Unknown tag rule.");
+                tag.Rule = Rules[rule];
+                if (tag.UsesTrack) {
+                    tag.TrackIndex = (character << 8) | slot;
+                    tag.Mode = mode;
+                } else if (tag.Rule == "Lose to player") {
+                    ulong code = ((ulong)character << 32) | tag.Threshold;
+                    tag.FriendCode = $"{code:0000-0000-0000}";
+                    tag.Threshold = 1;
+                } else if (tag.UsesVehicle) {
+                    tag.Vehicle = character;
+                } else {
+                    if (character >= Characters.Length) throw new InvalidDataException("Invalid tag character.");
+                    tag.Character = Characters[character];
+                    tag.Slot = slot;
+                }
                 if (tag.Rule == "Ranking Badge") {
                     if (tag.Threshold < 10 || tag.Threshold >= 10 + Badges.Length)
                         throw new InvalidDataException("Invalid ranking badge.");
@@ -115,12 +187,18 @@ namespace Pulsar_Pack_Creator
         readonly Dictionary<uint, string> requirements = new();
         bool loading;
 
-        public TagEditor(TagDefinition[] tags)
+        readonly string[] trackNames;
+
+        public TagEditor(TagDefinition[] tags, string[] tracks = null)
         {
             InitializeComponent();
+            trackNames = tracks ?? Array.Empty<string>();
+            Tracks.ItemsSource = trackNames.Select((name, i) => $"{name}  (Cup {i / 4 + 1}, {i % 4 + 1})").ToArray();
+            Modes.ItemsSource = TagDefinition.Modes;
+            Vehicles.ItemsSource = TagDefinition.Vehicles;
             const string messages = "temp/PulsarBMG.txt";
-            foreach (string line in File.Exists(messages) ? File.ReadAllLines(messages) : PulsarRes.BMG.Split('\n')) {
-                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x11833aa)
+            foreach (string line in PulsarRes.BMG.Split('\n').Concat(File.Exists(messages) ? File.ReadLines(messages) : Array.Empty<string>())) {
+                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x11833c8)
                     requirements[id] = message;
             }
             Rules.ItemsSource = TagDefinition.Rules;
@@ -168,6 +246,10 @@ namespace Pulsar_Pack_Creator
             Rules.SelectedItem = tag.Rule;
             Characters.SelectedItem = tag.Character;
             Badges.SelectedItem = tag.Badge;
+            Tracks.SelectedIndex = tag.TrackIndex < trackNames.Length ? tag.TrackIndex : -1;
+            Modes.SelectedIndex = tag.Mode;
+            Vehicles.SelectedIndex = tag.Vehicle;
+            FriendCode.Text = tag.FriendCode;
             Amount.Text = tag.Threshold.ToString();
             Slot.Text = tag.Slot.ToString();
             loading = false;
@@ -181,6 +263,10 @@ namespace Pulsar_Pack_Creator
             tag.Rule = (string)Rules.SelectedItem;
             tag.Character = (string)Characters.SelectedItem;
             tag.Badge = (string)Badges.SelectedItem;
+            tag.TrackIndex = Tracks.SelectedIndex;
+            tag.Mode = Modes.SelectedIndex;
+            tag.Vehicle = Vehicles.SelectedIndex;
+            tag.FriendCode = FriendCode.Text;
             tag.Threshold = uint.TryParse(Amount.Text, out uint amount) ? amount : 0;
             tag.Slot = byte.TryParse(Slot.Text, out byte slot) ? slot : (byte)0;
             ShowPreview(tag);
@@ -201,11 +287,17 @@ namespace Pulsar_Pack_Creator
             CharacterField.Visibility = custom || tag.Rule is "Character races" or "Character wins" ? Visibility.Visible : Visibility.Collapsed;
             SlotField.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
             BadgeField.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
-            AmountField.Visibility = badge ? Visibility.Collapsed : Visibility.Visible;
+            bool ghost = tag.Rule == "Beat staff ghost";
+            bool loss = tag.Rule == "Lose to player";
+            VehicleField.Visibility = tag.UsesVehicle ? Visibility.Visible : Visibility.Collapsed;
+            TrackField.Visibility = tag.UsesTrack ? Visibility.Visible : Visibility.Collapsed;
+            ModeField.Visibility = ghost ? Visibility.Visible : Visibility.Collapsed;
+            FriendField.Visibility = loss ? Visibility.Visible : Visibility.Collapsed;
+            AmountField.Visibility = badge || ghost || loss ? Visibility.Collapsed : Visibility.Visible;
             AmountLabel.Text = tag.Rule switch {
                 "VR" or "BR" => $"Required {tag.Rule}",
                 "TT trophies" or "CT trophies" => "Trophies required",
-                "Character wins" or "Total wins" => "Wins required",
+                "Character wins" or "Total wins" or "Vehicle wins" => "Wins required",
                 "Podiums" => "Podiums required",
                 _ => "Races required"
             };
@@ -216,19 +308,31 @@ namespace Pulsar_Pack_Creator
                 Description.Text = "Select a ranking badge.";
             else if (custom && (tag.Character == "Mii" || tag.Slot is < 1 or > 100))
                 Description.Text = "Choose a non-Mii character and a slot from 1 to 100.";
-            else if (!badge && tag.Threshold == 0)
+            else if (tag.UsesVehicle && tag.Vehicle < 0)
+                Description.Text = "Select a vehicle.";
+            else if (tag.UsesTrack && Tracks.SelectedIndex < 0)
+                Description.Text = "Select a track.";
+            else if (loss && !tag.TryGetFriendCode(out _))
+                Description.Text = "Enter a valid Mario Kart Wii friend code.";
+            else if (!badge && !ghost && !loss && tag.Threshold == 0)
                 Description.Text = "Enter a positive whole number.";
             else {
-                uint first = !badge && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
-                if (!requirements.TryGetValue(first + (uint)Rules.SelectedIndex, out string message))
+                uint first = !badge && !loss && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
+                uint id = ghost ? 0x11833c0u + (uint)tag.Mode : first + (uint)Rules.SelectedIndex;
+                if (tag.UsesVehicle)
+                    id = (tag.Threshold == 1 ? 0x11833c7u : 0x11833c5u) + (tag.Rule == "Vehicle wins" ? 1u : 0u);
+                if (!requirements.TryGetValue(id, out string message))
                     message = tag.Rule switch {
                         "Ranking Badge" => $"Hold the {tag.Badge} badge.",
                         "Character races" or "Character wins" => $"{tag.Rule} ({tag.Character}): {tag.Threshold}",
                         "Custom slot races" => $"{tag.Character} (slot {tag.Slot}) races: {tag.Threshold}",
                         _ => $"{tag.Rule}: {tag.Threshold}"
                     };
+                string target = tag.UsesTrack ? trackNames[tag.TrackIndex] : tag.UsesVehicle ? TagDefinition.Vehicles[tag.Vehicle]
+                    : badge ? tag.Badge : tag.Character;
                 Description.Text = message
-                    .Replace(@"\z{802,110000}", badge ? tag.Badge : tag.Character)
+                    .Replace(@"\z{802,110000}", target)
+                    .Replace(@"\z{a02,2000000000}", tag.FriendCode)
                     .Replace(@"\z{a02,1000000000}", tag.Threshold.ToString())
                     .Replace(@"\z{a02,1000010000}", tag.Slot.ToString());
             }
@@ -283,7 +387,7 @@ namespace Pulsar_Pack_Creator
         void SaveTags(object sender, RoutedEventArgs e)
         {
             try {
-                TagDefinition.Encode(Tags.ToArray());
+                TagDefinition.Encode(Tags.ToArray(), trackNames.Length);
                 DialogResult = true;
             } catch (InvalidDataException ex) {
                 MessageBox.Show(this, ex.Message, "Online tags");

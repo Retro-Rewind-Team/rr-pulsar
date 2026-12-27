@@ -20,7 +20,12 @@ enum Rule {
     PODIUMS,
     BR,
     CT_TROPHIES,
-    RANKING_BADGE
+    RANKING_BADGE,
+    ONLINE_TRACK_RACES,
+    LOSE_TO_PLAYER,
+    STAFF_GHOST,
+    VEHICLE_RACES,
+    VEHICLE_WINS
 };
 
 struct Definition {
@@ -30,8 +35,16 @@ struct Definition {
     u8 rule;
     u8 character;
     u8 slot;
-    u8 padding;
+    u8 mode;
     wchar_t text[32];
+
+    // Track rules use the two character fields for a pack-relative track index.
+    u32 TrackIndex() const {
+        return (character << 8) | slot;
+    }
+    u64 FriendCode() const {
+        return (static_cast<u64>(character) << 32) | threshold;
+    }
 };
 static_assert(sizeof(Definition) == 80, "Tag config record");
 
@@ -56,11 +69,12 @@ struct UnlockQueue {
 
 extern u32 count;
 extern Definition *tags;
-void Load(const ConfigFile &config, u32 size);
+void Load(const ConfigFile &config, u32 size, u32 firstTrack);
 void Refresh();
 const Definition *NextUnlock();
 void AcknowledgeUnlock(const Definition &tag);
 void FinishRace(u8 playerId);
+void FinishOnlineRace();
 void CheckRatings(u32 pid, u32 vr, u32 br);
 bool IsUnlocked(u32 id);
 void Select(u32 id);

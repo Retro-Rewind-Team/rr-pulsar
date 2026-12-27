@@ -1,5 +1,7 @@
 #include <Network/Tag/Tag.hpp>
 #include <Network/Ranking.hpp>
+#include <Network/FroomCPUs.hpp>
+#include <SlotExpansion/CupsConfig.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <Settings/Settings.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
@@ -24,7 +26,7 @@ static u32 selected;
 static UnlockQueue queues[4];
 static bool unlocked[RRTag::capacity];
 
-void Load(const ConfigFile &config, u32 size) {
+void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
     const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
     const u32 end = config.header.offsets[SECTION_BMG];
     if (start >= end || end > size || end - start < 8)
@@ -38,7 +40,10 @@ void Load(const ConfigFile &config, u32 size) {
     }
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
-        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > RANKING_BADGE || tag.character > Driver::CHARACTER_COUNT
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > VEHICLE_WINS || (tag.rule >= VEHICLE_RACES && tag.character > PHANTOM)
+          || (tag.rule <= RANKING_BADGE && tag.character > Driver::CHARACTER_COUNT)
+          || ((tag.rule == ONLINE_TRACK_RACES || tag.rule == STAFF_GHOST) && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4)
+          || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1)) || (tag.rule == LOSE_TO_PLAYER && tag.character > 127)
           || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
           || (tag.rule == SLOT_RACES && (tag.character == Driver::CHARACTER_COUNT || !tag.slot || tag.slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)))
             Debug::FatalError(ConfigFile::error);
@@ -50,7 +55,13 @@ void Load(const ConfigFile &config, u32 size) {
         if (j == count) {
             if (count == RRTag::capacity)
                 Debug::FatalError("Too many online tags. Use up to 255 unique tags across RT, CT and BT.");
-            tags[count++] = tag;
+            Definition &loaded = tags[count++];
+            loaded = tag;
+            if (tag.rule == ONLINE_TRACK_RACES || tag.rule == STAFF_GHOST) {
+                const u32 index = firstTrack + tag.TrackIndex();
+                loaded.character = index >> 8;
+                loaded.slot = index;
+            }
         }
     }
 }
@@ -59,7 +70,28 @@ static bool HasRequiredBadge(const Definition &tag) {
     return tag.rule != RANKING_BADGE || Ranking::IsSpecialBadgeAvailable(tag.threshold);
 }
 
-static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
+static bool LostToPlayer(const RaceinfoPlayer &local, u64 friendCode) {
+    const RKNet::Controller *net = RKNet::Controller::sInstance;
+    const RKNet::USERHandler *users = RKNet::USERHandler::sInstance;
+    if (!net || !users)
+        return false;
+    const RacedataScenario &race = Racedata::sInstance->racesScenario;
+    u32 remaining = net->subs[net->currentSub].availableAids;
+    for (u32 i = 0; i < race.playerCount; ++i) {
+        const u8 aid = net->aidsBelongingToPlayerIds[i];
+        if (aid >= 12 || !(remaining & (1u << aid)))
+            continue;
+        // Only the first player on a console owns its friend code.
+        remaining &= ~(1u << aid);
+        if (race.players[i].playerType != PLAYER_REAL_ONLINE || FroomCPUs::IsCPU(i) || users->receivedPackets[aid].fc != friendCode)
+            continue;
+        const RaceinfoPlayer &other = *Raceinfo::sInstance->players[i];
+        return !(other.stateFlags & 0x10) && other.position && other.position < local.position && other.raceFinishTime->isActive && *other.raceFinishTime < *local.raceFinishTime;
+    }
+    return false;
+}
+
+static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, const RRTag::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr) {
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
     if (queue.pid != profile.pid) {
         queue.pid = profile.pid;
@@ -84,6 +116,30 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed) {
         if (!unlocked[i]) {
             u32 value = 0;
             switch (tag.rule) {
+                case ONLINE_TRACK_RACES:
+                    if (online && progress && progress->id == PULSARID_FIRSTCT + tag.TrackIndex())
+                        value = progress->races;
+                    break;
+                case LOSE_TO_PLAYER:
+                    if (online && LostToPlayer(*online, tag.FriendCode()))
+                        value = tag.threshold;
+                    break;
+                case STAFF_GHOST:
+                    if (Settings::Mgr::IsCreated()) {
+                        const Track &track = CupsConfig::sInstance->GetTrack(static_cast<PulsarId>(PULSARID_FIRSTCT + tag.TrackIndex()));
+                        for (u32 mode = 0; track.crc32 && mode < 4 && !value; ++mode) {
+                            if (tag.mode && tag.mode != mode + 1)
+                                continue;
+                            for (u32 variant = 0; variant <= track.variantCount && !value; ++variant)
+                                value = Settings::Mgr::Get().HasTrophy(track.crc32, static_cast<u8>(variant), static_cast<TTMode>(mode));
+                        }
+                    }
+                    break;
+                case VEHICLE_RACES:
+                case VEHICLE_WINS:
+                    if (!online && progress && progress->id == tag.character)
+                        value = tag.rule == VEHICLE_WINS ? progress->wins : progress->races;
+                    break;
                 case CHARACTER_RACES:
                     value = profile.characterRaces[tag.character];
                     break;
@@ -223,7 +279,44 @@ void FinishRace(u8 playerId) {
     }
     RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-    Evaluate(*profile, license.vr.points, license.br.points, true);
+    const RRTag::RaceCount *vehicle = nullptr;
+    for (u32 i = 0; i < count; ++i) {
+        if ((tags[i].rule == VEHICLE_RACES || tags[i].rule == VEHICLE_WINS) && tags[i].character == player.kartId) {
+            vehicle = RRTag::RecordRace(profile->pid, 0, player.kartId, info.position == 1);
+            break;
+        }
+    }
+    Evaluate(*profile, license.vr.points, license.br.points, true, vehicle);
+}
+
+void FinishOnlineRace() {
+    const RacedataScenario &race = Racedata::sInstance->racesScenario;
+    const GameMode mode = race.settings.gamemode;
+    if (!count || (mode != MODE_PRIVATE_VS && mode != MODE_PUBLIC_VS) || race.settings.gametype != GAMETYPE_DEFAULT)
+        return;
+    for (u32 i = 0; i < race.playerCount; ++i) {
+        if (race.players[i].playerType != PLAYER_REAL_LOCAL || race.players[i].hudSlotId != 0 || FroomCPUs::IsCPU(i))
+            continue;
+        const RaceinfoPlayer &info = *Raceinfo::sInstance->players[i];
+        if (!(info.stateFlags & 0x02) || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
+            return;
+        nw4r::ut::AutoMutexLock lock(mutex);
+        RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+        if (profile) {
+            RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+            const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+            const PulsarId track = CupsConfig::sInstance->GetWinning();
+            const RRTag::RaceCount *progress = nullptr;
+            for (u32 j = 0; j < count; ++j) {
+                if (tags[j].rule == ONLINE_TRACK_RACES && PULSARID_FIRSTCT + tags[j].TrackIndex() == track) {
+                    progress = RRTag::RecordRace(profile->pid, CupsConfig::sInstance->GetCRC32(track), track, false);
+                    break;
+                }
+            }
+            Evaluate(*profile, license.vr.points, license.br.points, false, progress, &info);
+        }
+        return;
+    }
 }
 
 bool IsUnlocked(u32 id) {

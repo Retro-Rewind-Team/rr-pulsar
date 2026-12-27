@@ -26,6 +26,44 @@ void Init(IO &io) {
     }
 }
 
+const RaceCount *RecordRace(u32 pid, u32 crc32, u32 id, bool win) {
+    alignas(32) static RaceCount entry;
+    char file[32];
+    snprintf(file, sizeof(file), "/RRTag/%08x.bin", pid);
+    if (!tagIO->OpenFile(file, FILE_MODE_READ_WRITE) && !tagIO->CreateAndOpen(file, FILE_MODE_READ_WRITE))
+        return nullptr;
+    const s32 size = tagIO->GetFileSize();
+    if (size < 0 || size % sizeof(entry)) {
+        tagIO->Close();
+        return nullptr;
+    }
+    s32 pos = 0;
+    for (; pos < size; pos += sizeof(entry)) {
+        if (tagIO->Read(sizeof(entry), &entry) != sizeof(entry)) {
+            tagIO->Close();
+            return nullptr;
+        }
+        // Vehicle IDs are 0-35, expanded course IDs start at 0x100.
+        if (entry.crc32 == crc32 && (crc32 || entry.id == id))
+            break;
+    }
+    if (pos == size) {
+        entry.crc32 = crc32;
+        entry.races = entry.wins = 0;
+    }
+    entry.id = id;
+    if (entry.races != 0xffffffff)
+        ++entry.races;
+    if (win && entry.wins != 0xffffffff)
+        ++entry.wins;
+    tagIO->Seek(pos);
+    const bool saved = tagIO->Write(sizeof(entry), &entry) == sizeof(entry);
+    tagIO->Close();
+    if (!saved)
+        return nullptr;
+    return &entry;
+}
+
 bool Save() {
     dirty = true;
     if (!tagIO->OpenFile(path, FILE_MODE_READ_WRITE))

@@ -187,7 +187,7 @@ namespace Pulsar_Pack_Creator.IO {
                     configHeader.offsetToInfo = Marshal.SizeOf(configHeader);
                     configHeader.offsetToCups = Marshal.SizeOf(infoSection) + configHeader.offsetToInfo;
                     configHeader.offsetToBMG = (int)(configHeader.offsetToCups + cupsSection.header.size);
-                    byte[] tags = TagDefinition.Encode(parameters.tags);
+                    byte[] tags = TagDefinition.Encode(parameters.tags, ctsCupCount * 4);
                     int tagPadding = tags.Length == 0 ? 0 : (-configHeader.offsetToBMG & 3);
                     configHeader.offsetToBMG += tagPadding + tags.Length;
                     byte[] rawHeader = PulsarGame.BytesFromStruct(configHeader);
@@ -346,7 +346,7 @@ namespace Pulsar_Pack_Creator.IO {
             }
 
             // Finish setting the main track up
-            uint crc32 = 0;
+            uint crc32 = track.crc32;
             string fileName = track.main.fileName;
             if (buildParams != BuildParams.ConfigOnly) {
                 string curFile = $"input/{fileName}.szs".ToLowerInvariant();  // guaranteed to exist, has been checked by writevariant

@@ -88,6 +88,22 @@
                         <TextBlock Text="Character" Margin="0,0,0,4"/>
                         <ComboBox x:Name="Characters" SelectionChanged="UpdateTag"/>
                     </StackPanel>
+                    <StackPanel x:Name="VehicleField" Margin="0,10,0,0">
+                        <TextBlock Text="Vehicle" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="Vehicles" MaxDropDownHeight="280" SelectionChanged="UpdateTag"/>
+                    </StackPanel>
+                    <StackPanel x:Name="TrackField" Margin="0,10,0,0">
+                        <TextBlock Text="Track (type to search)" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="Tracks" IsTextSearchEnabled="True" MaxDropDownHeight="280" SelectionChanged="UpdateTag"/>
+                    </StackPanel>
+                    <StackPanel x:Name="ModeField" Margin="0,10,0,0">
+                        <TextBlock Text="Time Trial mode" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="Modes" SelectionChanged="UpdateTag"/>
+                    </StackPanel>
+                    <StackPanel x:Name="FriendField" Margin="0,10,0,0">
+                        <TextBlock Text="Friend code (XXXX-XXXX-XXXX)" Margin="0,0,0,4"/>
+                        <TextBox x:Name="FriendCode" MaxLength="14" TextChanged="UpdateTag"/>
+                    </StackPanel>
                     <StackPanel x:Name="BadgeField" Margin="0,10,0,0">
                         <TextBlock Text="Ranking badge" Margin="0,0,0,4"/>
                         <ComboBox x:Name="Badges" SelectionChanged="UpdateTag"/>

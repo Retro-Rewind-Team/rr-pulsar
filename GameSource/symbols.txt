@@ -2580,6 +2580,7 @@ IsOnlineSection__F9SectionId = 0x80860484
 IsBattle__Fv = 0x80860a8c
 GetItemIconPaneName__F6ItemIdUi = 0x80860af0
 TimerToTextInfo__FRC5TimerRQ24Text4Info = 0x808608e4
+GetVehicleBMGId__F6KartId = 0x808334e0
 GetCharacterBMGId__F11CharacterIdb = 0x80833774
 GetPositionBMGId__FUi = 0x80833764
 

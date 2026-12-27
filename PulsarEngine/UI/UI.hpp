@@ -376,6 +376,9 @@ enum BMG {
     BMG_TAG_REQUIREMENT = 0x1183390,  // Indexed by Tag::Rule
     BMG_TAG_REQUIREMENT_SINGLE = 0x11833a0,
     BMG_TAG_BADGE_NAME = 0x11833b0,
+    BMG_TAG_GHOST_MODE = 0x11833c0,
+    BMG_TAG_VEHICLE = 0x11833c5,
+    BMG_TAG_VEHICLE_SINGLE = 0x11833c7,
 
     // Time Trial Mode Selection (Normal, Practice)
     BMG_TT_NORMAL_BUTTON = 0x6970,

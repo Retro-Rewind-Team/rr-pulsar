@@ -1,5 +1,6 @@
 #include <Network/UI/TagUnlock.hpp>
 #include <Network/Ranking.hpp>
+#include <SlotExpansion/UI/ExpansionUIMisc.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <core/nw4r/lyt/TextBox.hpp>
@@ -95,14 +96,29 @@ void TagUnlock::OnActivate() {
     Tag::Show(name, "text", *tag);
 
     Text::Info info;
-    const u32 bmg = GetRequirement(*tag, info);
+    wchar_t friendCode[16];
+    const u32 bmg = GetRequirement(*tag, info, friendCode);
     requirement.SetMessage(bmg, &info);
 }
 
-u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info) {
+u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *friendCode) {
     info.intToPass[0] = tag.threshold;
     info.intToPass[1] = tag.slot;
-    if (tag.rule == Tag::RANKING_BADGE)
+    if (tag.rule == Tag::VEHICLE_RACES || tag.rule == Tag::VEHICLE_WINS) {
+        info.bmgToPass[0] = GetVehicleBMGId(static_cast<KartId>(tag.character));
+        return (tag.threshold == 1 ? BMG_TAG_VEHICLE_SINGLE : BMG_TAG_VEHICLE) + tag.rule - Tag::VEHICLE_RACES;
+    }
+    if (tag.rule == Tag::LOSE_TO_PLAYER) {
+        const u64 fc = tag.FriendCode();
+        swprintf(friendCode, 16, L"%04d-%04d-%04d", static_cast<u32>(fc / 100000000), static_cast<u32>(fc / 10000 % 10000), static_cast<u32>(fc % 10000));
+        info.strings[0] = friendCode;
+        return BMG_TAG_REQUIREMENT + tag.rule;
+    }
+    if (tag.rule == Tag::ONLINE_TRACK_RACES || tag.rule == Tag::STAFF_GHOST) {
+        info.bmgToPass[0] = GetTrackBMGId(static_cast<PulsarId>(PULSARID_FIRSTCT + tag.TrackIndex()), true);
+        if (tag.rule == Tag::STAFF_GHOST)
+            return BMG_TAG_GHOST_MODE + tag.mode;
+    } else if (tag.rule == Tag::RANKING_BADGE)
         info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
     else if (tag.rule == Tag::CHARACTER_RACES || tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES)
         info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag.character), true);

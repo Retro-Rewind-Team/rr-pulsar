@@ -165,6 +165,7 @@ namespace Pulsar_Pack_Creator
                     expertFileNames = new string[4] { defaultGhost, defaultGhost, defaultGhost, defaultGhost };
 
                 }
+                public uint crc32;
                 public string commonName = null;
                 public string musicCredit = "";
                 public Variant main;
@@ -201,6 +202,7 @@ namespace Pulsar_Pack_Creator
                 int varOffset = 0;
                 for (int i = 0; i < 4; i++)
                 {
+                    this.tracks[i].crc32 = rawTracks[i].crc32;
                     this.tracks[i].main.slot = rawTracks[i].slot;
                     this.tracks[i].main.musicSlot = rawTracks[i].musicSlot;
                     int count = rawTracks[i].variantCount;
