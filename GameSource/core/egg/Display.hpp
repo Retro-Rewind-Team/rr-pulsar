@@ -58,9 +58,10 @@ public:
     void startSyncNTSC(u8 r4);  // 8020fd8c
     void HandleAlarm(OS::Alarm *alarm, OS::Context *context);  // 8020fd10
     OS::Alarm syncAlarm;  // 0x28
-    u8 unknown_0x54[4];
     OS::ThreadQueue threadQueue;  // 0x58
-    u8 unknown_0x64[0x10];
+    u8 unknown_0x60[8];
+    u32 lastFrameRetrace;  // 0x68
+    volatile u32 retraceCount;  // 0x6c
     u8 startSyncr4;  // 0x70
     u8 padding[3];
     u32 tickPerVRetraceNTSC;  // 0x74
@@ -69,6 +70,7 @@ public:
     u32 postVITick;  // 0x80
     u32 unknown_0x84;
 };  // 0x88
+size_assert(AsyncDisplay, 0x88);
 
 }  // namespace EGG
 #endif

@@ -1,4 +1,8 @@
 #include <Dolphin/DolphinIOS.hpp>
+#include <GlobalFunction.hpp>
+#include <core/RK/RKSystem.hpp>
+#include <core/nw4r/ut/Misc.hpp>
+#include <core/rvl/VI/VI.hpp>
 
 namespace Dolphin {
 
@@ -60,6 +64,69 @@ bool GetVersion(char *version, u32 length) {
     request.size = length;
 
     return IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_DOLPHIN_GET_VERSION, 0, 1, &request) >= 0;
+}
+
+bool GetSpeedLimit(u32 &speedLimit) {
+    if (OpenDolphin() < 0) {
+        return false;
+    }
+
+    IOS::IOCtlvRequest request = {&speedLimit, sizeof(speedLimit)};
+    return IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_DOLPHIN_GET_SPEED_LIMIT, 0, 1, &request) >= 0;
+}
+
+bool SetSpeedLimit(u32 speedLimit) {
+    if (OpenDolphin() < 0) {
+        return false;
+    }
+
+    IOS::IOCtlvRequest request = {&speedLimit, sizeof(speedLimit)};
+    return IOS::IOCtlv(s_dolphinFD, (IOS::IOCtlType)IOCTL_DOLPHIN_SET_SPEED_LIMIT, 1, 0, &request) >= 0;
+}
+
+void LimitOnlineSpeed() {
+    offset_assert(EGG::AsyncDisplay, lastFrameRetrace, 0x68);
+    offset_assert(EGG::AsyncDisplay, retraceCount, 0x6c);
+    offset_assert(EGG::TSystem, asyncDisplay, 0x4c);
+
+    static u32 originalLimit = 100;
+    static u32 lastTime = 0;
+    static float leadMs = 0.0f;
+    const float frameMs = 1000.0f / 59.94f;
+
+    if (!Pulsar::IsOnlineConnected()) {
+        lastTime = 0;
+        if (originalLimit != 100 && SetSpeedLimit(originalLimit)) {
+            originalLimit = 100;
+        }
+        return;
+    }
+
+    u32 limit;
+    if (GetSpeedLimit(limit) && (limit == 0 || limit > 100) && SetSpeedLimit(100)) {
+        if (originalLimit == 100) {
+            originalLimit = limit;
+        }
+    }
+
+    // Fast-forward bypasses Dolphin's speed setting.
+    leadMs += frameMs;
+    u32 now;
+    for (u32 waits = 0; waits < 60 && GetElapsedTime(now); ++waits) {
+        const u32 elapsed = now - lastTime;
+        leadMs = lastTime == 0 || elapsed > 100 ? 0.0f : nw4r::ut::Max(leadMs - elapsed, -frameMs);
+        lastTime = now;
+        if (leadMs <= 20.0f) {
+            return;
+        }
+
+        // Exclude intentional waits from the game's missed retrace count.
+        EGG::AsyncDisplay *display = RKSystem::GetStaticInstance()->asyncDisplay;
+        const u32 before = display->retraceCount;
+        VI::WaitForRetrace();
+        display->lastFrameRetrace += display->retraceCount - before;
+    }
+    lastTime = 0;
 }
 
 bool SetDiscordClient(char *clientID) {

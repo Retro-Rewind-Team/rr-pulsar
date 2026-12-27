@@ -44,7 +44,7 @@ bool GetElapsedTime(u32 &elapsedTime);
 bool GetVersion(char *version, u32 length);
 
 /**
- * @brief Sets the emulation speed limit (percent)
+ * @brief Gets the emulation speed limit (percent)
  * @param speedLimit The speed limit in percent
  * @return Indicates success or failure
  */
@@ -55,7 +55,8 @@ bool GetSpeedLimit(u32 &speedLimit);
  * @param speedLimit The speed limit in percent
  * @return Indicates success or failure
  */
-bool SetSpeedLimit(u32 &speedLimit);
+bool SetSpeedLimit(u32 speedLimit);
+void LimitOnlineSpeed();
 
 /**
  * @brief Get the CPU speed
