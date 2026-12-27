@@ -1,5 +1,6 @@
 using Pulsar_Pack_Creator.IO;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -38,6 +39,9 @@ namespace Pulsar_Pack_Creator
         public string Badge { get; set; }
         public byte Slot { get; set; } = 1;
         public uint Threshold { get; set; } = 1;
+
+        // WPF tracks selected items by hash while their editable fields change.
+        public override int GetHashCode() => Id.GetHashCode();
 
         const int RecordSize = 80;
         const uint Magic = 0x54414731;
@@ -108,53 +112,176 @@ namespace Pulsar_Pack_Creator
     public partial class TagEditor : Window
     {
         public ObservableCollection<TagDefinition> Tags { get; }
+        readonly Dictionary<uint, string> requirements = new();
+        bool loading;
+
         public TagEditor(TagDefinition[] tags)
         {
             InitializeComponent();
+            const string messages = "temp/PulsarBMG.txt";
+            foreach (string line in File.Exists(messages) ? File.ReadAllLines(messages) : PulsarRes.BMG.Split('\n')) {
+                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x11833aa)
+                    requirements[id] = message;
+            }
             Rules.ItemsSource = TagDefinition.Rules;
             Characters.ItemsSource = TagDefinition.Characters;
             Badges.ItemsSource = TagDefinition.Badges;
             Tags = new(tags.Select(t => t with { }));
             Rows.ItemsSource = Tags;
+            Rows.SelectedIndex = 0;
+            UpdateButtons();
+        }
+
+        void UpdateButtons()
+        {
+            int index = Rows.SelectedIndex;
+            bool selected = index >= 0;
+            Count.Text = $"{Tags.Count} / 255";
+            Details.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+            Empty.Visibility = selected ? Visibility.Collapsed : Visibility.Visible;
+            Add.IsEnabled = Tags.Count < 255;
+            Duplicate.IsEnabled = selected && Add.IsEnabled;
+            Remove.IsEnabled = selected;
+            MoveUp.IsEnabled = Search.Text.Length == 0 && index > 0;
+            MoveDown.IsEnabled = Search.Text.Length == 0 && selected && index + 1 < Tags.Count;
+        }
+
+        void FilterTags(object sender, TextChangedEventArgs e) => FilterTags();
+
+        void FilterTags()
+        {
+            string query = Search.Text.Trim();
+            Rows.ItemsSource = query.Length == 0 ? Tags : Tags.Where(t =>
+                t.Text.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                t.Rule.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            Rows.SelectedIndex = 0;
+            UpdateButtons();
+        }
+
+        void SelectTag(object sender, SelectionChangedEventArgs e)
+        {
+            if (loading) return;
+            UpdateButtons();
+            if (Rows.SelectedItem is not TagDefinition tag) return;
+            loading = true;
+            TagName.Text = tag.Text;
+            Rules.SelectedItem = tag.Rule;
+            Characters.SelectedItem = tag.Character;
+            Badges.SelectedItem = tag.Badge;
+            Amount.Text = tag.Threshold.ToString();
+            Slot.Text = tag.Slot.ToString();
+            loading = false;
+            ShowPreview(tag);
+        }
+
+        void UpdateTag(object sender, RoutedEventArgs e)
+        {
+            if (loading || Rows.SelectedItem is not TagDefinition tag) return;
+            tag.Text = TagName.Text;
+            tag.Rule = (string)Rules.SelectedItem;
+            tag.Character = (string)Characters.SelectedItem;
+            tag.Badge = (string)Badges.SelectedItem;
+            tag.Threshold = uint.TryParse(Amount.Text, out uint amount) ? amount : 0;
+            tag.Slot = byte.TryParse(Slot.Text, out byte slot) ? slot : (byte)0;
+            ShowPreview(tag);
+            if (sender == TagName || sender == Rules) RefreshList();
+        }
+
+        void RefreshList()
+        {
+            loading = true;
+            Rows.Items.Refresh();
+            loading = false;
+        }
+
+        void ShowPreview(TagDefinition tag)
+        {
+            bool badge = tag.Rule == "Ranking Badge";
+            bool custom = tag.Rule == "Custom slot races";
+            CharacterField.Visibility = custom || tag.Rule is "Character races" or "Character wins" ? Visibility.Visible : Visibility.Collapsed;
+            SlotField.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+            BadgeField.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
+            AmountField.Visibility = badge ? Visibility.Collapsed : Visibility.Visible;
+            AmountLabel.Text = tag.Rule switch {
+                "VR" or "BR" => $"Required {tag.Rule}",
+                "TT trophies" or "CT trophies" => "Trophies required",
+                "Character wins" or "Total wins" => "Wins required",
+                "Podiums" => "Podiums required",
+                _ => "Races required"
+            };
+            Preview.Text = tag.Text;
+            Hex.Text = tag.Color;
+            Preview.Foreground = Swatch.Fill = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(tag.Color);
+            if (badge && tag.Badge == null)
+                Description.Text = "Select a ranking badge.";
+            else if (custom && (tag.Character == "Mii" || tag.Slot is < 1 or > 100))
+                Description.Text = "Choose a non-Mii character and a slot from 1 to 100.";
+            else if (!badge && tag.Threshold == 0)
+                Description.Text = "Enter a positive whole number.";
+            else {
+                uint first = !badge && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
+                if (!requirements.TryGetValue(first + (uint)Rules.SelectedIndex, out string message))
+                    message = tag.Rule switch {
+                        "Ranking Badge" => $"Hold the {tag.Badge} badge.",
+                        "Character races" or "Character wins" => $"{tag.Rule} ({tag.Character}): {tag.Threshold}",
+                        "Custom slot races" => $"{tag.Character} (slot {tag.Slot}) races: {tag.Threshold}",
+                        _ => $"{tag.Rule}: {tag.Threshold}"
+                    };
+                Description.Text = message
+                    .Replace(@"\z{802,110000}", badge ? tag.Badge : tag.Character)
+                    .Replace(@"\z{a02,1000000000}", tag.Threshold.ToString())
+                    .Replace(@"\z{a02,1000010000}", tag.Slot.ToString());
+            }
         }
 
         void AddTag(object sender, RoutedEventArgs e)
         {
-            if (Tags.Count >= 255) return;
             var tag = new TagDefinition();
+            if (sender == Duplicate && Rows.SelectedItem is TagDefinition original)
+                tag = original with { Id = tag.Id };
+            Search.Clear();
             Tags.Add(tag);
             Rows.SelectedItem = tag;
             Rows.ScrollIntoView(tag);
+            TagName.Focus();
+            TagName.SelectAll();
         }
 
         void MoveTag(object sender, RoutedEventArgs e)
         {
             int index = Rows.SelectedIndex;
             int destination = index + (sender == MoveUp ? -1 : 1);
-            if (index < 0 || destination < 0 || destination >= Tags.Count) return;
             Tags.Move(index, destination);
             Rows.SelectedIndex = destination;
             Rows.ScrollIntoView(Tags[destination]);
+            UpdateButtons();
         }
 
         void RemoveTag(object sender, RoutedEventArgs e)
         {
-            if (Rows.SelectedItem is TagDefinition tag) Tags.Remove(tag);
+            if (Rows.SelectedItem is not TagDefinition tag) return;
+            if (MessageBox.Show(this, $"Remove \"{tag.Text}\"? Recreating it will give it a new unlock ID.",
+                "Online tags", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            int index = Rows.SelectedIndex;
+            Tags.Remove(tag);
+            FilterTags();
+            Rows.SelectedIndex = Math.Min(index, Rows.Items.Count - 1);
+            UpdateButtons();
         }
 
         void ChooseColor(object sender, RoutedEventArgs e)
         {
-            var tag = (TagDefinition)((Button)sender).DataContext;
+            var tag = (TagDefinition)Rows.SelectedItem;
             using var picker = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.ColorTranslator.FromHtml(tag.Color) };
             if (picker.ShowDialog() == System.Windows.Forms.DialogResult.OK) {
                 tag.Color = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}";
-                Rows.Items.Refresh();
+                ShowPreview(tag);
+                RefreshList();
             }
         }
 
         void SaveTags(object sender, RoutedEventArgs e)
         {
-            if (!Rows.CommitEdit(DataGridEditingUnit.Cell, true) || !Rows.CommitEdit(DataGridEditingUnit.Row, true)) return;
             try {
                 TagDefinition.Encode(Tags.ToArray());
                 DialogResult = true;

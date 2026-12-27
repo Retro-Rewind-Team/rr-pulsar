@@ -75,10 +75,13 @@ RegionPage::RegionPage() : firstRow(0), frames(0), previewCountry(0), previewSub
 
 void RegionPage::OnInit() {
     InitControlGroup(rowCount + 4);
+    InitRows(BMG_REGION_BUTTON);
+}
 
+void RegionPage::InitRows(u32 titleBmg) {
     AddControl(0, titleText, 0);
     titleText.Load(false);
-    titleText.SetMessage(BMG_REGION_BUTTON);
+    titleText.SetMessage(titleBmg);
 
     for (u32 i = 0; i < rowCount; ++i) {
         PushButton &button = buttons[i];

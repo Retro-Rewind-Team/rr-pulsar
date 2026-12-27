@@ -23,6 +23,7 @@ public:
     void ComposeGlobe();
 
 protected:
+    void InitRows(u32 titleBmg);
     virtual u32 InitialChoice();
     virtual void SetRow(PushButton &button, u32 index);
     virtual void Choose(u32 index);

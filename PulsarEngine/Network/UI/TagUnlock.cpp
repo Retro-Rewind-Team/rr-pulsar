@@ -1,4 +1,5 @@
 #include <Network/UI/TagUnlock.hpp>
+#include <Network/Ranking.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <core/nw4r/lyt/TextBox.hpp>
@@ -94,14 +95,18 @@ void TagUnlock::OnActivate() {
     Tag::Show(name, "text", *tag);
 
     Text::Info info;
-    wchar_t badge[] = {static_cast<wchar_t>(0xF07C + tag->threshold), 0};
-    if (tag->rule == Tag::RANKING_BADGE)
-        info.strings[0] = badge;
-    info.intToPass[0] = tag->threshold;
-    info.intToPass[1] = tag->slot;
-    if (tag->rule == Tag::CHARACTER_RACES || tag->rule == Tag::CHARACTER_WINS || tag->rule == Tag::SLOT_RACES)
-        info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag->character), true);
-    requirement.SetMessage(BMG_TAG_REQUIREMENT + tag->rule, &info);
+    const u32 bmg = GetRequirement(*tag, info);
+    requirement.SetMessage(bmg, &info);
+}
+
+u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info) {
+    info.intToPass[0] = tag.threshold;
+    info.intToPass[1] = tag.slot;
+    if (tag.rule == Tag::RANKING_BADGE)
+        info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
+    else if (tag.rule == Tag::CHARACTER_RACES || tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES)
+        info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag.character), true);
+    return (tag.threshold == 1 ? BMG_TAG_REQUIREMENT_SINGLE : BMG_TAG_REQUIREMENT) + tag.rule;
 }
 
 void TagUnlock::Continue(u32) {

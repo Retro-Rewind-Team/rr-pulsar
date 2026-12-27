@@ -1,31 +1,120 @@
-<Window x:Class="Pulsar_Pack_Creator.TagEditor"
+﻿<Window x:Class="Pulsar_Pack_Creator.TagEditor"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Online tags" Width="1010" Height="470" MinWidth="750" MinHeight="320" WindowStartupLocation="CenterOwner">
-    <DockPanel Margin="14">
-        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,10" Text="Up to 255 tags across RT, CT and BT. Edit existing rows to keep player unlocks. Deleting and recreating a tag gives it a new ID. For custom slot races, select the base character and slot 1-100. For Ranking Badge, select a badge instead of a required count." TextWrapping="Wrap"/>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="Add tag" Width="90" Click="AddTag"/>
-            <Button x:Name="MoveUp" Content="Move up" Width="80" Margin="6,0,0,0" Click="MoveTag"/>
-            <Button Content="Move down" Width="80" Margin="6,0,0,0" Click="MoveTag"/>
-            <Button Content="Remove" Width="90" Margin="6,0,30,0" Click="RemoveTag"/>
-            <Button Content="Save" Width="90" Click="SaveTags"/>
-            <Button Content="Cancel" Width="90" Margin="6,0,0,0" IsCancel="True"/>
-        </StackPanel>
-        <DataGrid x:Name="Rows" AutoGenerateColumns="False" CanUserAddRows="False" CanUserSortColumns="False" SelectionMode="Single" RowHeight="30">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Text (32 max)" Binding="{Binding Text}" Width="*"/>
-                <DataGridTemplateColumn Header="Color" Width="85">
-                    <DataGridTemplateColumn.CellTemplate><DataTemplate>
-                        <Button Background="{Binding Color}" Click="ChooseColor" ToolTip="Choose text color"/>
-                    </DataTemplate></DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridComboBoxColumn x:Name="Rules" Header="Unlock when" SelectedItemBinding="{Binding Rule}" Width="165"/>
-                <DataGridComboBoxColumn x:Name="Characters" Header="Character" SelectedItemBinding="{Binding Character}" Width="165"/>
-                <DataGridTextColumn Header="Slot" Width="48" Binding="{Binding Slot}"/>
-                <DataGridComboBoxColumn x:Name="Badges" Header="Ranking Badge" SelectedItemBinding="{Binding Badge}" Width="158"/>
-                <DataGridTextColumn Header="Required" Width="90" Binding="{Binding Threshold}"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        Title="Online tags" Width="800" Height="550" MinWidth="720" MinHeight="520"
+        Background="{DynamicResource AppBg}" Foreground="{DynamicResource fg}" WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource bg}"/>
+            <Setter Property="Foreground" Value="{DynamicResource fg}"/>
+            <Setter Property="Padding" Value="5,4"/>
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource fg}"/>
+            <Setter Property="Template" Value="{DynamicResource CustomComboBox}"/>
+            <Setter Property="Padding" Value="5,4,24,4"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="MinWidth" Value="72"/>
+        </Style>
+        <Style TargetType="TextBlock" x:Key="Heading">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Right" Content="Cancel" IsCancel="True" Margin="8,0,0,0"/>
+            <Button DockPanel.Dock="Right" Content="Save" Click="SaveTags"/>
+            <TextBlock Text="Edit a tag to keep existing unlocks. Up to 255 tags across RT, CT and BT."
+                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4*" MinWidth="265"/>
+                <ColumnDefinition Width="5*"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Margin="0,0,20,0">
+                <DockPanel DockPanel.Dock="Top">
+                    <TextBlock x:Name="Count" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <TextBlock Text="Online tags" Style="{StaticResource Heading}"/>
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="Search" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBox x:Name="Search" TextChanged="FilterTags" ToolTip="Search by tag or unlock rule"/>
+                </DockPanel>
+                <UniformGrid Columns="3" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Button x:Name="Add" Content="Add tag" Click="AddTag"/>
+                    <Button x:Name="Duplicate" Content="Duplicate" Margin="4,0" Click="AddTag"/>
+                    <Button x:Name="Remove" Content="Remove" Click="RemoveTag"/>
+                </UniformGrid>
+                <UniformGrid Columns="2" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Button x:Name="MoveUp" Content="Move up" Margin="0,0,2,0" Click="MoveTag"/>
+                    <Button x:Name="MoveDown" Content="Move down" Margin="2,0,0,0" Click="MoveTag"/>
+                </UniformGrid>
+                <ListBox x:Name="Rows" Background="{DynamicResource bg}" Foreground="{DynamicResource fg}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="SelectTag">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="3,3">
+                                <Rectangle Width="14" Height="28" Fill="{Binding Color}" Stroke="#66000000" Margin="0,0,8,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Text}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Rule}" FontSize="11"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+            <Grid Grid.Column="1">
+                <TextBlock x:Name="Empty" Text="Select a tag or add a new one." HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <StackPanel x:Name="Details">
+                    <TextBlock Text="Tag name" Style="{StaticResource Heading}"/>
+                    <DockPanel>
+                        <Button x:Name="ColorButton" DockPanel.Dock="Right" Margin="8,0,0,0" Click="ChooseColor" ToolTip="Choose text color">
+                            <StackPanel Orientation="Horizontal">
+                                <Rectangle x:Name="Swatch" Width="16" Height="16" Stroke="Gray" Margin="0,0,6,0"/>
+                                <TextBlock x:Name="Hex"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBox x:Name="TagName" MaxLength="32" TextChanged="UpdateTag" VerticalContentAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock Text="Unlock rule" Style="{StaticResource Heading}" Margin="0,18,0,8"/>
+                    <ComboBox x:Name="Rules" SelectionChanged="UpdateTag"/>
+                    <StackPanel x:Name="CharacterField" Margin="0,10,0,0">
+                        <TextBlock Text="Character" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="Characters" SelectionChanged="UpdateTag"/>
+                    </StackPanel>
+                    <StackPanel x:Name="BadgeField" Margin="0,10,0,0">
+                        <TextBlock Text="Ranking badge" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="Badges" SelectionChanged="UpdateTag"/>
+                    </StackPanel>
+                    <DockPanel x:Name="AmountField" Margin="0,10,0,0">
+                        <StackPanel x:Name="SlotField" DockPanel.Dock="Right" Width="130" Margin="12,0,0,0">
+                            <TextBlock Text="Custom slot (1–100)" Margin="0,0,0,4"/>
+                            <TextBox x:Name="Slot" MaxLength="3" TextChanged="UpdateTag"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock x:Name="AmountLabel" Margin="0,0,0,4"/>
+                            <TextBox x:Name="Amount" MaxLength="10" TextChanged="UpdateTag"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <TextBlock Text="Tag select preview" Style="{StaticResource Heading}" Margin="0,18,0,8"/>
+                    <Border Background="#202020" BorderBrush="Gray" BorderThickness="1" Padding="12">
+                        <StackPanel>
+                            <Viewbox Height="36" StretchDirection="DownOnly">
+                                <TextBlock x:Name="Preview" FontSize="25" FontWeight="Bold">
+                                    <TextBlock.Effect><DropShadowEffect BlurRadius="3" ShadowDepth="1"/></TextBlock.Effect>
+                                </TextBlock>
+                            </Viewbox>
+                            <TextBlock x:Name="Description" Foreground="White" TextWrapping="Wrap" TextAlignment="Right" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Grid>
     </DockPanel>
 </Window>

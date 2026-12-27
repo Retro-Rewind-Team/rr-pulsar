@@ -1,4 +1,5 @@
 #include <Network/UI/TagUI.hpp>
+#include <Network/UI/TagUnlock.hpp>
 #include <MarioKartWii/3D/GlobeMgr.hpp>
 #include <core/nw4r/lyt/TextBox.hpp>
 
@@ -8,8 +9,10 @@ namespace UI {
 TagUI *TagUI::active;
 
 void TagUI::OnInit() {
-    RegionPage::OnInit();
-    titleText.SetMessage(BMG_TAG_BUTTON);
+    InitControlGroup(rowCount + 5);
+    InitRows(BMG_TAG_BUTTON);
+    AddControl(rowCount + 4, description, 0);
+    description.Load();
 }
 
 u32 TagUI::InitialChoice() {
@@ -27,6 +30,7 @@ u32 TagUI::InitialChoice() {
             choices[choiceCount++] = &tag;
         }
     }
+    Focus(focused);
     return focused;
 }
 
@@ -88,6 +92,9 @@ void TagUI::SetPreviewMessage() {
 
 void TagUI::Focus(u32 index) {
     focused = index;
+    Text::Info info;
+    const u32 bmg = index ? TagUnlock::GetRequirement(*choices[index], info) : BMG_TAG_COUNTRY_HINT;
+    description.SetMessage(bmg, &info);
     if (ready)
         SetPreviewMessage();
 }

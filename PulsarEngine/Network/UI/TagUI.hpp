@@ -28,6 +28,7 @@ private:
     void Leave() override;
     void Preview() override;
     void SetPreviewMessage() override;
+    CtrlMenuInstructionText description;
     const Tag::Definition *choices[RRTag::capacity + 1];
     u32 choiceCount;
     u32 focused;
