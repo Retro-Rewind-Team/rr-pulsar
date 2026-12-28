@@ -15,24 +15,12 @@ using namespace GMath;
 
 namespace {
 
-struct CameraEasing {
-    float lookAheadFrames;
-    float lookAheadDistance;  // minimum at low speed
-    float pitchRate;
-    float rollRate;
-    float rollShare;  // zero keeps the horizon level with the kart
-    float maxDegreesFromKart;
-    float horizonPull;  // tangent of the bank to keep visible on a vertical wall
-};
-
-// on steady turns the camera leads by roughly half the lookahead minus 2 / rate frames
-const CameraEasing EASINGS[] = {
-    {},  // default
-    {20.0f, 4500.0f, 0.3f, 0.3f, 0.0f, 50.0f, 0.0f},  // dynamic
-    {32.0f, 1350.0f, 0.17f, 0.095f, 1.0f, 32.0f, 0.425f},  // mk8d
-};
-const u32 EASING_COUNT = sizeof(EASINGS) / sizeof(EASINGS[0]);
-
+const float LOOK_AHEAD_FRAMES = 32.0f;
+const float MIN_LOOK_AHEAD_DISTANCE = 1350.0f;
+const float PITCH_RATE = 0.17f;
+const float ROLL_RATE = 0.095f;
+const float HORIZON_PULL = 0.425f;
+const float MAX_CAMERA_ANGLE = 32.0f * (PI / 180.0f);
 const float SOFT_LIMIT_START = 0.6f;
 const float SPRING_LIMIT_FACTOR = 2.0f;
 
@@ -61,11 +49,6 @@ const KCLBitfield DRIVEABLE_TYPES = static_cast<KCLBitfield>(0x20E80FFF);
 const float NEAR_FLIP_COS = -0.9f;
 const float MIN_TURN_SPEED_SQ = 1.0e-6f;
 const float SETTLED_ANGLE_SQ = 1.0e-8f;
-
-u32 CameraMode() {
-    const u32 mode = Settings::Mgr::Get().GetSettingValue(Settings::SETTING_GRAVITYCAMERA);
-    return mode < EASING_COUNT ? mode : static_cast<u32>(GRAVITYCAMERA_DEFAULT);
-}
 
 // slide the probe along rising ground until it gets blocked
 bool MoveProbe(Vec3 &probe, Vec3 &heading, float distance, bool &followedRoad) {
@@ -115,7 +98,7 @@ void AddBank(Vec3 &bank, const CameraUpSample &sample, const Vec3 &heading) {
 }
 
 // average the full probe for the camera and its first half for the kart
-float LookAheadUp(const Kart::Link &kart, const CameraEasing &easing, Vec3 &up, Vec3 &halfwayUp) {
+float LookAheadUp(const Kart::Link &kart, Vec3 &up, Vec3 &halfwayUp) {
     const u8 playerIdx = kart.GetPlayerIdx();
     const Kart::Physics &physics = kart.GetPhysics();
     Vec3 probe = kart.GetPosition();
@@ -126,15 +109,13 @@ float LookAheadUp(const Kart::Link &kart, const CameraEasing &easing, Vec3 &up, 
 
     Vec3 heading = physics.speed;
     const float speed = EGG::Math::Sqrt(LengthSq(heading));
-    float distance = easing.lookAheadDistance;
+    float distance = MIN_LOOK_AHEAD_DISTANCE;
     if (speed >= MIN_LOOK_AHEAD_SPEED) {
         Scale(heading, 1.0f / speed);
-        distance += speed * easing.lookAheadFrames;
+        distance += speed * LOOK_AHEAD_FRAMES;
     } else {
         QuatRotate(heading, physics.mainRot, WorldForward());
     }
-    if (distance <= 0.0f)
-        return easing.lookAheadFrames;  // too slow to look ahead at all
     if (distance > MAX_LOOK_AHEAD_DISTANCE)
         distance = MAX_LOOK_AHEAD_DISTANCE;
     const float moveDistance = distance / static_cast<float>(UP_SAMPLES * MOVES_PER_SAMPLE);
@@ -143,8 +124,7 @@ float LookAheadUp(const Kart::Link &kart, const CameraEasing &easing, Vec3 &up, 
     QuatRotate(kartRight, physics.mainRot, WorldRight());
 
     Vec3 bank(0.0f, 0.0f, 0.0f);
-    if (easing.horizonPull != 0.0f)
-        AddBank(bank, sampled, heading);
+    AddBank(bank, sampled, heading);
     AddScaled(probe, GetKartGravity(playerIdx).up, PROBE_LIFT);
     bool isBlocked = false;
     for (u32 sample = 1; sample <= UP_SAMPLES; ++sample) {
@@ -159,19 +139,16 @@ float LookAheadUp(const Kart::Link &kart, const CameraEasing &easing, Vec3 &up, 
             if (sampled.fieldId >= 0 && sampled.fieldId == lastSampled.fieldId)
                 TurnHeadingWithField(heading, lastSampled, sampled, followedRoad, kartRight);
         }
-        if (easing.horizonPull != 0.0f)
-            AddBank(bank, sampled, heading);
+        AddBank(bank, sampled, heading);
         const Vec3 averageSoFar = up;
         BlendDirection(up, averageSoFar, sampled.up, 1.0f / static_cast<float>(sample + 1), &kartRight);
         if (sample == HALFWAY_SAMPLE)
             halfwayUp = up;
     }
     // only the camera spring follows the bank
-    if (easing.horizonPull != 0.0f) {
-        Flatten(bank, up);
-        AddScaled(up, bank, easing.horizonPull / static_cast<float>(UP_SAMPLES + 1));
-        Normalize(up);
-    }
+    Flatten(bank, up);
+    AddScaled(up, bank, HORIZON_PULL / static_cast<float>(UP_SAMPLES + 1));
+    Normalize(up);
     return distance / (speed < 1.0f ? 1.0f : speed);
 }
 
@@ -220,21 +197,12 @@ void StepSpring(float &offset, float &speed, float rate) {
     offset = (offset + pull) * decay;
 }
 
-void LimitAngle(Vec3 &up, const Vec3 &around, float maxAngle) {
-    Vec3 axis;
-    float sinAngle;
-    if (!TurnAxis(axis, sinAngle, around, up))
-        return;
-    if (EGG::Math::Atan2(sinAngle, Dot(around, up)) > maxAngle)
-        TurnAround(up, around, axis, maxAngle);
-}
-
 // compress angles above the soft limit
-float SoftLimit(float angle, float limit) {
-    const float start = SOFT_LIMIT_START * limit;
+float SoftLimit(float angle) {
+    const float start = SOFT_LIMIT_START * MAX_CAMERA_ANGLE;
     if (angle <= start)
         return angle;
-    const float room = limit - start;
+    const float room = MAX_CAMERA_ANGLE - start;
     const float over = (angle - start) / room;
     return start + room * over / EGG::Math::Sqrt(1.0f + over * over);
 }
@@ -247,24 +215,21 @@ void PitchAndRollAxes(Vec3 &pitchAxis, Vec3 &rollAxis, const Vec3 &up, const Kar
     Cross(rollAxis, up, pitchAxis);
 }
 
-void CameraUpFromSpring(EasedCameraUp &eased, const Kart::Physics &physics, const CameraEasing &easing) {
-    const float limit = easing.maxDegreesFromKart * (PI / 180.0f);
-    LimitAngle(eased.springUp, eased.kartUp, SPRING_LIMIT_FACTOR * limit);
-
-    eased.up = eased.kartUp;
+void CameraUpFromSpring(EasedCameraUp &eased) {
     Vec3 axis;
     float sinAngle;
-    if (!TurnAxis(axis, sinAngle, eased.kartUp, eased.springUp))
+    if (!TurnAxis(axis, sinAngle, eased.kartUp, eased.springUp)) {
+        eased.up = eased.kartUp;
         return;
-    const float angle = EGG::Math::Atan2(sinAngle, Dot(eased.kartUp, eased.springUp));
-    Vec3 pitchAxis, rollAxis;
-    PitchAndRollAxes(pitchAxis, rollAxis, eased.kartUp, physics);
-    Vec3 turn;
-    SetScaled(turn, pitchAxis, angle * Dot(axis, pitchAxis));
-    AddScaled(turn, rollAxis, angle * Dot(axis, rollAxis) * easing.rollShare);
-    const float limitedAngle = SoftLimit(EGG::Math::Sqrt(LengthSq(turn)), limit);
-    if (Normalize(turn))
-        TurnAround(eased.up, eased.kartUp, turn, limitedAngle);
+    }
+
+    float angle = EGG::Math::Atan2(sinAngle, Dot(eased.kartUp, eased.springUp));
+    const float springLimit = SPRING_LIMIT_FACTOR * MAX_CAMERA_ANGLE;
+    if (angle > springLimit) {
+        angle = springLimit;
+        TurnAround(eased.springUp, eased.kartUp, axis, angle);
+    }
+    TurnAround(eased.up, eased.kartUp, axis, SoftLimit(angle));
 }
 
 void EaseUp(Vec3 &up, Vec3 &turnSpeed, const Vec3 &target, const Kart::Physics &physics, float pitchRate, float rollRate) {
@@ -307,25 +272,23 @@ void EaseUp(Vec3 &up, Vec3 &turnSpeed, const Vec3 &target, const Kart::Physics &
 }  // namespace
 
 bool IsCameraUpEased() {
-    return CameraMode() != GRAVITYCAMERA_DEFAULT;
+    return Settings::Mgr::Get().GetSettingValue(Settings::SETTING_GRAVITYCAMERA) == GRAVITYCAMERA_MK8D;
 }
 
 void StartCameraUp(const Kart::Link &kart, EasedCameraUp &eased) {
-    const CameraEasing &easing = EASINGS[CameraMode()];
-    LookAheadUp(kart, easing, eased.springUp, eased.kartUp);
+    LookAheadUp(kart, eased.springUp, eased.kartUp);
     Set(eased.turnSpeed, 0.0f, 0.0f, 0.0f);
     Set(eased.kartTurnSpeed, 0.0f, 0.0f, 0.0f);
-    CameraUpFromSpring(eased, kart.GetPhysics(), easing);
+    CameraUpFromSpring(eased);
 }
 
 void StepCameraUp(const Kart::Link &kart, EasedCameraUp &eased) {
-    const CameraEasing &easing = EASINGS[CameraMode()];
     const Kart::Physics &physics = kart.GetPhysics();
     Vec3 target, kartTarget;
-    const float kartUpRate = KartUpRate(LookAheadUp(kart, easing, target, kartTarget));
-    EaseUp(eased.springUp, eased.turnSpeed, target, physics, easing.pitchRate, easing.rollRate);
+    const float kartUpRate = KartUpRate(LookAheadUp(kart, target, kartTarget));
+    EaseUp(eased.springUp, eased.turnSpeed, target, physics, PITCH_RATE, ROLL_RATE);
     EaseUp(eased.kartUp, eased.kartTurnSpeed, kartTarget, physics, kartUpRate, kartUpRate);
-    CameraUpFromSpring(eased, physics, easing);
+    CameraUpFromSpring(eased);
 }
 
 }  // namespace Gravity

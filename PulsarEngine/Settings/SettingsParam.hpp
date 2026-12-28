@@ -160,14 +160,21 @@ public:
         return settingDefs[GetSettingIndex(id)];
     }
 
+    static inline u32 GetOptionBmgIndex(SettingId id, u32 option) {
+        // the mk8d and default messages use indices 2 and 0
+        if (id == SETTING_GRAVITYCAMERA)
+            return option == 0 ? 2 : 0;
+        return option;
+    }
+
     static inline u32 GetOptionBmg(SettingId id, u32 option) {
         const u32 bmg = static_cast<u32>(id);
-        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x10 + option;
+        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x10 + GetOptionBmgIndex(id, option);
     }
 
     static inline u32 GetDescriptionBmg(SettingId id, u32 option) {
         const u32 bmg = static_cast<u32>(id);
-        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x100 + option;
+        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x100 + GetOptionBmgIndex(id, option);
     }
 
     static inline const SettingsPageDef &GetPageDef(SettingsPageId id) {
@@ -267,9 +274,8 @@ enum RaceSettingLIGHTNINGFLASH {
 };
 
 enum RaceSettingGRAVITYCAMERA {
-    GRAVITYCAMERA_DEFAULT = 0x0,
-    GRAVITYCAMERA_DYNAMIC = 0x1,
-    GRAVITYCAMERA_MK8D = 0x2
+    GRAVITYCAMERA_MK8D = 0x0,
+    GRAVITYCAMERA_RESPONSIVE = 0x1
 };
 
 // 3) Menu values
