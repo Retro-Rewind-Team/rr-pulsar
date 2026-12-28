@@ -1,4 +1,5 @@
 #include <kamek.hpp>
+#include <core/rvl/PAD.hpp>
 #include <Gamemodes/PracticeMode/TTPracticeInternal.hpp>
 #include <MarioKartWii/Input/ControllerHolder.hpp>
 #include <MarioKartWii/Item/ItemManager.hpp>
@@ -107,12 +108,70 @@ static void UpdateItemWheel(Item::Player &player) {
     state.canRefillOnUse = false;
 }
 
+
+// Item Cycler: hold Y and press left/right to change the held item.
+static void UpdateItemCycler(Item::Player &player) {
+    if (!player.isHuman || player.isRemote || player.hudSlotId >= 4)
+        return;
+
+    Input::ControllerHolder &holder = player.GetControllerHolder();
+    if (holder.curController == nullptr)
+        return;
+
+    u16 yButton = 0;
+    u16 leftButton = 0;
+    u16 rightButton = 0;
+
+    switch (holder.curController->GetType()) {
+        case GCN:
+            yButton = PAD::PAD_BUTTON_Y;
+            leftButton = PAD::PAD_BUTTON_LEFT;
+            rightButton = PAD::PAD_BUTTON_RIGHT;
+            break;
+
+        case CLASSIC:
+            yButton = WPAD::WPAD_CL_BUTTON_Y;
+            leftButton = WPAD::WPAD_CL_BUTTON_LEFT;
+            rightButton = WPAD::WPAD_CL_BUTTON_RIGHT;
+            break;
+
+        default:
+            return;
+    }
+
+    const u16 buttons = holder.inputStates[0].buttonRaw;
+    const u16 previous = holder.inputStates[1].buttonRaw;
+    const u16 pressed = buttons & ~previous;
+
+    if ((buttons & yButton) == 0)
+        return;
+
+    const bool left = (pressed & leftButton) != 0;
+    const bool right = (pressed & rightButton) != 0;
+
+    if (!left && !right)
+        return;
+
+    const u32 currentId = static_cast<u32>(player.inventory.currentItemId);
+    if (currentId >= 19 && currentId != static_cast<u32>(ITEM_NONE))
+        return;
+
+    const u32 nextId = currentId == static_cast<u32>(ITEM_NONE)
+        ? (left ? 18 : 0)
+        : (left ? (currentId + 18) % 19 : (currentId + 1) % 19);
+
+    player.inventory.SetItem(static_cast<ItemId>(nextId), false);
+    player.bitfield |= 0x2;
+}
+
 static void UpdateItemPlayer(Item::Player &player) {
     const bool isPracticePlayer = IsPracticePlayer(player);
     const bool hadThunderCloud = isPracticePlayer && FindActiveThunderCloud(player) != nullptr;
     player.Update();
-    if (!isPracticePlayer)
+    if (!isPracticePlayer) {
+        UpdateItemCycler(player);
         return;
+    }
 
     // Pressing the item button under a thunder cloud makes it strike right away
     if (hadThunderCloud && IsItemUsePressed(player)) {
