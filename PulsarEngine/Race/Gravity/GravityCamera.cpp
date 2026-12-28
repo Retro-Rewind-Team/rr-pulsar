@@ -5,7 +5,7 @@
 #include <MarioKartWii/Kart/KartPhysics.hpp>
 #include <MarioKartWii/3D/Camera/CameraMgr.hpp>
 #include <MarioKartWii/3D/Camera/RaceCamera.hpp>
-#include <MarioKartWii/Race/Racedata.hpp>
+#include <MarioKartWii/Race/RaceData.hpp>
 #include <MarioKartWii/CourseMgr.hpp>
 #include <Race/Gravity/Gravity.hpp>
 #include <Race/Gravity/GravityCameraUp.hpp>
