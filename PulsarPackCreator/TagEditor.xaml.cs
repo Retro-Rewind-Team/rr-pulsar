@@ -73,14 +73,15 @@ namespace Pulsar_Pack_Creator
         // WPF tracks selected items by hash while their editable fields change.
         public override int GetHashCode() => Id.GetHashCode();
 
+        public const int Capacity = 511;
         const int RecordSize = 80;
         const uint Magic = 0x54414731;
 
         public static byte[] Encode(TagDefinition[] tags, int trackCount = 65536)
         {
             if (tags.Length == 0) return Array.Empty<byte>();
-            if (tags.Length > 255 || tags.Select(t => t.Id).Distinct().Count() != tags.Length)
-                throw new InvalidDataException("Use at most 255 distinct tags.");
+            if (tags.Length > Capacity || tags.Select(t => t.Id).Distinct().Count() != tags.Length)
+                throw new InvalidDataException($"Use at most {Capacity} distinct tags.");
             using var stream = new MemoryStream();
             using var writer = new BigEndianWriter(stream);
             writer.Write(Magic);
@@ -141,7 +142,7 @@ namespace Pulsar_Pack_Creator
             using var reader = new BigEndianReader(new MemoryStream(data, start, end - start));
             if (reader.ReadUInt32() != Magic) throw new InvalidDataException("Invalid tag section.");
             int count = reader.ReadInt32();
-            if (count < 0 || count > 255 || end - start != 8 + count * RecordSize)
+            if (count < 0 || count > Capacity || end - start != 8 + count * RecordSize)
                 throw new InvalidDataException("Invalid tag count.");
             var tags = new TagDefinition[count];
             for (int i = 0; i < count; i++) {
@@ -214,10 +215,10 @@ namespace Pulsar_Pack_Creator
         {
             int index = Rows.SelectedIndex;
             bool selected = index >= 0;
-            Count.Text = $"{Tags.Count} / 255";
+            Count.Text = $"{Tags.Count} / {TagDefinition.Capacity}";
             Details.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
             Empty.Visibility = selected ? Visibility.Collapsed : Visibility.Visible;
-            Add.IsEnabled = Tags.Count < 255;
+            Add.IsEnabled = Tags.Count < TagDefinition.Capacity;
             Duplicate.IsEnabled = selected && Add.IsEnabled;
             Remove.IsEnabled = selected;
             MoveUp.IsEnabled = Search.Text.Length == 0 && index > 0;

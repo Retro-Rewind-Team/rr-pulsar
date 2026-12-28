@@ -56,14 +56,14 @@ struct Section {
 
 struct UnlockQueue {
     u32 pid;
-    u8 indices[RRTag::capacity];
-    u8 size;
-    u8 saved;
+    u16 indices[RRTag::capacity];
+    u16 size;
+    u16 saved;
 
     void Pop() {
         --saved;
         --size;
-        memmove(indices, indices + 1, size);
+        memmove(indices, indices + 1, size * sizeof(indices[0]));
     }
 };
 

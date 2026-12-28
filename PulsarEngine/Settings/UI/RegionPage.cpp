@@ -83,12 +83,18 @@ void RegionPage::InitRows(u32 titleBmg) {
     titleText.Load(false);
     titleText.SetMessage(titleBmg);
 
+    static const char *const faces[] = {"touch", "color_base", "shadow", "fuchi_black", "fuchi_pattern", "color_down", "text", "text_light_01"};
+    static const char *const edges[] = {"shadow_top_l", "shadow_top_r", "shadow_bottom_l", "shadow_bottom_r", "hi_light_left", "hi_light_right"};
+    const float width = 1.6f;
+
     for (u32 i = 0; i < rowCount; ++i) {
         PushButton &button = buttons[i];
         AddControl(i + 1, button, 0);
         char variant[16];
         snprintf(variant, sizeof(variant), "Button%d", i);
         button.Load(buttonFolder, "RegionButton", variant, 1, 0, false);
+        for (u32 j = 0; j < sizeof(faces) / sizeof(faces[0]); ++j) button.layout.GetPaneByName(faces[j])->size.x *= width;
+        for (u32 j = 0; j < sizeof(edges) / sizeof(edges[0]); ++j) button.layout.GetPaneByName(edges[j])->trans.x *= width;
         button.buttonId = i;
         button.SetOnClickHandler(onClick, 0);
         button.SetOnSelectHandler(onSelect);
@@ -104,6 +110,11 @@ void RegionPage::InitRows(u32 titleBmg) {
     arrows.SetLeftArrowHandler(onPrevious);
     arrows.SetRightArrowHandler(onNext);
     arrows.Load(buttonFolder, "RegionArrowR", "CountryR", "RegionArrowL", "CountryL", 1, false, false);
+
+    for (u32 i = 0; i < 4; ++i) {
+        arrows.leftArrow.positionAndscale[i].position.x -= 80.0f;
+        arrows.rightArrow.positionAndscale[i].position.x += 80.0f;
+    }
 
     AddControl(rowCount + 3, miiName, 0);
     ControlLoader loader(&miiName);

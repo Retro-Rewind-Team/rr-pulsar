@@ -54,7 +54,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
         while (j < count && tags[j].id != tag.id) ++j;
         if (j == count) {
             if (count == RRTag::capacity)
-                Debug::FatalError("Too many online tags. Use up to 255 unique tags across RT, CT and BT.");
+                Debug::FatalError("Too many online tags. Use up to 511 unique tags across RT, CT and BT.");
             Definition &loaded = tags[count++];
             loaded = tag;
             if (tag.rule == ONLINE_TRACK_RACES || tag.rule == STAFF_GHOST) {
@@ -348,10 +348,10 @@ const Definition *Selected() {
     return nullptr;
 }
 
-// The USER packet carries a one-based index and a check byte for mismatched packs.
+// The USER packet carries a nine-bit one-based index and seven check bits for mismatched packs.
 static u16 GetCode(u32 index) {
     const u32 id = tags[index].id;
-    return ((id ^ (id >> 8) ^ (id >> 16) ^ (id >> 24)) & 0xff) << 8 | (index + 1);
+    return ((id ^ (id >> 8) ^ (id >> 16) ^ (id >> 24)) & 0x7f) << 9 | (index + 1);
 }
 
 u16 SendTag() {
@@ -360,7 +360,7 @@ u16 SendTag() {
 }
 
 const Definition *ReceiveTag(u16 code) {
-    const u32 index = (code & 0xff) - 1;
+    const u32 index = (code & RRTag::capacity) - 1;
     if (index < count && code == GetCode(index))
         return &tags[index];
     return nullptr;

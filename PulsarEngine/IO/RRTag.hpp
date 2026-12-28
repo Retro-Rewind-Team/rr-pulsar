@@ -9,7 +9,7 @@ namespace RRTag {
 
 const u32 magic = 'RRTG';
 const u32 version = 1;
-const u32 capacity = 255;
+const u32 capacity = 511;
 
 struct Profile {
     u32 pid;
