@@ -9,7 +9,7 @@ namespace Pulsar {
 namespace Network {
 
 extern float ratingMultiplier;
-extern u32 loginGeneration;
+extern u32 raceGeneration;
 extern DWC::LoginCallback originalLoginCallback;
 
 struct MultiplierRequest {

@@ -5,6 +5,7 @@
 #include <Network/ServerDateTime.hpp>
 #include <PulsarSystem.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
+#include <MarioKartWii/Scene/GameScene.hpp>
 #include <core/nw4r/ut/Misc.hpp>
 #include <core/rvl/DWC/NHTTP.hpp>
 #include <core/rvl/NHTTP/NHTTP.hpp>
@@ -19,7 +20,7 @@ static const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=stab
 #endif
 
 float ratingMultiplier = 1.0f;
-u32 loginGeneration;
+u32 raceGeneration;
 DWC::LoginCallback originalLoginCallback;
 
 static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
@@ -37,7 +38,7 @@ static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
             char extra;
             if (sscanf(value, "%f %c", &multiplier, &extra) == 1) {
                 nw4r::ut::AutoInterruptLock lock;
-                if (request->generation == loginGeneration)
+                if (request->generation == raceGeneration)
                     ratingMultiplier = multiplier;
             }
         }
@@ -47,17 +48,25 @@ static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
     NHTTPFree(request);
 }
 
-static void FetchMultiplier(DWC::Error error, int profileId, void *param) {
-    if (error == DWC::DWC_ERROR_NONE)
-        StoreRatingUponConnection(profileId);
-    originalLoginCallback(error, profileId, param);
-    if (error != DWC::DWC_ERROR_NONE || !PrepareNHTTPRequest())
+static void FetchRaceMultiplier() {
+    if (GameScene::GetCurrent()->id != SCENE_ID_RACE)
+        return;
+    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
+    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE)
+        return;
+
+    {
+        nw4r::ut::AutoInterruptLock lock;
+        ++raceGeneration;
+        ratingMultiplier = 1.0f;
+    }
+    if (!PrepareNHTTPRequest())
         return;
 
     MultiplierRequest *request = static_cast<MultiplierRequest *>(NHTTPAlloc(sizeof(MultiplierRequest), 0x20));
     if (request == nullptr)
         return;
-    request->generation = loginGeneration;
+    request->generation = raceGeneration;
     void *httpRequest = NHTTPCreateRequest(multiplierUrl, 0, request->buffer, sizeof(request->buffer), reinterpret_cast<void *>(&OnMultiplierReceived), request);
     if (httpRequest == nullptr) {
         NHTTPFree(request);
@@ -69,19 +78,21 @@ static void FetchMultiplier(DWC::Error error, int profileId, void *param) {
         NHTTPFree(request);
     }
 }
+static RaceLoadHook fetchMultiplierOnRaceLoad(FetchRaceMultiplier);
 
-static BOOL LoginWithMultiplier(const wchar_t *name, const char *reserved, DWC::LoginCallback callback, void *param) {
+static void OnRatingLogin(DWC::Error error, int profileId, void *param) {
+    if (error == DWC::DWC_ERROR_NONE)
+        StoreRatingUponConnection(profileId);
+    originalLoginCallback(error, profileId, param);
+}
+
+static BOOL LoginWithRating(const wchar_t *name, const char *reserved, DWC::LoginCallback callback, void *param) {
     if (PreventVRModification())
         return false;
-    {
-        nw4r::ut::AutoInterruptLock lock;
-        ++loginGeneration;
-        ratingMultiplier = 1.0f;
-    }
     originalLoginCallback = callback;
-    return DWC_LoginAsync(name, reserved, FetchMultiplier, param);
+    return DWC_LoginAsync(name, reserved, OnRatingLogin, param);
 }
-kmCall(0x80658cdc, LoginWithMultiplier);
+kmCall(0x80658cdc, LoginWithRating);
 
 float ApplyRatingMultiplier(float change) {
     const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
