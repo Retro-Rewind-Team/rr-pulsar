@@ -21,7 +21,7 @@ public:
     void UpdateThunk();  // 807a38f0
     void Update();  // 807aec64
 
-    u8 unknown_0x1a4[0x1c8 - 0x1a4];
+    Vec3 unknown_0x1a4[3];  // 0x1a4 heading, floor heading and side, see ObjMiddle
     u32 mode;  // 0x1c8 battle 7, otherwise 9? not sure
     bool unknown_0x1CC;
     bool unknown_0x1CD;

@@ -119,12 +119,13 @@ static void ClearKartMomentum(Kart::Player &kart, Kart::PhysicsHolder &physicsHo
     physics.normalAcceleration = zero;
     physics.normalRotVec = zero;
     physics.engineSpeed = zero;
-    physics.speed1Adj = zero;
+    physics.speedFix = 0.0f;
+    physics.top2 = zero;
 
     physicsHolder.position = physics.position;
-    physicsHolder.unknown_0xcc[0] = zero;
-    physicsHolder.unknown_0xcc[1] = zero;
-    physicsHolder.unknown_0xcc[2] = zero;
+    physicsHolder.xAxis = zero;
+    physicsHolder.yAxis = zero;
+    physicsHolder.zAxis = zero;
     physicsHolder.speed = zero;
     physicsHolder.unknown_0xfc = 0.0f;
     ClearHitboxGroupMotion(physicsHolder.hitboxGroup);

@@ -43,7 +43,7 @@ public:
     // void RemoteDestroy();
     void UpdateCurDamageSpeed();  // 80567ce4
     void ApplySpinDamage(u32 spinType, u32 playerObjIdx);  // 80567d3c also plays the sound etc...
-    void ApplyKnockback(SpinType type, float displacementX, float displacementY, float displacementZ,
+    void ApplyKnockback(SpinType type, float horizontal, float kartVertical, float bikeVertical,
       float spinCount);  // 80568794 type: 0 = forwards, 1 = backwards, 2 = sideways; spinCount * 360 = spinOutRot
 
     // These DO NOT include the loss of control, they ONLY include movement + effects + sound + held/trailed items consequences
@@ -66,10 +66,10 @@ public:
 
     void UpdateSpinOutdamage();  // 80568204 Banana Goomba Fire Shock Zapper TC
     void UpdateKnockbackDamage();  // 80568aa8 Shell FIB Star Car
-    void UpdateBigKnockbackDamage();  // 80568d34 Chomp Bullet
-    void UpdateLaunchDamage();  // 805692b4
+    bool UpdateBigKnockbackDamage();  // 80568d34 Chomp Bullet, true when the damage is done
+    bool UpdateLaunchDamage();  // 805692b4 true when the damage is done
     void UpdatePOWDamage();  // 805683b8
-    void UpdateSquishDamage();  // 80569a1c thwomp mega squish respawn
+    bool UpdateSquishDamage();  // 80569a1c thwomp mega squish respawn, true when the damage is done
 
     void OnSpinOutDamageEnd(bool resetRot);  // 8056837c
     void OnShellFIBDamageEnd(bool resetRot);  // 805686dc
@@ -86,12 +86,18 @@ public:
     virtual void ApplyDrivingDirKnockback();  // 0x18 80569ae8
     virtual void ApplySidewaysKnockback();  // 0x1c 80569b94
 
-    float unknown_0x10[3];
+    Vec3 unknown_0x10;  // 0x10 knockback side, set by ApplyDrivingDirKnockback/ApplySidewaysKnockback
     DamageType currentDamage;  // 0x1c
     u8 unknown_0x20[8];
     float unknown_0x28;
     float totalDamageRot;  // 0x2c
-    u8 unknown_0x30[0x8c - 0x30];
+    Vec3 unknown_0x30;  // 0x30 hit depth, ApplyDrivingDirKnockback normalises it
+    u8 unknown_0x3c[0x48 - 0x3c];
+    Vec3 unknown_0x48;  // 0x48 hit translation, read by ApplySidewaysKnockback
+    u8 unknown_0x54[0x78 - 0x54];
+    s32 unknown_0x78;  // 0x78 UpdateBigKnockbackDamage bounces when this is 0
+    u8 unknown_0x7c[0x88 - 0x7c];
+    float unknown_0x88;  // 0x88 launch height, set to pos.y by ApplyLaunchDamage
     Ptmf_1A<Damage, void, u32> damageEffectApplier;  // 0x8c
     Ptmf_0A<Damage, bool> curDamageUpdater;  // 0x98 returns true when damage is done
     Ptmf_1A<Damage, void, bool> onCurDamageEndHandler;  // 0xa4 for example stuff like reset the rotation of the kart
@@ -103,7 +109,7 @@ public:
     u8 unknown_0xf4[4];
     bool isAffectedByCurrentPOW;  // 0xf8
     u8 padding[3];
-    u8 unknown_0xfc[4];
+    float unknown_0xfc;  // 0xfc launch start height, set to pos.y by ApplyLaunchDamage
 };  // Total size 0x100
 
 }  // namespace Kart

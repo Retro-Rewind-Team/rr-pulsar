@@ -5,6 +5,7 @@
 #include <MarioKartWii/UI/Text/Text.hpp>
 #include <MarioKartWii/File/BMG.hpp>
 #include <MarioKartWii/Input/InputManager.hpp>
+#include <MarioKartWii/3D/Camera/RaceCamera.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <UI/CtrlRaceBase/CustomCtrlRaceBase.hpp>
@@ -178,13 +179,13 @@ static void ReplayPauseOnUpdate(Pages::GhostReplayPause &page) {
 }
 kmWritePointer(0x808bdb58, ReplayPauseOnUpdate);
 
-kmRuntimeUse(0x805a9bec);
-static void ReplayCameraUpdate(void *camera, bool isPaused) {
-    void (*original)(void *, bool) = reinterpret_cast<void (*)(void *, bool)>(kmRuntimeAddr(0x805a9bec));
+// The virtual call goes through the camera's main vtable, so other camera hooks (gravity) still run.
+static void ReplayCameraUpdate(CameraLink *cameraLink, bool isPaused) {
+    RaceCamera *camera = static_cast<RaceCamera *>(cameraLink);
     const bool isReplay = IsWatchingGhostReplay();
-    original(camera, isPaused || (isReplay && replaySimulationTicks == 0));
+    camera->Update(isPaused || (isReplay && replaySimulationTicks == 0));
     if (isReplay && !isPaused && replaySimulationTicks > 1)
-        original(camera, false);
+        camera->Update(false);
 }
 kmWritePointer(0x808b6c80, ReplayCameraUpdate);
 

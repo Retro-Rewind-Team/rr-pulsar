@@ -28,6 +28,7 @@ struct Vec3 : EGG::Vector3f {
     static Vec3 ProjectVecOntoUnit(const Vec3 &vecToProj, const Vec3 &unitVector);  // 805aeb88
     static Vec3 RejectVecOntoUnit(const Vec3 &vecToProj, const Vec3 &unitVector);  // 805aebd0
     static void ProjectAndRejectVecOntoUnit(Vec3 &projDest, Vec3 &rejDest, const Vec3 &vecToProj, const Vec3 &unitVector);  // 805aec24
+    static Vec3 PerpInPlane(const Vec3 &vec, const Vec3 &planeNormal, bool normalise);  // 805ae9ec vec minus its projection onto planeNormal
 };
 
 struct Vec2 : EGG::Vector2f {

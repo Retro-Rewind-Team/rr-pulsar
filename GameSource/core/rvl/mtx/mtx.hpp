@@ -71,6 +71,8 @@ void PSVECCrossProduct(const Vec *sourceA, const Vec *sourceB, Vec *dest);  // 8
 void C_VecHalfAngle(const Vec *sourceA, const Vec *sourceB, Vec *dest);  // 8019ad08 vector halfway between 2 vectors
 float PSVECSquareDistance(const Vec *sourceA, const Vec *sourceB);  // 8019ade0 (x1 - x2)² + (y1 - y2)² + (z1 - z2)²
 
+void PSQUATMultiply(const Quaternion *a, const Quaternion *b, Quaternion *ab);  // 8019ae08 ab = a * b
+void PSQUATNormalize(const Quaternion *source, Quaternion *unit);  // 8019aea0
 void C_QUATMtx(Quaternion *dest, const Mtx source);  // 8019af48 mtx to quat
 void C_QUATLerp(const Quaternion *p, const Quaternion *q, Quaternion *r, float t);  // 8019b114 linear interpolation of two quat
 void C_QUATSlerp(const Quaternion *sourceA, const Quaternion *sourceB, Quaternion *dest, float value);  // 8019b178 spherical linear interpolation

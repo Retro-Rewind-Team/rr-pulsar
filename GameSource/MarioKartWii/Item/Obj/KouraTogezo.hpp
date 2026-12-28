@@ -61,10 +61,15 @@ public:
     u8 CalcTargetedPlayerId() const;  // 807ac1a8
     bool AcquireTarget(u8 playerId, u32 r5);  // 807b45b0 returns true if acquired, the shell stops following the route and goes for the player
     u8 GetTargetedPlayerId() const;  // 807ae8b0 already calculated
+    void UpdateAltitude(s32 update);  // 807acb24 drawn higher up depending on the distance to the owner and the target
+    void UpdateModelBasis(const Vec3 &dir, s32 smooth);  // 807ace1c
 
     u8 unknown_0x2dc[0x2ec - 0x2dc];
     u8 targetedPlayerId;  // 0x2ec
-    u8 unknown_0x2ed[0x330 - 0x2ed];
+    u8 unknown_0x2ed[0x30c - 0x2ed];
+    Vec3 unknown_0x30c;  // 0x30c model basis smoothing, previous
+    Vec3 unknown_0x318;  // 0x318 model basis smoothing, lateral
+    u8 unknown_0x324[0x330 - 0x324];
     ModelDirector *bombCore;  // 0x330
     u8 unknown_0x334[4];
 };

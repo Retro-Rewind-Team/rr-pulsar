@@ -115,7 +115,9 @@ public:
     void InitLinks(CKPTSection &section, u16 id);  // 80515624
     void InitType(u8 type);  // 80515a6c recursive
     void SetTypeRecursive(u8 type);  // 80515a6c
-    u32 CalcCompletion(const Vec3 &playerPosition, Vec3 &completion);  // 80510d7c fills completion
+    // 0 = inside one of the quads towards a next CKPT, 1 = outside all of them, 2 = between the
+    // side edges of at least one but before/after it (distanceRatio says which way)
+    u32 CalcCompletion(const Vec3 &playerPosition, float &distanceRatio);  // 80510d7c only reads pos.x and pos.z
     u32 CalcExactFinishTime(const Vec2 &playerPos, const Vec2 &prevPlayerPos);  // 80511ec8 returns ms
 
     CKPT *raw;
@@ -225,7 +227,7 @@ public:
 class CKPTSection : public Section<CKPT> {
 public:
     void Init();  // 80515244
-    void CalcTotalDistance();  // 80512370
+    float CalcTotalDistance();  // 80512370 mean distance over the next links, result goes in totalDistance
     void CalcDistanceFromCPRecursive(u16 cpIdx);  // 80512064
     u8 lastCKPTIdx;  // 0xc
     u8 padding;
@@ -319,7 +321,7 @@ public:
     */
     Holder<STGI> *GetSTGIHolder() const;  // 80518b78
 
-    s16 CalcNextCP(u8 playerId, const Vec3 &playerPosition, u32 curCP, float &completion, bool isOnline);  // 80511500 fills completion
+    s16 CalcNextCP(u8 playerId, const Vec3 &playerPosition, u32 curCP, float &completion, bool isRemote);  // 80511500 fills completion
     s16 CalcNextCPRecursive(u8 playerId, const Vec &playerPosition, u32 depth, bool r7, Holder<CKPT> *ckptSection, float &completion, u16 flags);  // 80511110
 
     void ResetCKPTScannedState() const;  // 80511e00

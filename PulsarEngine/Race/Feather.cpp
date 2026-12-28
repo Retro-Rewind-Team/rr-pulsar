@@ -5,6 +5,7 @@
 #include <MarioKartWii/Input/InputManager.hpp>
 #include <MarioKartWii/CourseMgr.hpp>
 #include <PulsarSystem.hpp>
+#include <Race/Gravity/Gravity.hpp>
 
 namespace Pulsar {
 namespace Race {
@@ -92,6 +93,8 @@ void ConditionalFastFallingWheels(float unk_float, Kart::WheelPhysicsHolder *whe
             }
         }
     }
+    // Point the wheel gravity along the kart's gravity, keeping the fast fall strength from above.
+    Gravity::RedirectWheelGravityVector(*wheelPhysicsHolder, gravityVector);
     wheelPhysicsHolder->Update(gravityVector, wheelMat, unk_float);
 }
 kmCall(0x805973b4, ConditionalFastFallingWheels);

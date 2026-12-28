@@ -27,24 +27,28 @@ public:
     Vec3 prevPosition;  // 0xC
     float addedXAngleRot;  // 0x18
     float addedYAngleRot;  // 0x1c mostly Y-axis only rotation when hitting a wall at high speed
-    u8 unknown_0x20[0xC];
+    float unknown_0x20;  // 0x20 height the camera gets locked to after an explosion
+    u8 unknown_0x24[0x2c - 0x24];
     Vec3 addedRot;  // 0x2c can be used set
     Vec3 position2;  // 0x38
     float unknown_0x44[2];
     float cameraDist;  // 0x4c dist in the direction of driving
-    float unknown_0x50[5];
+    Vec3 unknown_0x50;  // 0x50 direction
+    float unknown_0x5c[2];
     u16 unknown_0x64;
     u8 unknown_0x66[6];
     u32 unknown_0x6C;
     Vec3 unknown_0x70;
     u8 unknown_0x7c[4];
-    float unknown_0x80[5];
+    float unknown_0x80[2];
+    Vec3 unknown_0x88;  // 0x88 direction
     u16 unknown_0x94[3];
     u8 unknown_0x9A[2];  // mostly likely padding
     float unknown_0x9C;
     float verticalOffset;  // 0xa0
     float verticalOffset2;  // 0xa4 same effect as above
-    u8 unknown_0xa8[0x10];
+    u8 unknown_0xa8[0xac - 0xa8];
+    Vec3 unknown_0xac;  // 0xac position
     Vec3 unknown_0xB8;
     float unknown_0xC4;
     u8 unknown_0xc8[2];
