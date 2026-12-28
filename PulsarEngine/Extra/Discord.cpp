@@ -362,7 +362,9 @@ void DiscordRichPresence(Section *_this) {
         return;
     }
 
+#ifdef PROD
     Dolphin::LimitOnlineSpeed();
+#endif
     Invite::Update(_this->sectionId);
 
     if (_this->sectionId == prevSectionId && ((frameCount++ % 900) != 0)) {
