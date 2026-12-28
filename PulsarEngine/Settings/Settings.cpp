@@ -174,6 +174,7 @@ void Mgr::Init(const u16 *totalTrophyCount, const char *settingsPath, const char
     this->InitTrophyEntries(totalTrophyCount);
     this->LoadTrophiesFromFiles();
     this->MigrateLegacyTrophies();
+    Tag::LoadTimes();
     Tag::Refresh();
 
     if (io->OpenFile(this->filePath, FILE_MODE_WRITE) || io->CreateAndOpen(this->filePath, FILE_MODE_WRITE)) {
@@ -715,6 +716,7 @@ void Mgr::SaveGPResult(RKSYSRequester *requester, u32 r4, u32 r5, u32 r6, u32 r7
         }
         if (isNew) {
             gp.gpStatus[realCupId].gpCCStatus[cc] = newStatus;
+            Tag::Refresh();
             self->RequestSave();
         }
     } else if (isNew)

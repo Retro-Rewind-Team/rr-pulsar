@@ -24,9 +24,16 @@ namespace Pulsar_Pack_Creator
 
     public record TagDefinition
     {
-        public static readonly string[] Rules = { "Character races", "TT trophies", "VR", "Any custom races",
+        // Old race-only IDs decode to the same labels. Save using the later combined IDs.
+        public static readonly string[] Rules = { "Character races or battles", "TT trophies", "VR", "Any custom races",
             "Custom slot races", "Character wins", "Total races", "Total wins", "Podiums", "BR", "CT trophies", "Ranking Badge",
-            "Online track races", "Lose to player", "Beat staff ghost", "Vehicle races", "Vehicle wins" };
+            "Online track races", "Lose to player", "Beat staff ghost", "Vehicle races or battles", "Vehicle wins",
+            "Friend code", "Online races", "Offline races", "Item hits delivered", "Item hits received",
+            "Favorite character", "Set times on all tracks", "Beat all staff ghosts", "Beat a player",
+            "Character races or battles", "Vehicle races or battles", "Set a time on a track", "Total battles",
+            "Tricks", "Distance (km)", "Distance in first (km)", "Wii Wheel races or battles", "Favorite vehicle",
+            "Online race opponents beaten", "Online race opponents lost to", "Online battle opponents beaten",
+            "Online battle opponents lost to", "Grand Prix gold trophies", "Grand Prix star ranks" };
         public static readonly string[] Vehicles = {
             "Standard Kart S", "Standard Kart M", "Standard Kart L", "Booster Seat", "Classic Dragster", "Offroader",
             "Mini Beast", "Wild Wing", "Flame Flyer", "Cheep Charger", "Super Blooper", "Piranha Prowler",
@@ -53,11 +60,15 @@ namespace Pulsar_Pack_Creator
         public uint Threshold { get; set; } = 1;
 
         public int Vehicle { get; set; } = -1;
-        public bool UsesVehicle => Rule is "Vehicle races" or "Vehicle wins";
+        internal int RuleId => Array.LastIndexOf(Rules, Rule);
+        public bool UsesVehicle => Rule is "Vehicle wins" or "Vehicle races or battles" or "Favorite vehicle";
         public int TrackIndex { get; set; } = -1;
         public int Mode { get; set; }
         public string FriendCode { get; set; } = "";
-        public bool UsesTrack => Rule is "Online track races" or "Beat staff ghost";
+        public bool UsesTrack => Rule is "Online track races" or "Beat staff ghost" or "Set a time on a track";
+        public bool UsesFriendCode => Rule is "Lose to player" or "Beat a player" or "Friend code";
+        public bool UsesAmount => !UsesFriendCode && Rule is not ("Ranking Badge" or "Beat staff ghost" or "Set a time on a track"
+            or "Set times on all tracks" or "Beat all staff ghosts" or "Favorite vehicle" or "Favorite character");
 
         public bool TryGetFriendCode(out ulong code)
         {
@@ -87,9 +98,9 @@ namespace Pulsar_Pack_Creator
             writer.Write(Magic);
             writer.Write(tags.Length);
             foreach (var tag in tags) {
-                int rule = Array.IndexOf(Rules, tag.Rule);
+                int rule = tag.RuleId;
                 int character = Array.IndexOf(Characters, tag.Character);
-                uint required = tag.Threshold;
+                uint required = tag.UsesAmount ? tag.Threshold : 1;
                 byte slot = tag.Slot;
                 byte mode = 0;
                 if (tag.UsesTrack) {
@@ -103,7 +114,7 @@ namespace Pulsar_Pack_Creator
                         mode = (byte)tag.Mode;
                         required = 1;
                     }
-                } else if (tag.Rule == "Lose to player") {
+                } else if (tag.UsesFriendCode) {
                     if (!tag.TryGetFriendCode(out ulong code))
                         throw new InvalidDataException($"Enter a valid Mario Kart Wii friend code for {tag.Text}.");
                     required = (uint)code;
@@ -158,7 +169,7 @@ namespace Pulsar_Pack_Creator
                 if (tag.UsesTrack) {
                     tag.TrackIndex = (character << 8) | slot;
                     tag.Mode = mode;
-                } else if (tag.Rule == "Lose to player") {
+                } else if (tag.UsesFriendCode) {
                     ulong code = ((ulong)character << 32) | tag.Threshold;
                     tag.FriendCode = $"{code:0000-0000-0000}";
                     tag.Threshold = 1;
@@ -199,10 +210,10 @@ namespace Pulsar_Pack_Creator
             Vehicles.ItemsSource = TagDefinition.Vehicles;
             const string messages = "temp/PulsarBMG.txt";
             foreach (string line in PulsarRes.BMG.Split('\n').Concat(File.Exists(messages) ? File.ReadLines(messages) : Array.Empty<string>())) {
-                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x11833c8)
+                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x1183419)
                     requirements[id] = message;
             }
-            Rules.ItemsSource = TagDefinition.Rules;
+            Rules.ItemsSource = TagDefinition.Rules.Distinct().ToArray();
             Characters.ItemsSource = TagDefinition.Characters;
             Badges.ItemsSource = TagDefinition.Badges;
             Tags = new(tags.Select(t => t with { }));
@@ -285,22 +296,22 @@ namespace Pulsar_Pack_Creator
         {
             bool badge = tag.Rule == "Ranking Badge";
             bool custom = tag.Rule == "Custom slot races";
-            CharacterField.Visibility = custom || tag.Rule is "Character races" or "Character wins" ? Visibility.Visible : Visibility.Collapsed;
+            CharacterField.Visibility = custom || tag.Rule is "Character wins" or "Favorite character" or "Character races or battles" ? Visibility.Visible : Visibility.Collapsed;
             SlotField.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
             BadgeField.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
             bool ghost = tag.Rule == "Beat staff ghost";
-            bool loss = tag.Rule == "Lose to player";
             VehicleField.Visibility = tag.UsesVehicle ? Visibility.Visible : Visibility.Collapsed;
             TrackField.Visibility = tag.UsesTrack ? Visibility.Visible : Visibility.Collapsed;
             ModeField.Visibility = ghost ? Visibility.Visible : Visibility.Collapsed;
-            FriendField.Visibility = loss ? Visibility.Visible : Visibility.Collapsed;
-            AmountField.Visibility = badge || ghost || loss ? Visibility.Collapsed : Visibility.Visible;
+            FriendField.Visibility = tag.UsesFriendCode ? Visibility.Visible : Visibility.Collapsed;
+            AmountField.Visibility = tag.UsesAmount ? Visibility.Visible : Visibility.Collapsed;
             AmountLabel.Text = tag.Rule switch {
                 "VR" or "BR" => $"Required {tag.Rule}",
                 "TT trophies" or "CT trophies" => "Trophies required",
                 "Character wins" or "Total wins" or "Vehicle wins" => "Wins required",
                 "Podiums" => "Podiums required",
-                _ => "Races required"
+                "Distance (km)" or "Distance in first (km)" => "Kilometers required",
+                _ => "Required count"
             };
             Preview.Text = tag.Text;
             Hex.Text = tag.Color;
@@ -313,24 +324,38 @@ namespace Pulsar_Pack_Creator
                 Description.Text = "Select a vehicle.";
             else if (tag.UsesTrack && Tracks.SelectedIndex < 0)
                 Description.Text = "Select a track.";
-            else if (loss && !tag.TryGetFriendCode(out _))
+            else if (tag.UsesFriendCode && !tag.TryGetFriendCode(out _))
                 Description.Text = "Enter a valid Mario Kart Wii friend code.";
-            else if (!badge && !ghost && !loss && tag.Threshold == 0)
+            else if (tag.UsesAmount && tag.Threshold == 0)
                 Description.Text = "Enter a positive whole number.";
             else {
-                uint first = !badge && !loss && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
-                uint id = ghost ? 0x11833c0u + (uint)tag.Mode : first + (uint)Rules.SelectedIndex;
-                if (tag.UsesVehicle)
-                    id = (tag.Threshold == 1 ? 0x11833c7u : 0x11833c5u) + (tag.Rule == "Vehicle wins" ? 1u : 0u);
+                uint first = !badge && !tag.UsesFriendCode && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
+                uint id = ghost ? 0x11833c0u + (uint)tag.Mode : first + (uint)tag.RuleId;
+                int stat = tag.RuleId - Array.IndexOf(TagDefinition.Rules, "Friend code");
+                if (stat >= 0)
+                    id = 0x1183400u + (uint)stat;
+                else if (tag.Rule == "Vehicle wins")
+                    id = tag.Threshold == 1 ? 0x11833c8u : 0x11833c6u;
+                string target = tag.UsesTrack ? trackNames[tag.TrackIndex] : tag.UsesVehicle ? TagDefinition.Vehicles[tag.Vehicle]
+                    : badge ? tag.Badge : tag.Character;
                 if (!requirements.TryGetValue(id, out string message))
                     message = tag.Rule switch {
                         "Ranking Badge" => $"Hold the {tag.Badge} badge.",
-                        "Character races" or "Character wins" => $"{tag.Rule} ({tag.Character}): {tag.Threshold}",
+                        "Friend code" => $"Use friend code {tag.FriendCode}.",
+                        "Beat a player" => $"Finish ahead of {tag.FriendCode} online.",
+                        "Lose to player" => $"Finish behind {tag.FriendCode} online.",
+                        "Set times on all tracks" => "Set a time on every track in this pack.",
+                        "Beat all staff ghosts" => "Beat a staff ghost on every track in this pack.",
+                        "Set a time on a track" => $"Set a time on {target}.",
+                        "Beat staff ghost" => $"Beat a staff ghost on {target} ({TagDefinition.Modes[tag.Mode]}).",
+                        "Favorite character" or "Favorite vehicle" => $"{tag.Rule}: {target}",
+                        "Character wins" or "Character races or battles" => $"{tag.Rule} ({target}): {tag.Threshold}",
+                        _ when tag.UsesVehicle || tag.UsesTrack => $"{tag.Rule} ({target}): {tag.Threshold}",
                         "Custom slot races" => $"{tag.Character} (slot {tag.Slot}) races: {tag.Threshold}",
                         _ => $"{tag.Rule}: {tag.Threshold}"
                     };
-                string target = tag.UsesTrack ? trackNames[tag.TrackIndex] : tag.UsesVehicle ? TagDefinition.Vehicles[tag.Vehicle]
-                    : badge ? tag.Badge : tag.Character;
+                if (tag.Rule is "Set times on all tracks" or "Beat all staff ghosts")
+                    message = message.Replace("retro track", "track in this pack");
                 Description.Text = message
                     .Replace(@"\z{802,110000}", target)
                     .Replace(@"\z{a02,2000000000}", tag.FriendCode)

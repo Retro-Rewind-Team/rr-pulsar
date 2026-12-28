@@ -4,6 +4,7 @@
 #include <SlotExpansion/CupsConfig.hpp>
 #include <Race/CustomCharacters.hpp>
 #include <Settings/Settings.hpp>
+#include <Ghost/PULLeaderboard.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <core/nw4r/ut/Misc.hpp>
@@ -25,6 +26,7 @@ static u32 currentPid;
 static u32 selected;
 static UnlockQueue queues[4];
 static bool unlocked[RRTag::capacity];
+static bool *times;
 
 void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
     const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
@@ -40,11 +42,10 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
     }
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
-        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > VEHICLE_WINS || (tag.rule >= VEHICLE_RACES && tag.character > PHANTOM)
-          || (tag.rule <= RANKING_BADGE && tag.character > Driver::CHARACTER_COUNT)
-          || ((tag.rule == ONLINE_TRACK_RACES || tag.rule == STAFF_GHOST) && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4)
-          || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1)) || (tag.rule == LOSE_TO_PLAYER && tag.character > 127)
-          || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > GP_STARS || (tag.UsesVehicle() && tag.character > PHANTOM)
+          || ((tag.rule <= RANKING_BADGE || tag.rule == FAVORITE_CHARACTER || tag.rule == CHARACTER_EVENTS) && tag.character > Driver::CHARACTER_COUNT)
+          || (tag.UsesTrack() && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4) || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1))
+          || (tag.UsesFriendCode() && tag.character > 127) || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
           || (tag.rule == SLOT_RACES && (tag.character == Driver::CHARACTER_COUNT || !tag.slot || tag.slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)))
             Debug::FatalError(ConfigFile::error);
         for (u32 c = 0; c < 32 && tag.text[c]; ++c)
@@ -57,7 +58,13 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
                 Debug::FatalError("Too many online tags. Use up to 511 unique tags across RT, CT and BT.");
             Definition &loaded = tags[count++];
             loaded = tag;
-            if (tag.rule == ONLINE_TRACK_RACES || tag.rule == STAFF_GHOST) {
+            if (tag.rule == CHARACTER_RACES) {
+                loaded.rule = CHARACTER_EVENTS;
+            } else if (tag.rule == VEHICLE_RACES) {
+                loaded.rule = VEHICLE_EVENTS;
+            } else if (tag.rule == ALL_TIMES || tag.rule == ALL_GHOSTS) {
+                loaded.mode = firstTrack != 0;
+            } else if (tag.UsesTrack()) {
                 const u32 index = firstTrack + tag.TrackIndex();
                 loaded.character = index >> 8;
                 loaded.slot = index;
@@ -70,7 +77,55 @@ static bool HasRequiredBadge(const Definition &tag) {
     return tag.rule != RANKING_BADGE || Ranking::IsSpecialBadgeAvailable(tag.threshold);
 }
 
-static bool LostToPlayer(const RaceinfoPlayer &local, u64 friendCode) {
+void LoadTimes() {
+    const CupsConfig &cups = *CupsConfig::sInstance;
+    const u32 tracks = cups.GetRetroTrackCount() + cups.GetCTOnlyTrackCount();
+    for (u32 i = 0; i < count; ++i) {
+        const Definition &tag = tags[i];
+        if (tag.rule != TRACK_TIME && tag.rule != ALL_TIMES)
+            continue;
+        if (!times) {
+            times = new bool[tracks];
+            memset(times, 0, tracks);
+        }
+        const u32 first = tag.rule == TRACK_TIME ? tag.TrackIndex() : tag.mode ? cups.GetRetroTrackCount() : 0;
+        const u32 end = tag.rule == TRACK_TIME ? first + 1 : tag.mode ? tracks : cups.GetRetroTrackCount();
+        for (u32 j = first; j < end && j < tracks; ++j) {
+            if (times[j])
+                continue;
+            const PulsarId id = static_cast<PulsarId>(PULSARID_FIRSTCT + j);
+            for (u32 v = 0; v <= cups.GetTrack(id).variantCount; ++v) {
+                if (Ghosts::Leaderboard::HasTime(id, v)) {
+                    times[j] = true;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void RecordTime(u32 track) {
+    const u32 index = track - PULSARID_FIRSTCT;
+    const CupsConfig &cups = *CupsConfig::sInstance;
+    if (times && index < cups.GetRetroTrackCount() + cups.GetCTOnlyTrackCount() && !times[index]) {
+        times[index] = true;
+        Refresh();
+    }
+}
+
+static bool HasGhostWin(u32 index, u8 selectedMode) {
+    const Track &track = CupsConfig::sInstance->GetTrack(static_cast<PulsarId>(PULSARID_FIRSTCT + index));
+    for (u32 mode = 0; track.crc32 && mode < 4; ++mode) {
+        if (selectedMode && selectedMode != mode + 1)
+            continue;
+        for (u32 v = 0; v <= track.variantCount; ++v)
+            if (Settings::Mgr::Get().HasTrophy(track.crc32, static_cast<u8>(v), static_cast<TTMode>(mode)))
+                return true;
+    }
+    return false;
+}
+
+static bool MatchesPlayerResult(const RaceinfoPlayer &local, u64 friendCode, bool beat) {
     const RKNet::Controller *net = RKNet::Controller::sInstance;
     const RKNet::USERHandler *users = RKNet::USERHandler::sInstance;
     if (!net || !users)
@@ -86,12 +141,19 @@ static bool LostToPlayer(const RaceinfoPlayer &local, u64 friendCode) {
         if (race.players[i].playerType != PLAYER_REAL_ONLINE || FroomCPUs::IsCPU(i) || users->receivedPackets[aid].fc != friendCode)
             continue;
         const RaceinfoPlayer &other = *Raceinfo::sInstance->players[i];
-        return !(other.stateFlags & 0x10) && other.position && other.position < local.position && other.raceFinishTime->isActive && *other.raceFinishTime < *local.raceFinishTime;
+        if ((other.stateFlags & 0x10) || !other.position || !other.raceFinishTime->isActive)
+            return false;
+        const RaceinfoPlayer &first = beat ? local : other;
+        const RaceinfoPlayer &second = beat ? other : local;
+        return first.position < second.position && *first.raceFinishTime < *second.raceFinishTime;
     }
     return false;
 }
 
-static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, const RRTag::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr) {
+static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, const RRTag::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr, u32 raceCount = 0) {
+    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+    const CupsConfig &cups = *CupsConfig::sInstance;
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
     if (queue.pid != profile.pid) {
         queue.pid = profile.pid;
@@ -120,28 +182,97 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
                     if (online && progress && progress->id == PULSARID_FIRSTCT + tag.TrackIndex())
                         value = progress->races;
                     break;
-                case LOSE_TO_PLAYER:
-                    if (online && LostToPlayer(*online, tag.FriendCode()))
+                case LICENSE_CODE:
+                    if (tag.FriendCode() == DWC::CreateFriendKey(&license.dwcAccUserData))
                         value = tag.threshold;
                     break;
+                case BEAT_PLAYER:
+                case LOSE_TO_PLAYER:
+                    if (online && MatchesPlayerResult(*online, tag.FriendCode(), tag.rule == BEAT_PLAYER))
+                        value = tag.threshold;
+                    break;
+                case ONLINE_RACES:
+                case OFFLINE_RACES:
+                    if ((tag.rule == ONLINE_RACES) == (online != nullptr))
+                        value = raceCount;
+                    break;
                 case STAFF_GHOST:
+                    value = Settings::Mgr::IsCreated() && HasGhostWin(tag.TrackIndex(), tag.mode);
+                    break;
+                case TRACK_TIME:
+                    value = times && tag.TrackIndex() < cups.GetRetroTrackCount() + cups.GetCTOnlyTrackCount() && times[tag.TrackIndex()];
+                    break;
+                case ALL_TIMES:
+                case ALL_GHOSTS: {
+                    if (!Settings::Mgr::IsCreated())
+                        break;
+                    const u32 start = tag.mode ? cups.GetRetroTrackCount() : 0;
+                    const u32 total = tag.mode ? cups.GetCTOnlyTrackCount() : cups.GetRetroTrackCount();
+                    value = total != 0;
+                    for (u32 j = start; value && j < start + total; ++j) value = tag.rule == ALL_TIMES ? times && times[j] : HasGhostWin(j, 0);
+                    break;
+                }
+                case GP_GOLDS:
+                case GP_STARS:
                     if (Settings::Mgr::IsCreated()) {
-                        const Track &track = CupsConfig::sInstance->GetTrack(static_cast<PulsarId>(PULSARID_FIRSTCT + tag.TrackIndex()));
-                        for (u32 mode = 0; track.crc32 && mode < 4 && !value; ++mode) {
-                            if (tag.mode && tag.mode != mode + 1)
-                                continue;
-                            for (u32 variant = 0; variant <= track.variantCount && !value; ++variant)
-                                value = Settings::Mgr::Get().HasTrophy(track.crc32, static_cast<u8>(variant), static_cast<TTMode>(mode));
+                        const u32 cupCount = (cups.GetRetroTrackCount() + cups.GetCTOnlyTrackCount()) / 4;
+                        for (u32 cup = 0; cup < cupCount; ++cup) {
+                            for (u32 cc = 0; cc < 4; ++cc) {
+                                const u8 status = Settings::Mgr::GetGPStatus(cup, cc);
+                                if (status != 0xff && (tag.rule == GP_GOLDS ? Settings::Mgr::ComputeTrophyFromStatus(status) == 0 : Settings::Mgr::ComputeRankFromStatus(status) <= GPRANK_1STAR))
+                                    ++value;
+                            }
                         }
                     }
                     break;
-                case VEHICLE_RACES:
+                case FAVORITE_CHARACTER:
+                    value = license.racesOnCharacter[tag.character] && license.GetFavouriteCharacter() == tag.character;
+                    break;
+                case FAVORITE_VEHICLE:
+                    value = license.racesOnKart[tag.character] && license.GetFavouriteKart() == tag.character;
+                    break;
+                case HITS_DELIVERED:
+                    value = license.itemHitsDelivered;
+                    break;
+                case HITS_RECEIVED:
+                    value = license.itemHitsReceived;
+                    break;
+                case CHARACTER_EVENTS:
+                    value = license.racesOnCharacter[tag.character];
+                    break;
+                case VEHICLE_EVENTS:
+                    value = license.racesOnKart[tag.character];
+                    break;
+                case BATTLES:
+                    value = license.totalBattlePlayed;
+                    break;
+                case TRICKS:
+                    value = license.tricksPerformed;
+                    break;
+                case DISTANCE_KM:
+                    value = static_cast<u32>(license.GetDistanceTravelled());
+                    break;
+                case FIRST_DISTANCE_KM:
+                    value = static_cast<u32>(license.GetDistancetravelledwhilein1stplace());
+                    break;
+                case WHEEL_EVENTS:
+                    value = license.racesOnWheel + license.battlesOnWheel;
+                    break;
+                case RACE_OPPONENTS_BEATEN:
+                    value = license.GetWFCVSWins();
+                    break;
+                case RACE_OPPONENTS_LOST:
+                    value = license.GetWFCVSLosses();
+                    break;
+                case BATTLE_OPPONENTS_BEATEN:
+                    value = license.GetWFCBattleWins();
+                    break;
+                case BATTLE_OPPONENTS_LOST:
+                    value = license.GetWFCBattleLosses();
+                    break;
                 case VEHICLE_WINS:
                     if (!online && progress && progress->id == tag.character)
-                        value = tag.rule == VEHICLE_WINS ? progress->wins : progress->races;
-                    break;
-                case CHARACTER_RACES:
-                    value = profile.characterRaces[tag.character];
+                        value = progress->wins;
                     break;
                 case TROPHIES:
                     value = trophies;
@@ -279,14 +410,20 @@ void FinishRace(u8 playerId) {
     }
     RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+    u32 offline = 0;
+    if (mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE) {
+        const RRTag::RaceCount *record = RRTag::RecordRace(profile->pid, 0, RRTag::offlineId, false);
+        if (record)
+            offline = record->races;
+    }
     const RRTag::RaceCount *vehicle = nullptr;
     for (u32 i = 0; i < count; ++i) {
-        if ((tags[i].rule == VEHICLE_RACES || tags[i].rule == VEHICLE_WINS) && tags[i].character == player.kartId) {
+        if (tags[i].rule == VEHICLE_WINS && tags[i].character == player.kartId) {
             vehicle = RRTag::RecordRace(profile->pid, 0, player.kartId, info.position == 1);
             break;
         }
     }
-    Evaluate(*profile, license.vr.points, license.br.points, true, vehicle);
+    Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline);
 }
 
 void FinishOnlineRace() {
@@ -305,6 +442,8 @@ void FinishOnlineRace() {
         if (profile) {
             RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
             const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+            const RRTag::RaceCount *record = RRTag::RecordRace(profile->pid, 0, RRTag::onlineId, false);
+            const u32 online = record ? record->races : 0;
             const PulsarId track = CupsConfig::sInstance->GetWinning();
             const RRTag::RaceCount *progress = nullptr;
             for (u32 j = 0; j < count; ++j) {
@@ -313,7 +452,7 @@ void FinishOnlineRace() {
                     break;
                 }
             }
-            Evaluate(*profile, license.vr.points, license.br.points, false, progress, &info);
+            Evaluate(*profile, license.vr.points, license.br.points, false, progress, &info, online);
         }
         return;
     }

@@ -25,7 +25,31 @@ enum Rule {
     LOSE_TO_PLAYER,
     STAFF_GHOST,
     VEHICLE_RACES,
-    VEHICLE_WINS
+    VEHICLE_WINS,
+    LICENSE_CODE,
+    ONLINE_RACES,
+    OFFLINE_RACES,
+    HITS_DELIVERED,
+    HITS_RECEIVED,
+    FAVORITE_CHARACTER,
+    ALL_TIMES,
+    ALL_GHOSTS,
+    BEAT_PLAYER,
+    CHARACTER_EVENTS,
+    VEHICLE_EVENTS,
+    TRACK_TIME,
+    BATTLES,
+    TRICKS,
+    DISTANCE_KM,
+    FIRST_DISTANCE_KM,
+    WHEEL_EVENTS,
+    FAVORITE_VEHICLE,
+    RACE_OPPONENTS_BEATEN,
+    RACE_OPPONENTS_LOST,
+    BATTLE_OPPONENTS_BEATEN,
+    BATTLE_OPPONENTS_LOST,
+    GP_GOLDS,
+    GP_STARS
 };
 
 struct Definition {
@@ -37,6 +61,16 @@ struct Definition {
     u8 slot;
     u8 mode;
     wchar_t text[32];
+
+    bool UsesTrack() const {
+        return rule == ONLINE_TRACK_RACES || rule == STAFF_GHOST || rule == TRACK_TIME;
+    }
+    bool UsesVehicle() const {
+        return rule == VEHICLE_RACES || rule == VEHICLE_WINS || rule == FAVORITE_VEHICLE || rule == VEHICLE_EVENTS;
+    }
+    bool UsesFriendCode() const {
+        return rule == LICENSE_CODE || rule == BEAT_PLAYER || rule == LOSE_TO_PLAYER;
+    }
 
     // Track rules use the two character fields for a pack-relative track index.
     u32 TrackIndex() const {
@@ -71,6 +105,8 @@ extern u32 count;
 extern Definition *tags;
 void Load(const ConfigFile &config, u32 size, u32 firstTrack);
 void Refresh();
+void LoadTimes();
+void RecordTime(u32 track);
 const Definition *NextUnlock();
 void AcknowledgeUnlock(const Definition &tag);
 void FinishRace(u8 playerId);

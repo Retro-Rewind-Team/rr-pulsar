@@ -71,6 +71,25 @@ void Leaderboard::CreateFile(PulsarId id) {
     io->Close();
 };
 
+bool Leaderboard::HasTime(PulsarId id, u8 variant) {
+    char folder[IOS::ipcMaxPath];
+    char path[IOS::ipcMaxPath];
+    CupsConfig::sInstance->GetTrackGhostFolder(folder, id, variant);
+    snprintf(path, sizeof(path), filePathFormat, folder);
+    IO *io = IO::sInstance;
+    if (!io->OpenFile(path, FILE_MODE_READ))
+        return false;
+    alignas(32) static Leaderboard board;
+    const bool valid = io->Read(sizeof(board), &board) == sizeof(board) && board.magic == fileMagic && board.version == curVersion && board.crc32 == CupsConfig::sInstance->GetCRC32(id);
+    io->Close();
+    if (valid) {
+        for (u32 mode = 0; mode < 4; ++mode)
+            if (board.entries[mode][ENTRY_1ST].isActive)
+                return true;
+    }
+    return false;
+}
+
 void Leaderboard::SetTrack(PulsarId id) {
     if (CupsConfig::IsReg(id))
         return;

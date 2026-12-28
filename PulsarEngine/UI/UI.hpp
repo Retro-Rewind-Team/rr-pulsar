@@ -379,6 +379,8 @@ enum BMG {
     BMG_TAG_GHOST_MODE = 0x11833c0,
     BMG_TAG_VEHICLE = 0x11833c5,
     BMG_TAG_VEHICLE_SINGLE = 0x11833c7,
+    BMG_TAG_STATS = 0x1183400,
+    BMG_TAG_CT_TIMES = 0x1183418,
 
     // Time Trial Mode Selection (Normal, Practice)
     BMG_TT_NORMAL_BUTTON = 0x6970,

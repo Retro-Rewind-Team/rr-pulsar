@@ -69,6 +69,7 @@ public:
         return this->favGhost[mode];
     }
     static void CreateFile(PulsarId id);
+    static bool HasTime(PulsarId id, u8 variant);
     static const RKSYS::LicenseLdbEntry *GetEntry(u32 index);  // pointer as the game expects as such
     static int ExpertBMGDisplay(CourseId courseId);
 

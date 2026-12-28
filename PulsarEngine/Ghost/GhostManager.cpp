@@ -1,4 +1,5 @@
 #include <Ghost/GhostManager.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <Settings/Settings.hpp>
 #include <IO/IO.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -239,8 +240,10 @@ bool Mgr::SaveGhost(const RKSYS::LicenseLdbEntry &entry, u32 ldbPosition, bool i
             this->cb(buffer, IS_SAVING_GHOST, -1);
         }
         u32 crc32 = Mgr::GetRKGcrc32(this->rkg);
-        if (ldbPosition <= ENTRY_10TH)
+        if (ldbPosition <= ENTRY_10TH) {
             this->leaderboard.Update(ldbPosition, entry, crc32);
+            Tag::RecordTime(this->GetPulsarId());
+        }
         const System *system = System::sInstance;
         system->taskThread->Request(&Mgr::CreateAndSaveFiles, this, 0);
 

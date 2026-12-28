@@ -101,24 +101,30 @@ void TagUnlock::OnActivate() {
 u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *friendCode) {
     info.intToPass[0] = tag.threshold;
     info.intToPass[1] = tag.slot;
-    if (tag.rule == Tag::VEHICLE_RACES || tag.rule == Tag::VEHICLE_WINS) {
+    if (tag.rule == Tag::VEHICLE_WINS) {
         info.bmgToPass[0] = GetVehicleBMGId(static_cast<KartId>(tag.character));
-        return (tag.threshold == 1 ? BMG_TAG_VEHICLE_SINGLE : BMG_TAG_VEHICLE) + tag.rule - Tag::VEHICLE_RACES;
+        return (tag.threshold == 1 ? BMG_TAG_VEHICLE_SINGLE : BMG_TAG_VEHICLE) + 1;
     }
-    if (tag.rule == Tag::LOSE_TO_PLAYER) {
+    if (tag.UsesFriendCode()) {
         const u64 fc = tag.FriendCode();
         swprintf(friendCode, 16, L"%04d-%04d-%04d", static_cast<u32>(fc / 100000000), static_cast<u32>(fc / 10000 % 10000), static_cast<u32>(fc % 10000));
         info.strings[0] = friendCode;
-        return BMG_TAG_REQUIREMENT + tag.rule;
-    }
-    if (tag.rule == Tag::ONLINE_TRACK_RACES || tag.rule == Tag::STAFF_GHOST) {
+    } else if (tag.UsesVehicle()) {
+        info.bmgToPass[0] = GetVehicleBMGId(static_cast<KartId>(tag.character));
+    } else if (tag.UsesTrack()) {
         info.bmgToPass[0] = GetTrackBMGId(static_cast<PulsarId>(PULSARID_FIRSTCT + tag.TrackIndex()), true);
         if (tag.rule == Tag::STAFF_GHOST)
             return BMG_TAG_GHOST_MODE + tag.mode;
     } else if (tag.rule == Tag::RANKING_BADGE)
         info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
-    else if (tag.rule == Tag::CHARACTER_RACES || tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES)
+    else if (tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES || tag.rule == Tag::FAVORITE_CHARACTER || tag.rule == Tag::CHARACTER_EVENTS)
         info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag.character), true);
+    if ((tag.rule == Tag::ALL_TIMES || tag.rule == Tag::ALL_GHOSTS) && tag.mode)
+        return BMG_TAG_CT_TIMES + tag.rule - Tag::ALL_TIMES;
+    if (tag.rule >= Tag::LICENSE_CODE)
+        return BMG_TAG_STATS + tag.rule - Tag::LICENSE_CODE;
+    if (tag.rule == Tag::LOSE_TO_PLAYER)
+        return BMG_TAG_REQUIREMENT + tag.rule;
     return (tag.threshold == 1 ? BMG_TAG_REQUIREMENT_SINGLE : BMG_TAG_REQUIREMENT) + tag.rule;
 }
 
