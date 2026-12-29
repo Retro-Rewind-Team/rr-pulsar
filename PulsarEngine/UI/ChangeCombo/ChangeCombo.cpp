@@ -12,7 +12,7 @@
 #include <MarioKartWii/UI/Ctrl/CountDown.hpp>
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
-#include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <Driver/CustomCharacters.hpp>
 #include <GlobalFunction.hpp>
 
@@ -476,10 +476,7 @@ void ExpCharacterSelect::OnActivate() {
     if (miiCCharacter != CHARACTER_NONE)
         miiCButton.buttonId = miiCCharacter;
 
-    bool miiCUnlocked = Restrictions::IsOnlyMiiOutfitCEnabled();
-    RKSYS::Mgr *rksys = RKSYS::Mgr::sInstance;
-    if (!miiCUnlocked && rksys != nullptr)
-        miiCUnlocked = rksys->licenses[rksys->curLicenseId].vr.points >= 30000;
+    const bool miiCUnlocked = Restrictions::IsOnlyMiiOutfitCEnabled() || Tag::IsMiiOutfitCUnlocked();
 
     CtrlMenuCharacterSelect::ButtonDriver *defaultButton = nullptr;
     if (!Restrictions::IsCharacterRestrictionEnabled()) {

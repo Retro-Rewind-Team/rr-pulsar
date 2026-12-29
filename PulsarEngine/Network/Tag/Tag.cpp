@@ -29,6 +29,8 @@ static bool unlocked[RRTag::capacity];
 static bool *times;
 
 void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
+    if (!firstTrack)
+        OS::InitMutex(&mutex);
     const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
     const u32 end = config.header.offsets[SECTION_BMG];
     if (start >= end || end > size || end - start < 8)
@@ -36,10 +38,8 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
     const Section &section = *reinterpret_cast<const Section *>(reinterpret_cast<const u8 *>(&config) + start);
     if (section.magic != 'TAG1' || section.count > RRTag::capacity || end - start != 8 + section.count * sizeof(Definition))
         return;
-    if (tags == nullptr) {
-        OS::InitMutex(&mutex);
+    if (tags == nullptr)
         tags = new Definition[RRTag::capacity];
-    }
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
         if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > GP_STARS || (tag.UsesVehicle() && tag.character > PHANTOM)
@@ -159,6 +159,11 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
         queue.pid = profile.pid;
         queue.size = queue.saved = 0;
     }
+    if (profile.miiOutfitC == RRTag::MII_C_LOCKED && vr >= miiOutfitCVR) {
+        profile.miiOutfitC = RRTag::MII_C_PENDING;
+        changed = true;
+    }
+    queue.miiOutfitCPending = profile.miiOutfitC == RRTag::MII_C_PENDING;
     u32 trophies = 0;
     u32 ctTrophies = 0;
     if (Settings::Mgr::IsCreated()) {
@@ -335,34 +340,57 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
         queue.saved = queue.size;
 }
 
-const Definition *NextUnlock() {
-    const u32 pid = Ranking::GetCurrentLicensePID();
-    if (!pid || !count)
-        return nullptr;
+bool IsMiiOutfitCUnlocked() {
+    const RKSYS::Mgr *save = RKSYS::Mgr::sInstance;
+    if (save && save->curLicenseId >= 0 && save->curLicenseId < 4 && save->licenses[save->curLicenseId].vr.points >= miiOutfitCVR)
+        return true;
     nw4r::ut::AutoMutexLock lock(mutex);
-    UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
-    while (queue.pid == pid && queue.saved) {
-        const Definition &tag = tags[queue.indices[0]];
-        if (HasRequiredBadge(tag))
-            return &tag;
-        queue.Pop();
-    }
-    return nullptr;
+    const RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+    return profile && profile->miiOutfitC != RRTag::MII_C_LOCKED;
 }
 
-void AcknowledgeUnlock(const Definition &tag) {
+bool NextUnlock(const Definition *&tag) {
+    const u32 pid = Ranking::GetCurrentLicensePID();
+    if (!pid)
+        return false;
+    nw4r::ut::AutoMutexLock lock(mutex);
+    UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
+    if (queue.pid != pid)
+        return false;
+    tag = nullptr;
+    if (queue.miiOutfitCPending)
+        return true;
+    while (queue.saved) {
+        tag = &tags[queue.indices[0]];
+        if (HasRequiredBadge(*tag))
+            return true;
+        queue.Pop();
+    }
+    return false;
+}
+
+void AcknowledgeUnlock(const Definition *tag) {
     nw4r::ut::AutoMutexLock lock(mutex);
     const u32 pid = Ranking::GetCurrentLicensePID();
     if (!pid)
         return;
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
-    if (queue.pid == pid && queue.saved && &tags[queue.indices[0]] == &tag) {
+    if (queue.pid != pid)
+        return;
+    if (!tag && queue.miiOutfitCPending) {
+        RRTag::Profile *profile = RRTag::Load(pid);
+        if (profile) {
+            profile->miiOutfitC = RRTag::MII_C_ACKNOWLEDGED;
+            RRTag::Save();
+        }
+        queue.miiOutfitCPending = false;
+    } else if (queue.saved && &tags[queue.indices[0]] == tag) {
         queue.Pop();
     }
 }
 
 void CheckRatings(u32 pid, u32 vr, u32 br) {
-    if (!count || !pid || pid != Ranking::GetCurrentLicensePID())
+    if (!pid || pid != Ranking::GetCurrentLicensePID())
         return;
     nw4r::ut::AutoMutexLock lock(mutex);
     RRTag::Profile *profile = RRTag::Load(pid);
@@ -372,7 +400,7 @@ void CheckRatings(u32 pid, u32 vr, u32 br) {
 
 void Refresh() {
     const u32 pid = Ranking::GetCurrentLicensePID();
-    if (pid && count) {
+    if (pid) {
         RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
         const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
         CheckRatings(pid, license.vr.points, license.br.points);

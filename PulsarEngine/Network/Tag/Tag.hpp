@@ -88,11 +88,14 @@ struct Section {
     Definition tags[1];
 };
 
+const u32 miiOutfitCVR = 30000;
+
 struct UnlockQueue {
     u32 pid;
     u16 indices[RRTag::capacity];
     u16 size;
     u16 saved;
+    bool miiOutfitCPending;
 
     void Pop() {
         --saved;
@@ -107,8 +110,9 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack);
 void Refresh();
 void LoadTimes();
 void RecordTime(u32 track);
-const Definition *NextUnlock();
-void AcknowledgeUnlock(const Definition &tag);
+bool IsMiiOutfitCUnlocked();
+bool NextUnlock(const Definition *&tag);
+void AcknowledgeUnlock(const Definition *tag);
 void FinishRace(u8 playerId);
 void FinishOnlineRace();
 void CheckRatings(u32 pid, u32 vr, u32 br);

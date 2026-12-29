@@ -147,10 +147,9 @@ void ExpSection::CreatePulPages() {
         case SECTION_P2_WIFI_FROM_FROOM_RACE:  // 0x5c
         case SECTION_P2_WIFI_FROM_FIND_FRIEND:
             CreateAndInitPage(*this, RegionPage::id);
-            if (Tag::count) {
+            if (Tag::count)
                 CreateAndInitPage(*this, TagUI::id);
-                CreateAndInitPage(*this, TagUnlock::id);
-            }
+            CreateAndInitPage(*this, TagUnlock::id);
         case SECTION_SINGLE_P_FROM_MENU:  // 0x48
         case SECTION_SINGLE_P_TT_CHANGE_CHARA:  // 0x49
         case SECTION_SINGLE_P_TT_CHANGE_COURSE:  // 0x4a

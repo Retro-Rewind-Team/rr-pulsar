@@ -11,6 +11,12 @@ const u32 magic = 'RRTG';
 const u32 version = 1;
 const u32 capacity = 511;
 
+enum MiiOutfitCState {
+    MII_C_LOCKED,
+    MII_C_PENDING,
+    MII_C_ACKNOWLEDGED
+};
+
 struct Profile {
     u32 pid;
     u32 selected;
@@ -22,7 +28,7 @@ struct Profile {
     u32 characterWins[Driver::CHARACTER_COUNT + 1];
     u32 slotRaces[Driver::CHARACTER_COUNT][Driver::MAX_CUSTOM_CHARACTER_SLOTS];
     u32 unlocked[capacity];
-    u32 padding;
+    MiiOutfitCState miiOutfitC;
 };
 static_assert(sizeof(Profile) % 32 == 0, "RRTag record alignment");
 

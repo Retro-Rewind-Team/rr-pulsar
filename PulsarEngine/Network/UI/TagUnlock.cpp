@@ -22,16 +22,14 @@ bool TagUnlock::ShowPending(const Page &page) {
     }
     ExpSection &section = *ExpSection::GetSection();
     TagUnlock *unlock = section.GetPulPage<TagUnlock>();
-    if (!unlock)
-        return false;
-    unlock->tag = Tag::NextUnlock();
-    if (!unlock->tag)
+    if (!unlock || !Tag::NextUnlock(unlock->tag))
         return false;
     ExpSection::AddPageLayerAnimatedReturnTopLayer(section, id, 0);
     return true;
 }
 
 void TagUnlock::OnInit() {
+    Tag::Refresh();
     manipulator.Init(1, false);
     SetManipulatorManager(manipulator);
     onContinue.subject = this;
@@ -64,7 +62,6 @@ void TagUnlock::OnInit() {
         text->fontSizeY = text->fontSizeX * 1.2f;
         text->trans.y = 48.0f - 48.0f * i;
     }
-    heading.SetMessage(BMG_TAG_UNLOCKED);
 
     AddControl(5, prompt, 0);
     ControlLoader button(&prompt);
@@ -86,13 +83,29 @@ void TagUnlock::OnActivate() {
         portrait.SetMiiPane("chara_shadow", player, 0, 2);
     }
     PlaySound(SOUND_ID_UNLOCKED, -1);
+    Text::Info info;
+    lyt::TextBox *title = static_cast<lyt::TextBox *>(name.layout.GetPaneByName("text"));
+    if (!tag) {
+        title->fontSizeX = 29.0f;
+        title->color1[0] = title->color1[1] = ut::Color(255, 255, 255, 255);
+        wchar_t unlocked[] = L"Character Unlocked!";
+        wchar_t outfit[] = L"Mii Outfit C";
+        wchar_t milestone[] = L"You reached 30,000 VR!";
+        info.strings[0] = unlocked;
+        heading.SetMessage(BMG_TEXT, &info);
+        info.strings[0] = outfit;
+        name.SetMessage(BMG_TEXT, &info);
+        info.strings[0] = milestone;
+        requirement.SetMessage(BMG_TEXT, &info);
+        return;
+    }
+
+    heading.SetMessage(BMG_TAG_UNLOCKED);
     u32 length = 0;
     while (length < 32 && tag->text[length]) ++length;
-    lyt::TextBox *title = static_cast<lyt::TextBox *>(name.layout.GetPaneByName("text"));
     title->fontSizeX = length > 17 ? 490.0f / length : 29.0f;
     Tag::Show(name, "text", *tag);
 
-    Text::Info info;
     wchar_t friendCode[16];
     const u32 bmg = GetRequirement(*tag, info, friendCode);
     requirement.SetMessage(bmg, &info);
@@ -129,7 +142,7 @@ u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wcha
 }
 
 void TagUnlock::Continue(u32) {
-    Tag::AcknowledgeUnlock(*tag);
+    Tag::AcknowledgeUnlock(tag);
     EndStateAnimated(0, 0.0f);
 }
 
