@@ -605,9 +605,16 @@ bool ChooseShinyColors(u32 character, u32 slot, const void *menuModel, EGG::Heap
     return true;
 }
 
-static bool PrepareShinyColors(ShinyColors &colors, u32 character, u32 slot, EGG::Heap *heap) {
-    if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS || !ChooseShinyColors(character, slot, nullptr, heap))
-        return false;
+void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap) {
+    if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS)
+        return;
+    EGG::Heap *heap = loaderHeap != nullptr ? loaderHeap : System::sInstance->heap;
+    if (!ChooseShinyColors(character, slot, nullptr, heap)) {
+        if (loaderHeap != nullptr)
+            return;
+        ChooseShinyColors(character, slot, brres, heap);
+    }
+    ShinyColors &colors = loaderHeap != nullptr ? loaderColors : mainColors;
     const ShinySkin &skin = skins[character][slot];
     if (colors.skin != &skin) {
         const float angle = (skin.shift - 1) * (PI / 180.0f);
@@ -617,13 +624,6 @@ static bool PrepareShinyColors(ShinyColors &colors, u32 character, u32 slot, EGG
         colors.gold = skin.gold / 255.0f;
         memset(colors.cache, 0, sizeof(colors.cache));
     }
-    return true;
-}
-
-void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap) {
-    ShinyColors &colors = loaderHeap != nullptr ? loaderColors : mainColors;
-    if (!PrepareShinyColors(colors, character, slot, loaderHeap != nullptr ? loaderHeap : System::sInstance->heap))
-        return;
     nw4r::g3d::ResFile file;
     file.data = static_cast<nw4r::g3d::ResFileData *>(brres);
     const u32 count = file.GetResTexNumEntries();
