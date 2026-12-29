@@ -25,6 +25,7 @@ static u32 selected;
 static UnlockQueue queues[4];
 static bool unlocked[RRUnlock::capacity];
 static bool *times;
+static PendingRace pending;
 
 void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
     const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
@@ -146,7 +147,7 @@ static bool MatchesPlayerResult(const RaceinfoPlayer &local, u64 friendCode, boo
     return false;
 }
 
-static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, const RRUnlock::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr, u32 raceCount = 0) {
+static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, const RRUnlock::RaceCount *progress = nullptr, const bool *online = nullptr, u32 raceCount = 0) {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     const CupsConfig &cups = *CupsConfig::sInstance;
@@ -189,7 +190,7 @@ static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, c
                     break;
                 case BEAT_PLAYER:
                 case LOSE_TO_PLAYER:
-                    if (online && MatchesPlayerResult(*online, tag.FriendCode(), tag.rule == BEAT_PLAYER))
+                    if (online && online[i])
                         value = tag.threshold;
                     break;
                 case ONLINE_RACES:
@@ -414,40 +415,14 @@ void FinishRace(u8 playerId) {
     const RaceinfoPlayer &info = *Raceinfo::sInstance->players[playerId];
     if (player.playerType != PLAYER_REAL_LOCAL || player.hudSlotId != 0 || race.settings.gametype != GAMETYPE_DEFAULT || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
         return;
-    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
-    RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
-    if (!profile)
+    pending.pid = Ranking::GetCurrentLicensePID();
+    if (!pending.pid)
         return;
-    const u32 character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
-    const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::HOLO_SLOT_FLAG;
-    ++profile->races;
-    ++profile->characterRaces[character];
-    if (slot) {
-        ++profile->customRaces;
-        ++profile->slotRaces[character][slot - 1];
-    }
-    if (info.position <= 3)
-        ++profile->podiums;
-    if (info.position == 1) {
-        ++profile->wins;
-        ++profile->characterWins[character];
-    }
-    RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-    u32 offline = 0;
-    if (mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE) {
-        const RRUnlock::RaceCount *record = RRUnlock::RecordRace(profile->pid, 0, RRUnlock::offlineId, false);
-        if (record)
-            offline = record->races;
-    }
-    const RRUnlock::RaceCount *vehicle = nullptr;
-    for (u32 i = 0; i < count; ++i) {
-        if (tags[i].rule == VEHICLE_WINS && tags[i].character == player.kartId) {
-            vehicle = RRUnlock::RecordRace(profile->pid, 0, player.kartId, info.position == 1);
-            break;
-        }
-    }
-    Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline);
+    pending.character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
+    pending.slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::HOLO_SLOT_FLAG;
+    pending.kart = player.kartId;
+    pending.position = info.position;
+    pending.offline = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE;
 }
 
 void FinishOnlineRace() {
@@ -461,26 +436,80 @@ void FinishOnlineRace() {
         const RaceinfoPlayer &info = *Raceinfo::sInstance->players[i];
         if (!(info.stateFlags & 0x02) || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
             return;
-        nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
-        RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
-        if (profile) {
-            RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-            const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-            const RRUnlock::RaceCount *record = RRUnlock::RecordRace(profile->pid, 0, RRUnlock::onlineId, false);
-            const u32 online = record ? record->races : 0;
-            const PulsarId track = CupsConfig::sInstance->GetWinning();
-            const RRUnlock::RaceCount *progress = nullptr;
-            for (u32 j = 0; j < count; ++j) {
-                if (tags[j].rule == ONLINE_TRACK_RACES && PULSARID_FIRSTCT + tags[j].TrackIndex() == track) {
-                    progress = RRUnlock::RecordRace(profile->pid, CupsConfig::sInstance->GetCRC32(track), track, false);
-                    break;
-                }
+        pending.pid = Ranking::GetCurrentLicensePID();
+        if (!pending.pid)
+            return;
+        pending.onlineComplete = true;
+        const PulsarId track = CupsConfig::sInstance->GetWinning();
+        pending.track = PULSARID_NONE;
+        for (u32 j = 0; j < count; ++j) {
+            const Definition &tag = tags[j];
+            if (tag.rule == BEAT_PLAYER || tag.rule == LOSE_TO_PLAYER)
+                pending.matched[j] = MatchesPlayerResult(info, tag.FriendCode(), tag.rule == BEAT_PLAYER);
+            if (tag.rule == ONLINE_TRACK_RACES && PULSARID_FIRSTCT + tag.TrackIndex() == track) {
+                pending.track = track;
+                pending.crc32 = CupsConfig::sInstance->GetCRC32(track);
             }
-            Evaluate(*profile, license.vr.points, license.br.points, false, progress, &info, online);
         }
         return;
     }
 }
+
+static void SaveRaceProgress() {
+    if (!pending.pid)
+        return;
+    const u32 pid = pending.pid;
+    pending.pid = 0;
+    const u32 position = pending.position;
+    pending.position = 0;
+    const bool onlineComplete = pending.onlineComplete;
+    pending.onlineComplete = false;
+    if (pid != Ranking::GetCurrentLicensePID())
+        return;
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
+    RRUnlock::Profile *profile = RRUnlock::Load(pid);
+    if (!profile)
+        return;
+    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+    if (position) {
+        ++profile->races;
+        ++profile->characterRaces[pending.character];
+        if (pending.slot) {
+            ++profile->customRaces;
+            ++profile->slotRaces[pending.character][pending.slot - 1];
+        }
+        if (position <= 3)
+            ++profile->podiums;
+        if (position == 1) {
+            ++profile->wins;
+            ++profile->characterWins[pending.character];
+        }
+        u32 offline = 0;
+        if (pending.offline) {
+            const RRUnlock::RaceCount *record = RRUnlock::RecordRace(pid, 0, RRUnlock::offlineId, false);
+            if (record)
+                offline = record->races;
+        }
+        const RRUnlock::RaceCount *vehicle = nullptr;
+        for (u32 i = 0; i < count; ++i) {
+            if (tags[i].rule == VEHICLE_WINS && tags[i].character == pending.kart) {
+                vehicle = RRUnlock::RecordRace(pid, 0, pending.kart, position == 1);
+                break;
+            }
+        }
+        Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline);
+    }
+    if (onlineComplete) {
+        const RRUnlock::RaceCount *record = RRUnlock::RecordRace(pid, 0, RRUnlock::onlineId, false);
+        const u32 online = record ? record->races : 0;
+        const RRUnlock::RaceCount *progress = nullptr;
+        if (pending.track != PULSARID_NONE)
+            progress = RRUnlock::RecordRace(pid, pending.crc32, pending.track, false);
+        Evaluate(*profile, license.vr.points, license.br.points, false, progress, pending.matched, online);
+    }
+}
+static SectionLoadHook saveRaceProgress(SaveRaceProgress);
 
 bool IsUnlocked(u32 id) {
     if (!currentPid || currentPid != Ranking::GetCurrentLicensePID())

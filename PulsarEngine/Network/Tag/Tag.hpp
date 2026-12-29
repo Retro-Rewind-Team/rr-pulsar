@@ -90,6 +90,19 @@ struct Section {
 
 const u32 miiOutfitCVR = 30000;
 
+struct PendingRace {
+    u32 pid;
+    u32 character;
+    u32 slot;
+    u32 kart;
+    u32 position;
+    u32 track;
+    u32 crc32;
+    bool offline;
+    bool onlineComplete;
+    bool matched[RRUnlock::capacity];
+};
+
 struct UnlockQueue {
     u32 pid;
     u16 indices[RRUnlock::capacity];
