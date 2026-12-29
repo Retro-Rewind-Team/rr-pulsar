@@ -8,7 +8,6 @@
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <core/nw4r/ut/Misc.hpp>
-#include <core/rvl/OS/OSMutex.hpp>
 #include <UI/UI.hpp>
 #include <MarioKartWii/UI/Page/Other/Globe.hpp>
 #include <MarioKartWii/UI/Page/Other/GlobeSearch.hpp>
@@ -21,25 +20,22 @@ namespace Tag {
 
 u32 count;
 Definition *tags;
-static OS::Mutex mutex;
 static u32 currentPid;
 static u32 selected;
 static UnlockQueue queues[4];
-static bool unlocked[RRTag::capacity];
+static bool unlocked[RRUnlock::capacity];
 static bool *times;
 
 void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
-    if (!firstTrack)
-        OS::InitMutex(&mutex);
     const u32 start = (config.header.offsets[SECTION_CUPS] + config.GetSection<CupsHolder>().header.size + 3) & ~3u;
     const u32 end = config.header.offsets[SECTION_BMG];
     if (start >= end || end > size || end - start < 8)
         return;
     const Section &section = *reinterpret_cast<const Section *>(reinterpret_cast<const u8 *>(&config) + start);
-    if (section.magic != 'TAG1' || section.count > RRTag::capacity || end - start != 8 + section.count * sizeof(Definition))
+    if (section.magic != 'TAG1' || section.count > RRUnlock::capacity || end - start != 8 + section.count * sizeof(Definition))
         return;
     if (tags == nullptr)
-        tags = new Definition[RRTag::capacity];
+        tags = new Definition[RRUnlock::capacity];
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
         if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > GP_STARS || (tag.UsesVehicle() && tag.character > PHANTOM)
@@ -54,7 +50,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
         u32 j = 0;
         while (j < count && tags[j].id != tag.id) ++j;
         if (j == count) {
-            if (count == RRTag::capacity)
+            if (count == RRUnlock::capacity)
                 Debug::FatalError("Too many online tags. Use up to 511 unique tags across RT, CT and BT.");
             Definition &loaded = tags[count++];
             loaded = tag;
@@ -150,7 +146,7 @@ static bool MatchesPlayerResult(const RaceinfoPlayer &local, u64 friendCode, boo
     return false;
 }
 
-static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, const RRTag::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr, u32 raceCount = 0) {
+static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, const RRUnlock::RaceCount *progress = nullptr, const RaceinfoPlayer *online = nullptr, u32 raceCount = 0) {
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     const CupsConfig &cups = *CupsConfig::sInstance;
@@ -159,11 +155,11 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
         queue.pid = profile.pid;
         queue.size = queue.saved = 0;
     }
-    if (profile.miiOutfitC == RRTag::MII_C_LOCKED && vr >= miiOutfitCVR) {
-        profile.miiOutfitC = RRTag::MII_C_PENDING;
+    if (profile.miiOutfitC == RRUnlock::MII_C_LOCKED && vr >= miiOutfitCVR) {
+        profile.miiOutfitC = RRUnlock::MII_C_PENDING;
         changed = true;
     }
-    queue.miiOutfitCPending = profile.miiOutfitC == RRTag::MII_C_PENDING;
+    queue.miiOutfitCPending = profile.miiOutfitC == RRUnlock::MII_C_PENDING;
     u32 trophies = 0;
     u32 ctTrophies = 0;
     if (Settings::Mgr::IsCreated()) {
@@ -178,8 +174,8 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
             continue;
         }
         u32 slot = 0;
-        while (slot < RRTag::capacity && profile.unlocked[slot] && profile.unlocked[slot] != tag.id) ++slot;
-        unlocked[i] = slot < RRTag::capacity && profile.unlocked[slot] == tag.id;
+        while (slot < RRUnlock::capacity && profile.unlocked[slot] && profile.unlocked[slot] != tag.id) ++slot;
+        unlocked[i] = slot < RRUnlock::capacity && profile.unlocked[slot] == tag.id;
         if (!unlocked[i]) {
             u32 value = 0;
             switch (tag.rule) {
@@ -315,16 +311,16 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
             }
             if (value < tag.threshold)
                 continue;
-            if (slot == RRTag::capacity) {
+            if (slot == RRUnlock::capacity) {
                 // Reuse a retired ID only when the unlock history is full.
-                for (slot = 0; slot < RRTag::capacity; ++slot) {
+                for (slot = 0; slot < RRUnlock::capacity; ++slot) {
                     u32 j = 0;
                     while (j < count && profile.unlocked[slot] != tags[j].id) ++j;
                     if (j == count)
                         break;
                 }
             }
-            if (slot < RRTag::capacity) {
+            if (slot < RRUnlock::capacity) {
                 profile.unlocked[slot] = tag.id;
                 unlocked[i] = true;
                 queue.indices[queue.size++] = i;
@@ -336,7 +332,7 @@ static void Evaluate(RRTag::Profile &profile, u32 vr, u32 br, bool changed, cons
     }
     selected = equipped;
     currentPid = profile.pid;
-    if ((changed || queue.saved != queue.size) && RRTag::Save())
+    if ((changed || queue.saved != queue.size) && RRUnlock::Save())
         queue.saved = queue.size;
 }
 
@@ -344,16 +340,16 @@ bool IsMiiOutfitCUnlocked() {
     const RKSYS::Mgr *save = RKSYS::Mgr::sInstance;
     if (save && save->curLicenseId >= 0 && save->curLicenseId < 4 && save->licenses[save->curLicenseId].vr.points >= miiOutfitCVR)
         return true;
-    nw4r::ut::AutoMutexLock lock(mutex);
-    const RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
-    return profile && profile->miiOutfitC != RRTag::MII_C_LOCKED;
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
+    const RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
+    return profile && profile->miiOutfitC != RRUnlock::MII_C_LOCKED;
 }
 
 bool NextUnlock(const Definition *&tag) {
     const u32 pid = Ranking::GetCurrentLicensePID();
     if (!pid)
         return false;
-    nw4r::ut::AutoMutexLock lock(mutex);
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
     if (queue.pid != pid)
         return false;
@@ -370,7 +366,7 @@ bool NextUnlock(const Definition *&tag) {
 }
 
 void AcknowledgeUnlock(const Definition *tag) {
-    nw4r::ut::AutoMutexLock lock(mutex);
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
     const u32 pid = Ranking::GetCurrentLicensePID();
     if (!pid)
         return;
@@ -378,10 +374,10 @@ void AcknowledgeUnlock(const Definition *tag) {
     if (queue.pid != pid)
         return;
     if (!tag && queue.miiOutfitCPending) {
-        RRTag::Profile *profile = RRTag::Load(pid);
+        RRUnlock::Profile *profile = RRUnlock::Load(pid);
         if (profile) {
-            profile->miiOutfitC = RRTag::MII_C_ACKNOWLEDGED;
-            RRTag::Save();
+            profile->miiOutfitC = RRUnlock::MII_C_ACKNOWLEDGED;
+            RRUnlock::Save();
         }
         queue.miiOutfitCPending = false;
     } else if (queue.saved && &tags[queue.indices[0]] == tag) {
@@ -392,8 +388,8 @@ void AcknowledgeUnlock(const Definition *tag) {
 void CheckRatings(u32 pid, u32 vr, u32 br) {
     if (!pid || pid != Ranking::GetCurrentLicensePID())
         return;
-    nw4r::ut::AutoMutexLock lock(mutex);
-    RRTag::Profile *profile = RRTag::Load(pid);
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
+    RRUnlock::Profile *profile = RRUnlock::Load(pid);
     if (profile)
         Evaluate(*profile, vr, br, false);
 }
@@ -418,8 +414,8 @@ void FinishRace(u8 playerId) {
     const RaceinfoPlayer &info = *Raceinfo::sInstance->players[playerId];
     if (player.playerType != PLAYER_REAL_LOCAL || player.hudSlotId != 0 || race.settings.gametype != GAMETYPE_DEFAULT || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
         return;
-    nw4r::ut::AutoMutexLock lock(mutex);
-    RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
+    RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
     if (!profile)
         return;
     const u32 character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
@@ -440,14 +436,14 @@ void FinishRace(u8 playerId) {
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     u32 offline = 0;
     if (mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE) {
-        const RRTag::RaceCount *record = RRTag::RecordRace(profile->pid, 0, RRTag::offlineId, false);
+        const RRUnlock::RaceCount *record = RRUnlock::RecordRace(profile->pid, 0, RRUnlock::offlineId, false);
         if (record)
             offline = record->races;
     }
-    const RRTag::RaceCount *vehicle = nullptr;
+    const RRUnlock::RaceCount *vehicle = nullptr;
     for (u32 i = 0; i < count; ++i) {
         if (tags[i].rule == VEHICLE_WINS && tags[i].character == player.kartId) {
-            vehicle = RRTag::RecordRace(profile->pid, 0, player.kartId, info.position == 1);
+            vehicle = RRUnlock::RecordRace(profile->pid, 0, player.kartId, info.position == 1);
             break;
         }
     }
@@ -465,18 +461,18 @@ void FinishOnlineRace() {
         const RaceinfoPlayer &info = *Raceinfo::sInstance->players[i];
         if (!(info.stateFlags & 0x02) || (info.stateFlags & 0x10) || !info.raceFinishTime->isActive || !info.position)
             return;
-        nw4r::ut::AutoMutexLock lock(mutex);
-        RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+        nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
+        RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
         if (profile) {
             RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
             const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-            const RRTag::RaceCount *record = RRTag::RecordRace(profile->pid, 0, RRTag::onlineId, false);
+            const RRUnlock::RaceCount *record = RRUnlock::RecordRace(profile->pid, 0, RRUnlock::onlineId, false);
             const u32 online = record ? record->races : 0;
             const PulsarId track = CupsConfig::sInstance->GetWinning();
-            const RRTag::RaceCount *progress = nullptr;
+            const RRUnlock::RaceCount *progress = nullptr;
             for (u32 j = 0; j < count; ++j) {
                 if (tags[j].rule == ONLINE_TRACK_RACES && PULSARID_FIRSTCT + tags[j].TrackIndex() == track) {
-                    progress = RRTag::RecordRace(profile->pid, CupsConfig::sInstance->GetCRC32(track), track, false);
+                    progress = RRUnlock::RecordRace(profile->pid, CupsConfig::sInstance->GetCRC32(track), track, false);
                     break;
                 }
             }
@@ -496,13 +492,13 @@ bool IsUnlocked(u32 id) {
 }
 
 void Select(u32 id) {
-    nw4r::ut::AutoMutexLock lock(mutex);
+    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
     if (id && !IsUnlocked(id))
         return;
-    RRTag::Profile *profile = RRTag::Load(Ranking::GetCurrentLicensePID());
+    RRUnlock::Profile *profile = RRUnlock::Load(Ranking::GetCurrentLicensePID());
     if (profile && profile->selected != id) {
         profile->selected = selected = id;
-        RRTag::Save();
+        RRUnlock::Save();
     }
 }
 
@@ -527,7 +523,7 @@ u16 SendTag() {
 }
 
 const Definition *ReceiveTag(u16 code) {
-    const u32 index = (code & RRTag::capacity) - 1;
+    const u32 index = (code & RRUnlock::capacity) - 1;
     if (index < count && code == GetCode(index))
         return &tags[index];
     return nullptr;

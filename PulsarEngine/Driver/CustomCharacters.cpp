@@ -1,7 +1,7 @@
 #include <Driver/CustomCharacters.hpp>
 #include <Driver/HoloCharacters.hpp>
 #include <IO/Patches.hpp>
-#include <IO/RRCharacter.hpp>
+#include <IO/RRUnlock.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <Settings/Settings.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
@@ -466,7 +466,7 @@ static void PageAfterControlUpdate(Page *page) {
 
         const u32 selected = selectedSlots[player][character];
         u32 slot = selected & ~HOLO_SLOT_FLAG;
-        if (direction > 0 && slot == selected && RRCharacter::IsHoloUnlocked(character, slot)) {
+        if (direction > 0 && slot == selected && RRUnlock::IsHoloUnlocked(character, slot)) {
             slot |= HOLO_SLOT_FLAG;
         } else if (direction > 0 || slot == selected) {
             for (u32 tries = 0; tries <= MAX_CUSTOM_CHARACTER_SLOTS; ++tries) {
@@ -477,7 +477,7 @@ static void PageAfterControlUpdate(Page *page) {
                 if (characterTables[character][slot])
                     break;
             }
-            if (direction < 0 && RRCharacter::IsHoloUnlocked(character, slot))
+            if (direction < 0 && RRUnlock::IsHoloUnlocked(character, slot))
                 slot |= HOLO_SLOT_FLAG;
         }
         if (slot == selectedSlots[player][character])

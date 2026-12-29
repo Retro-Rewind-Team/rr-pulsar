@@ -20,7 +20,7 @@ private:
     void Focus(u32 index) override;
     void SetPreviewMessage() override;
     CtrlMenuInstructionText description;
-    const Tag::Definition *choices[RRTag::capacity + 1];
+    const Tag::Definition *choices[RRUnlock::capacity + 1];
     u32 choiceCount;
     u32 focused;
 };

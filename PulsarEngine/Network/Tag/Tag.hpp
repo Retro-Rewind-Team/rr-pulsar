@@ -1,7 +1,7 @@
 #ifndef _PULSAR_TAG_
 #define _PULSAR_TAG_
 
-#include <IO/RRTag.hpp>
+#include <IO/RRUnlock.hpp>
 
 class LayoutUIControl;
 namespace Pulsar {
@@ -92,7 +92,7 @@ const u32 miiOutfitCVR = 30000;
 
 struct UnlockQueue {
     u32 pid;
-    u16 indices[RRTag::capacity];
+    u16 indices[RRUnlock::capacity];
     u16 size;
     u16 saved;
     bool miiOutfitCPending;

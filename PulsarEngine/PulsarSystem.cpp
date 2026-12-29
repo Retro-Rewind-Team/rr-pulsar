@@ -22,7 +22,7 @@
 #include <Dolphin/DolphinIOS.hpp>
 #include <Network/PacketExpansion.hpp>
 #include <IO/RRFriend.hpp>
-#include <IO/RRCharacter.hpp>
+#include <IO/RRUnlock.hpp>
 #include <IO/RRRating.hpp>
 #include <Network/Tag/Tag.hpp>
 #include <hooks.hpp>
@@ -249,8 +249,7 @@ void System::InitIO(IOType type) const {
     snprintf(ghostPath, IOS::ipcMaxPath, "%s%s", modFolder, "/Ghosts");
     io->CreateFolder(ghostPath);
     RRFriend::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
-    RRTag::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
-    RRCharacter::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
+    RRUnlock::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
     RRRating::Init(*IO::CreateInstance(type, this->heap, this->taskThread));
 }
 #pragma suppress_warnings reset

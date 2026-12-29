@@ -1,6 +1,6 @@
 #include <Driver/HoloCharacters.hpp>
 #include <IO/Patches.hpp>
-#include <IO/RRCharacter.hpp>
+#include <IO/RRUnlock.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <PulsarSystem.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
@@ -627,12 +627,12 @@ void RollHolo(u32 hud, u32 character) {
     if (hud >= 4 || character >= CHARACTER_COUNT || Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
         return;
     const u32 slot = selectedSlots[hud][character];
-    if (slot == 0 || (slot & HOLO_SLOT_FLAG) != 0 || RRCharacter::IsHoloUnlocked(character, slot))
+    if (slot == 0 || (slot & HOLO_SLOT_FLAG) != 0 || RRUnlock::IsHoloUnlocked(character, slot))
         return;
     Random random;
     if (random.NextLimited(HOLO_ODDS) != 0)
         return;
-    RRCharacter::UnlockHolo(character, slot);
+    RRUnlock::UnlockHolo(character, slot);
     selectedSlots[hud][character] = slot | HOLO_SLOT_FLAG;
     Audio::RSARPlayer::PlaySoundById(SOUND_ID_UNLOCKED, 0, 0);
 }
