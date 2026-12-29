@@ -275,7 +275,7 @@ static bool IsSilentSlot(CharacterId character, u32 slot) {
     return IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) >= 0;
 }
 
-static void ResetVoiceAssignments() {
+void ResetVoiceAssignments() {
     for (u32 playerId = 0; playerId < 12; ++playerId) {
         sPlayerVoiceAliases[playerId] = -1;
         sPlayerVoiceSources[playerId] = -1;

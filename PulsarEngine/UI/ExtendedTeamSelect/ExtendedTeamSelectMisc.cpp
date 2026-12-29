@@ -22,6 +22,7 @@
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
 #include <Race/CustomCharacters.hpp>
+#include <Race/CustomCharacterVoice.hpp>
 #include <Gamemodes/KO/KOMgr.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <UI/UI.hpp>
@@ -56,8 +57,10 @@ void Racedata_InitRace(Racedata *racedata) {
         ExtendedTeamManager::sInstance->ConfigureOfflineTeams();
         racedata->racesScenario.settings.modeFlags &= ~ExtendedTeamManager::TEAM_MODE_FLAG;
     }
-    if (returnAddress == kmRuntimeAddr(0x80553c94))
+    if (returnAddress == kmRuntimeAddr(0x80553c94)) {
         Race::RandomizeCPUCharacterTables(racedata->racesScenario);
+        Race::ResetVoiceAssignments();
+    }
     // KO spectators already imported slots through SELECT
     const System *system = System::sInstance;
     const bool isKOSpectator = system->IsContext(PULSAR_MODE_KO) && system->koMgr->isSpectating;
