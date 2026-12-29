@@ -632,7 +632,7 @@ void RollHolo(u32 hud, u32 character) {
     const u32 slot = selectedSlots[hud][character];
     if (slot == 0 || (slot & HOLO_SLOT_FLAG) != 0 || RRUnlock::IsHoloUnlocked(character, slot))
         return;
-    Random random;
+    static Random random;
     if (random.NextLimited(HOLO_ODDS) != 0)
         return;
     RRUnlock::UnlockHolo(character, slot);

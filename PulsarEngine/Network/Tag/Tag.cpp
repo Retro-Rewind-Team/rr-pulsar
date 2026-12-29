@@ -419,7 +419,7 @@ void FinishRace(u8 playerId) {
     if (!profile)
         return;
     const u32 character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
-    const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId);
+    const u32 slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::HOLO_SLOT_FLAG;
     ++profile->races;
     ++profile->characterRaces[character];
     if (slot) {
