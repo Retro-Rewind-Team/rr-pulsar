@@ -17,9 +17,12 @@ public:
     void OnActivate() override;
     void OnDeactivate() override;
     void BeforeControlUpdate() override;
-    static void Open(Pages::Menu &source, PushButton &button);
-    static bool IsOpen();
-    static bool CreatePages(ExpSection &section);
+    PageId GetNextPage() const override;
+    static RegionPage *active;
+    ~RegionPage() override {
+        if (active == this)
+            active = nullptr;
+    }
     void ComposeGlobe();
 
 protected:
@@ -28,10 +31,10 @@ protected:
     virtual void SetRow(PushButton &button, u32 index);
     virtual void Choose(u32 index);
     virtual void Focus(u32 index);
-    virtual void Leave();
+    void Leave();
     virtual void SetPreviewMessage();
     void RefreshRows();
-    virtual void Preview();
+    void Preview();
     void UpdateMiiNameAndFlag();
     void OpenSubregions(u8 country);
     void SaveAndExit(u8 country, u8 subregion);
@@ -64,6 +67,11 @@ protected:
     bool miiDisplayed;
     bool ready;
     bool leaving;
+    u32 previousZoom;
+    float previousLatitude;
+    float previousLongitude;
+    Mii previousMii;
+    bool hadMii;
 };
 }  // namespace UI
 }  // namespace Pulsar

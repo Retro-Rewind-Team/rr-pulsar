@@ -1,4 +1,4 @@
-#include <Network/UI/TagUI.hpp>
+#include <Settings/UI/RegionPage.hpp>
 #include <MarioKartWii/UI/Page/Other/Globe.hpp>
 #include <MarioKartWii/3D/GlobeMgr.hpp>
 #include <PulsarSystem.hpp>
@@ -114,7 +114,7 @@ void ExpFroom::AfterControlUpdate() {
         waiting->messageWindow.isHidden = hidden;
         mgr->busySymbol.isHidden = hidden;
         GlobeMgr *globeMgr = GlobeMgr::sInstance;
-        if (!TagUI::active && globeMgr->earthmodel->isMiiShown) {
+        if (!RegionPage::active && globeMgr->earthmodel->isMiiShown) {
             globeMgr->earthmodel->isMiiShown = false;
             globeMgr->ResetGlobeMii();
         }

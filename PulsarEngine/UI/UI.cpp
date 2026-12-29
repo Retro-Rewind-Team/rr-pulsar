@@ -61,8 +61,6 @@ kmCall(0x8063504c, CreateSection);
 kmWrite32(0x80635058, 0x60000000);
 
 void ExpSection::CreatePages(ExpSection &self, SectionId id) {
-    if (RegionPage::CreatePages(self))
-        return;
     const System *system = System::sInstance;
     if (!self.hasAutoVote)
         self.CreateSectionPages(id);
@@ -148,6 +146,7 @@ void ExpSection::CreatePulPages() {
         case SECTION_P2_WIFI:  // 0x5b
         case SECTION_P2_WIFI_FROM_FROOM_RACE:  // 0x5c
         case SECTION_P2_WIFI_FROM_FIND_FRIEND:
+            CreateAndInitPage(*this, RegionPage::id);
             if (Tag::count) {
                 CreateAndInitPage(*this, TagUI::id);
                 CreateAndInitPage(*this, TagUnlock::id);

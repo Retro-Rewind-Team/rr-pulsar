@@ -50,6 +50,7 @@ private:
     Settings::SettingsContext context;
     bool badgeSelectMode;
     u8 tagButton;
+    u8 regionButton;
 };
 
 }  // namespace UI

@@ -1,6 +1,4 @@
 #include <Settings/UI/RegionPage.hpp>
-#include <Network/UI/TagUI.hpp>
-#include <Settings/UI/SettingsPageSelect.hpp>
 #include <Settings/Region.hpp>
 #include <Settings/Settings.hpp>
 #include <MarioKartWii/3D/GlobeMgr.hpp>
@@ -12,47 +10,7 @@ namespace UI {
 static_assert(sizeof(GlobeMgr) == 0x40, "GlobeMgr ABI changed");
 static_assert(sizeof(EarthModel) == 0x110, "EarthModel ABI changed");
 static_assert(sizeof(GlobeMii) == 0x1a8, "GlobeMii ABI changed");
-static bool regionScene = false;
-static bool returnToSettings = false;
-static SectionId returnSection = SECTION_SINGLE_P_FROM_MENU;
-static Settings::SettingsContext returnContext = Settings::SETTINGS_CONTEXT_OFFLINE;
-
-bool RegionPage::IsOpen() {
-    const SectionMgr *manager = SectionMgr::sInstance;
-    return regionScene && manager != nullptr && manager->curSection != nullptr && manager->curSection->sectionId == SECTION_P1_WIFI;
-}
-
-void RegionPage::Open(Pages::Menu &source, PushButton &button) {
-    returnSection = SectionMgr::sInstance->curSection->sectionId;
-    regionScene = true;
-    source.ChangeSectionById(SECTION_P1_WIFI, button);
-}
-
-bool RegionPage::CreatePages(ExpSection &section) {
-    if (!regionScene || section.sectionId != SECTION_P1_WIFI)
-        return false;
-    ExpSection::CreateAndInitPage(section, id);
-    return true;
-}
-
-static void AddInitialLayers(ExpSection &section, SectionId sectionId) {
-    if (RegionPage::IsOpen()) {
-        ExpSection::AddPageLayer(section, RegionPage::id);
-        return;
-    }
-    section.AddInitialLayers(sectionId);
-    if (returnToSettings && sectionId == returnSection) {
-        returnToSettings = false;
-        SettingsPageSelect *settings = section.GetPulPage<SettingsPageSelect>();
-        if (settings != nullptr) {
-            const PageId previous = sectionId == SECTION_OPTIONS ? PAGE_OPTIONS : sectionId == SECTION_LOCAL_MULTIPLAYER ? PAGE_MULTIPLAYER_MENU : PAGE_SINGLE_PLAYER_MENU;
-            settings->SetContext(returnContext, previous);
-            section.RemoveTopLayerPage();
-            ExpSection::AddPageLayer(section, SettingsPageSelect::id);
-        }
-    }
-}
-kmCall(0x8062213c, AddInitialLayers);
+RegionPage *RegionPage::active;
 
 RegionPage::RegionPage() : firstRow(0), frames(0), previewCountry(0), previewSubregion(0), subregionPage(false), miiDisplayed(false), ready(false), leaving(false) {
     onPrevious.subject = this;
@@ -126,6 +84,7 @@ void RegionPage::InitRows(u32 titleBmg) {
 }
 
 void RegionPage::OnActivate() {
+    active = this;
     leaving = false;
     ready = false;
     miiDisplayed = false;
@@ -145,6 +104,14 @@ u32 RegionPage::InitialChoice() {
 }
 
 void RegionPage::OnDeactivate() {
+    active = nullptr;
+    GlobeMgr *globe = GlobeMgr::sInstance;
+    if (ready && globe && globe->earthmodel) {
+        globe->ResetGlobeMii();
+        if (hadMii)
+            globe->SetMii(previousMii);
+        globe->SetPosition(previousZoom, previousLatitude, previousLongitude);
+    }
     ready = false;
     miiDisplayed = false;
 }
@@ -375,9 +342,11 @@ void RegionPage::OnBack(u32) {
 
 void RegionPage::Leave() {
     leaving = true;
-    regionScene = false;
-    returnToSettings = true;
-    ChangeSectionBySceneChange(returnSection, 0, 0.0f);
+    EndStateAnimated(1, 0.0f);
+}
+
+PageId RegionPage::GetNextPage() const {
+    return static_cast<PageId>(PULPAGE_SETTINGSPAGESELECT);
 }
 
 void RegionPage::BeforeControlUpdate() {
@@ -390,6 +359,12 @@ void RegionPage::ComposeGlobe() {
         return;
 
     if (!ready && frames > 2) {
+        previousZoom = globe->zoomState;
+        previousLatitude = globe->earthmodel->latitudeOffset + 30.0f;
+        previousLongitude = globe->earthmodel->longitude;
+        hadMii = globe->globeMii->mii.isLoaded;
+        if (hadMii)
+            previousMii = globe->globeMii->mii;
         ready = true;
         Preview();
     }
@@ -405,13 +380,8 @@ void RegionPage::ComposeGlobe() {
 
 static void UpdateGlobe(GlobeMgr &globe) {
     globe.Update();
-    if (TagUI::active) {
-        TagUI::active->ComposeGlobe();
-    } else if (RegionPage::IsOpen()) {
-        RegionPage *page = ExpSection::GetSection()->GetPulPage<RegionPage>();
-        if (page != nullptr)
-            page->ComposeGlobe();
-    }
+    if (RegionPage::active)
+        RegionPage::active->ComposeGlobe();
 }
 kmCall(0x80553b3c, UpdateGlobe);
 

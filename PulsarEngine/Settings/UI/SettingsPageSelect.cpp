@@ -101,14 +101,16 @@ void SettingsPageSelect::OnActivate() {
 
     const Settings::SettingsContextDef &contextDef = Settings::Params::GetContextDef(context);
     const bool showBadge = CanSelectRankingBadge(context);
-    tagButton = settingsButtonCount;
-    const SectionId sectionId = SectionMgr::sInstance->curSection->sectionId;
+    const bool online = context == Settings::SETTINGS_CONTEXT_ONLINE;
+    const bool showTag = online && ExpSection::GetSection()->GetPulPage<TagUI>();
+    tagButton = showTag ? contextDef.pageCount + showBadge : settingsButtonCount;
+    regionButton = online && prevPageId == PAGE_WFC_MAIN ? contextDef.pageCount + showBadge + showTag : settingsButtonCount;
     for (u32 i = 0; i < settingsButtonCount; ++i) {
         PushButton &button = pageButtons[i];
         const bool isPage = i < contextDef.pageCount;
         const bool isBadge = showBadge && i == contextDef.pageCount;
-        const bool isRegion = context == Settings::SETTINGS_CONTEXT_OFFLINE && i == contextDef.pageCount && sectionId >= SECTION_SINGLE_P_FROM_MENU && sectionId <= SECTION_SINGLE_P_LIST_RACE_GHOST;
-        const bool isTag = context == Settings::SETTINGS_CONTEXT_ONLINE && i == contextDef.pageCount + showBadge && ExpSection::GetSection()->GetPulPage<TagUI>();
+        const bool isTag = i == tagButton;
+        const bool isRegion = i == regionButton;
         const bool hidden = !isPage && !isBadge && !isRegion && !isTag;
         button.isHidden = hidden;
         button.manipulator.inaccessible = hidden;
@@ -118,10 +120,8 @@ void SettingsPageSelect::OnActivate() {
             button.SetMessage(BMG_RANKING_BUTTON);
         else if (isRegion)
             button.SetMessage(BMG_REGION_BUTTON);
-        else if (isTag) {
-            tagButton = i;
+        else if (isTag)
             button.SetMessage(BMG_TAG_BUTTON);
-        }
     }
     if (contextDef.pageCount > 0)
         pageButtons[0].Select(0);
@@ -163,16 +163,12 @@ void SettingsPageSelect::OnButtonClick(PushButton &button, u32) {
     }
 
     const Settings::SettingsContextDef &contextDef = Settings::Params::GetContextDef(context);
-    if (context == Settings::SETTINGS_CONTEXT_ONLINE && selected == tagButton) {
-        nextPageId = static_cast<PageId>(TagUI::id);
+    if (selected == tagButton || selected == regionButton) {
+        nextPageId = static_cast<PageId>(selected == tagButton ? TagUI::id : RegionPage::id);
         EndStateAnimated(0, button.GetAnimationFrameSize());
         return;
     }
     if (selected == contextDef.pageCount) {
-        if (context == Settings::SETTINGS_CONTEXT_OFFLINE) {
-            RegionPage::Open(*this, button);
-            return;
-        }
         if (CanSelectRankingBadge(context)) {
             nextPageId = static_cast<PageId>(PULPAGE_BADGESELECT);
             EndStateAnimated(0, button.GetAnimationFrameSize());

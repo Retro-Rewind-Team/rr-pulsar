@@ -1,12 +1,9 @@
 #include <Network/UI/TagUI.hpp>
 #include <Network/UI/TagUnlock.hpp>
-#include <MarioKartWii/3D/GlobeMgr.hpp>
 #include <core/nw4r/lyt/TextBox.hpp>
 
 namespace Pulsar {
 namespace UI {
-
-TagUI *TagUI::active;
 
 void TagUI::OnInit() {
     InitControlGroup(rowCount + 5);
@@ -16,7 +13,6 @@ void TagUI::OnInit() {
 }
 
 u32 TagUI::InitialChoice() {
-    active = this;
     Tag::Refresh();
     choices[0] = nullptr;
     choiceCount = 1;
@@ -69,17 +65,6 @@ void TagUI::OnUpdate() {
     }
 }
 
-void TagUI::Preview() {
-    const GlobeMgr &globe = *GlobeMgr::sInstance;
-    previousZoom = globe.zoomState;
-    previousLatitude = globe.earthmodel->latitudeOffset + 30.0f;
-    previousLongitude = globe.earthmodel->longitude;
-    hadMii = globe.globeMii->mii.isLoaded;
-    if (hadMii)
-        previousMii = globe.globeMii->mii;
-    RegionPage::Preview();
-}
-
 void TagUI::SetPreviewMessage() {
     if (focused) {
         Tag::Show(miiName, "user_id", *choices[focused]);
@@ -103,27 +88,6 @@ void TagUI::Focus(u32 index) {
 void TagUI::Choose(u32 index) {
     Tag::Select(index ? choices[index]->id : 0);
     Leave();
-}
-
-void TagUI::Leave() {
-    leaving = true;
-    EndStateAnimated(1, 0.0f);
-}
-
-PageId TagUI::GetNextPage() const {
-    return static_cast<PageId>(PULPAGE_SETTINGSPAGESELECT);
-}
-
-void TagUI::OnDeactivate() {
-    active = nullptr;
-    GlobeMgr *globe = GlobeMgr::sInstance;
-    if (ready && globe && globe->earthmodel) {
-        globe->ResetGlobeMii();
-        if (hadMii)
-            globe->SetMii(previousMii);
-        globe->SetPosition(previousZoom, previousLatitude, previousLongitude);
-    }
-    RegionPage::OnDeactivate();
 }
 
 }  // namespace UI
