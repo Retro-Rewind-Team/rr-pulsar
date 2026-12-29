@@ -45,7 +45,7 @@ void Init(IO &io) {
         memset(&header, 0, sizeof(header));
 }
 
-static u32 GetHoloIndex(u32 character, u32 slot) {
+static u32 GetShinyIndex(u32 character, u32 slot) {
     char path[0x80];
     char resolved[IOOverrides::OVERRIDE_MAX_PATH];
     bool redirected;
@@ -54,21 +54,21 @@ static u32 GetHoloIndex(u32 character, u32 slot) {
     return redirected ? 1 : 0;
 }
 
-bool IsHoloUnlocked(u32 character, u32 slot) {
+bool IsShinyUnlocked(u32 character, u32 slot) {
     if (character >= Driver::CHARACTER_COUNT || slot == 0 || slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)
         return false;
-    const u32 index = GetHoloIndex(character, slot);
+    const u32 index = GetShinyIndex(character, slot);
     nw4r::ut::AutoMutexLock lock(mutex);
-    return (header.holo[index].slots[character][slot / 8] & (1 << (slot % 8))) != 0;
+    return (header.shiny[index].slots[character][slot / 8] & (1 << (slot % 8))) != 0;
 }
 
-void UnlockHolo(u32 character, u32 slot) {
+void UnlockShiny(u32 character, u32 slot) {
     if (character >= Driver::CHARACTER_COUNT || slot == 0 || slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)
         return;
-    const u32 index = GetHoloIndex(character, slot);
+    const u32 index = GetShinyIndex(character, slot);
     nw4r::ut::AutoMutexLock lock(mutex);
-    HoloUnlocks &holo = header.holo[index];
-    u8 &bits = holo.slots[character][slot / 8];
+    ShinyUnlocks &shiny = header.shiny[index];
+    u8 &bits = shiny.slots[character][slot / 8];
     const u8 mask = 1 << (slot % 8);
     if (bits & mask)
         return;
@@ -79,8 +79,8 @@ void UnlockHolo(u32 character, u32 slot) {
         bits &= ~mask;
         return;
     }
-    unlockIO->Seek(offsetof(Header, holo) + index * sizeof(holo));
-    if (unlockIO->Write(sizeof(holo), &holo) != sizeof(holo))
+    unlockIO->Seek(offsetof(Header, shiny) + index * sizeof(shiny));
+    if (unlockIO->Write(sizeof(shiny), &shiny) != sizeof(shiny))
         bits &= ~mask;
     unlockIO->Close();
 }
@@ -88,26 +88,33 @@ void UnlockHolo(u32 character, u32 slot) {
 const RaceCount *RecordRace(u32 pid, u32 crc32, u32 id, bool win) {
     if (!unlockIO)
         return nullptr;
-    alignas(32) static RaceCount entry;
+    alignas(32) static RaceCount entries[32];
     char file[32];
     snprintf(file, sizeof(file), "%s/%08x.bin", folder, pid);
     if (!unlockIO->OpenFile(file, FILE_MODE_READ_WRITE) && !unlockIO->CreateAndOpen(file, FILE_MODE_READ_WRITE))
         return nullptr;
     const s32 size = unlockIO->GetFileSize();
-    if (size < 0 || size % sizeof(entry)) {
+    if (size < 0 || size % sizeof(RaceCount)) {
         unlockIO->Close();
         return nullptr;
     }
     s32 pos = 0;
-    for (; pos < size; pos += sizeof(entry)) {
-        if (unlockIO->Read(sizeof(entry), &entry) != sizeof(entry)) {
-            unlockIO->Close();
-            return nullptr;
+    u32 index = 0;
+    for (; pos < size; pos += sizeof(RaceCount)) {
+        index = (pos % sizeof(entries)) / sizeof(RaceCount);
+        if (!index) {
+            const u32 remaining = size - pos;
+            const u32 bytes = remaining < sizeof(entries) ? remaining : sizeof(entries);
+            if (unlockIO->Read(bytes, entries) != bytes) {
+                unlockIO->Close();
+                return nullptr;
+            }
         }
         // Vehicle IDs are 0-35, expanded course IDs start at 0x100.
-        if (entry.crc32 == crc32 && (crc32 || entry.id == id))
+        if (entries[index].crc32 == crc32 && (crc32 || entries[index].id == id))
             break;
     }
+    RaceCount &entry = entries[index];
     if (pos == size) {
         entry.crc32 = crc32;
         entry.races = entry.wins = 0;

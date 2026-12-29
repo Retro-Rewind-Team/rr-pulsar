@@ -11,7 +11,7 @@ namespace Driver {
 enum {
     CHARACTER_COUNT = 0x18,
     MAX_CUSTOM_CHARACTER_SLOTS = 100,
-    HOLO_SLOT_FLAG = 0x80
+    SHINY_SLOT_FLAG = 0x80
 };
 
 enum DriverLoadState {

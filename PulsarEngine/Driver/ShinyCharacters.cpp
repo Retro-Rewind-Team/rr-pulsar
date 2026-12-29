@@ -1,4 +1,4 @@
-#include <Driver/HoloCharacters.hpp>
+#include <Driver/ShinyCharacters.hpp>
 #include <IO/Patches.hpp>
 #include <IO/RRUnlock.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
@@ -18,10 +18,10 @@
 namespace Pulsar {
 namespace Driver {
 
-static HoloSkin skins[CHARACTER_COUNT][MAX_CUSTOM_CHARACTER_SLOTS + 1];
-static HoloColors mainColors;
-static HoloColors loaderColors;
-static bool holoUnlockSoundPending;
+static ShinySkin skins[CHARACTER_COUNT][MAX_CUSTOM_CHARACTER_SLOTS + 1];
+static ShinyColors mainColors;
+static ShinyColors loaderColors;
+static bool shinyUnlockSoundPending;
 
 static float Smoothstep(float edge0, float edge1, float value) {
     float t = (value - edge0) / (edge1 - edge0);
@@ -35,11 +35,11 @@ static void UnpackColor(u16 color, float rgb[3]) {
     rgb[2] = (color & 31) / 31.0f;
 }
 
-static HoloTint GetHoloTint(const float rgb[3], bool fullShift = false) {
+static ShinyTint GetShinyTint(const float rgb[3], bool fullShift = false) {
     const float high = rgb[0] > rgb[1] ? (rgb[0] > rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] > rgb[2] ? rgb[1] : rgb[2]);
     const float low = rgb[0] < rgb[1] ? (rgb[0] < rgb[2] ? rgb[0] : rgb[2]) : (rgb[1] < rgb[2] ? rgb[1] : rgb[2]);
     const float chroma = high - low;
-    HoloTint tint = {0.0f, 0.0f, 1.0f};
+    ShinyTint tint = {0.0f, 0.0f, 1.0f};
     if (chroma == 0.0f)
         return tint;
     if (high == rgb[0]) {
@@ -94,19 +94,19 @@ static u16 PackChannel(float linear, u32 max) {
     return static_cast<u16>(value * max + 0.5f);
 }
 
-static float FamilyAdjustment(const HoloSkin &skin, float hue) {
+static float FamilyAdjustment(const ShinySkin &skin, float hue) {
     float adjustment = 0.0f;
     for (u32 i = 1; i < 3; ++i) {
-        if (skin.families[i] == HOLO_FAMILY_COUNT)
+        if (skin.families[i] == SHINY_FAMILY_COUNT)
             break;
-        const u32 distance = (skin.families[i] + HOLO_FAMILY_COUNT - skin.families[0]) % HOLO_FAMILY_COUNT;
+        const u32 distance = (skin.families[i] + SHINY_FAMILY_COUNT - skin.families[0]) % SHINY_FAMILY_COUNT;
         float delta = hue - skin.families[i] * 30.0f;
         if (delta < 0.0f)
             delta = -delta;
         if (delta > 180.0f)
             delta = 360.0f - delta;
         const float strength = 1.0f - Smoothstep(15.0f, 45.0f, delta);
-        adjustment += HOLO_HARMONY[distance] * strength * (i == 1 ? 0.16f : 0.10f);
+        adjustment += SHINY_HARMONY[distance] * strength * (i == 1 ? 0.16f : 0.10f);
     }
     return adjustment;
 }
@@ -115,7 +115,7 @@ static bool FitsRGB(const float rgb[3]) {
     return rgb[0] >= -0.002f && rgb[0] <= 1.002f && rgb[1] >= -0.002f && rgb[1] <= 1.002f && rgb[2] >= -0.002f && rgb[2] <= 1.002f;
 }
 
-static float ShadeHoloColor(const float lab[3], float weight, float gold, float cosine, float sine, float adjustment, float result[3], float rgb[3]) {
+static float ShadeShinyColor(const float lab[3], float weight, float gold, float cosine, float sine, float adjustment, float result[3], float rgb[3]) {
     const float light = lab[0];
     const float midtone = 4.0f * light * (1.0f - light);
     const float a = lab[1] * cosine - lab[2] * sine;
@@ -152,28 +152,28 @@ static float ShadeHoloColor(const float lab[3], float weight, float gold, float 
     return low;
 }
 
-static u16 ShiftColor(HoloColors &colors, u16 color) {
-    u32 &cached = colors.cache[(color ^ color >> 6) & (HOLO_COLOR_CACHE_SIZE - 1)];
+static u16 ShiftColor(ShinyColors &colors, u16 color) {
+    u32 &cached = colors.cache[(color ^ color >> 6) & (SHINY_COLOR_CACHE_SIZE - 1)];
     if (cached >> 16 == color)
         return cached & 0xffff;
     float rgb[3];
     UnpackColor(color, rgb);
-    HoloTint tint = {0.0f, 0.0f, 1.0f};
+    ShinyTint tint = {0.0f, 0.0f, 1.0f};
     if (!colors.solidGold)
-        tint = GetHoloTint(rgb, colors.fullShift);
+        tint = GetShinyTint(rgb, colors.fullShift);
     const float gold = colors.solidGold ? 1.0f : colors.gold * tint.neutral;
     u16 shifted = color;
     if (tint.weight > 0.001f || gold > 0.001f) {
         float lab[3], result[3];
         RGBToOklab(rgb, lab);
-        ShadeHoloColor(lab, tint.weight, gold, colors.cosine, colors.sine, tint.weight > 0.0f ? FamilyAdjustment(*colors.skin, tint.hue) : 0.0f, result, rgb);
+        ShadeShinyColor(lab, tint.weight, gold, colors.cosine, colors.sine, tint.weight > 0.0f ? FamilyAdjustment(*colors.skin, tint.hue) : 0.0f, result, rgb);
         shifted = PackChannel(rgb[0], 31) << 11 | PackChannel(rgb[1], 63) << 5 | PackChannel(rgb[2], 31);
     }
     cached = static_cast<u32>(color) << 16 | shifted;
     return shifted;
 }
 
-static u16 ShiftRGB5A3(HoloColors &colors, u16 texel) {
+static u16 ShiftRGB5A3(ShinyColors &colors, u16 texel) {
     if (texel & 0x8000) {
         const u16 r = texel >> 10 & 31;
         const u16 g = texel >> 5 & 31;
@@ -188,20 +188,20 @@ static u16 ShiftRGB5A3(HoloColors &colors, u16 texel) {
     return (texel & 0x7000) | (color >> 12) << 8 | (color >> 7 & 15) << 4 | (color >> 1 & 15);
 }
 
-static bool MatchesHoloHue(const HoloTint &tint, float hue, float tolerance = 30.0f) {
+static bool MatchesShinyHue(const ShinyTint &tint, float hue, float tolerance = 30.0f) {
     float distance = tint.hue - hue;
     if (distance < 0.0f)
         distance = -distance;
     return tint.weight > 0.0f && (distance <= tolerance || distance >= 360.0f - tolerance);
 }
 
-static u16 ShiftMatchingColor(HoloColors &colors, u16 color, float hue, float tolerance) {
+static u16 ShiftMatchingColor(ShinyColors &colors, u16 color, float hue, float tolerance) {
     float rgb[3];
     UnpackColor(color, rgb);
-    return MatchesHoloHue(GetHoloTint(rgb, colors.fullShift), hue, tolerance) ? ShiftColor(colors, color) : color;
+    return MatchesShinyHue(GetShinyTint(rgb, colors.fullShift), hue, tolerance) ? ShiftColor(colors, color) : color;
 }
 
-static void ShiftCMPRBlock(HoloColors &colors, u16 *block, float hue = -1.0f, float tolerance = 30.0f) {
+static void ShiftCMPRBlock(ShinyColors &colors, u16 *block, float hue = -1.0f, float tolerance = 30.0f) {
     u32 &indices = *reinterpret_cast<u32 *>(block + 2);
     const bool opaque = block[0] > block[1];
     u16 first = hue < 0.0f ? ShiftColor(colors, block[0]) : ShiftMatchingColor(colors, block[0], hue, tolerance);
@@ -236,9 +236,9 @@ static u32 TexelSize(u32 width, u32 height, u32 format, u32 levels) {
     return size;
 }
 
-static bool IsProtectedBlock(const HoloLayout &layout, u32 x, u32 y, u32 size) {
+static bool IsProtectedBlock(const ShinyLayout &layout, u32 x, u32 y, u32 size) {
     for (u32 i = 0; i < sizeof(layout.regions) / sizeof(layout.regions[0]); ++i) {
-        const HoloRegion &region = layout.regions[i];
+        const ShinyRegion &region = layout.regions[i];
         if (region.right == 0)
             break;
         if (x < region.right && x + size > region.left && y < region.bottom && y + size > region.top)
@@ -247,9 +247,9 @@ static bool IsProtectedBlock(const HoloLayout &layout, u32 x, u32 y, u32 size) {
     return false;
 }
 
-static void RecolorTexture(HoloColors &colors, u16 *texels, u32 width, u32 height, u32 format, u32 levels, const HoloTexture &texture) {
-    const HoloLayout *layout = texture.layout;
-    const bool solidGold = layout != nullptr && layout->mode == HOLO_SOLID_GOLD;
+static void RecolorTexture(ShinyColors &colors, u16 *texels, u32 width, u32 height, u32 format, u32 levels, const ShinyTexture &texture) {
+    const ShinyLayout *layout = texture.layout;
+    const bool solidGold = layout != nullptr && layout->mode == SHINY_SOLID_GOLD;
     if (colors.fullShift != texture.fullShift || colors.solidGold != solidGold) {
         colors.solidGold = solidGold;
         colors.fullShift = texture.fullShift;
@@ -286,7 +286,7 @@ static void RecolorTexture(HoloColors &colors, u16 *texels, u32 width, u32 heigh
     }
 }
 
-static float SampleHoloColor(const nw4r::g3d::ResTexData &tex, u32 x, u32 y, float rgb[3]) {
+static float SampleShinyColor(const nw4r::g3d::ResTexData &tex, u32 x, u32 y, float rgb[3]) {
     const u16 *data = reinterpret_cast<const u16 *>(reinterpret_cast<const u8 *>(&tex) + tex.offsetToTexData);
     const u32 pixel = (y & 3) * 4 + (x & 3);
     if (tex.fmt == GX::GX_TF_CMPR) {
@@ -325,7 +325,7 @@ static float SampleHoloColor(const nw4r::g3d::ResTexData &tex, u32 x, u32 y, flo
 }
 
 static float EyeBackgroundHue(const nw4r::g3d::ResTexData &tex) {
-    u8 counts[HOLO_FAMILY_COUNT] = {};
+    u8 counts[SHINY_FAMILY_COUNT] = {};
     u32 best = 0;
     u32 visible = 0;
     for (u32 i = 0; i < 16; ++i) {
@@ -333,13 +333,13 @@ static float EyeBackgroundHue(const nw4r::g3d::ResTexData &tex) {
         const u32 x = i < 8 ? position * tex.width / 8 : i < 12 ? 0 : tex.width - 1;
         const u32 y = i >= 8 ? position * tex.height / 8 : i < 4 ? 0 : tex.height - 1;
         float rgb[3];
-        if (SampleHoloColor(tex, x, y, rgb) == 0.0f)
+        if (SampleShinyColor(tex, x, y, rgb) == 0.0f)
             continue;
         ++visible;
-        const HoloTint tint = GetHoloTint(rgb);
+        const ShinyTint tint = GetShinyTint(rgb);
         if (tint.weight < 0.75f)
             continue;
-        const u32 family = static_cast<u32>(tint.hue / 30.0f + 0.5f) % HOLO_FAMILY_COUNT;
+        const u32 family = static_cast<u32>(tint.hue / 30.0f + 0.5f) % SHINY_FAMILY_COUNT;
         if (++counts[family] > counts[best])
             best = family;
     }
@@ -348,22 +348,26 @@ static float EyeBackgroundHue(const nw4r::g3d::ResTexData &tex) {
     return best * 30.0f;
 }
 
-static bool ValidHoloFile(const HoloFile &file, u32 size) {
-    if (file.magic != HOLO_FILE_MAGIC || file.gold > HOLO_GOLD_ON)
+static bool ValidShinyFile(const ShinyFile &file, u32 size) {
+    if (file.magic != SHINY_FILE_MAGIC || file.gold > SHINY_GOLD_ON)
         return false;
     if (file.version == 0)
-        return size == sizeof(HoloFile) && file.count == 0;
-    if (file.version != 1 || file.count > HOLO_RULE_LIMIT || size != sizeof(HoloFile) + file.count * sizeof(HoloLayout))
+        return size == sizeof(ShinyFile) && file.count == 0;
+    const bool custom = file.version == SHINY_CUSTOM_HUE;
+    const u32 expected = sizeof(ShinyFile) + file.count * sizeof(ShinyLayout) + (custom ? sizeof(u16) : 0);
+    if (file.version > SHINY_CUSTOM_HUE || file.count > SHINY_RULE_LIMIT || size != expected)
         return false;
-    const HoloLayout *layouts = reinterpret_cast<const HoloLayout *>(&file + 1);
+    if (custom && file.CustomHue() >= 360)
+        return false;
+    const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(&file + 1);
     for (u32 i = 0; i < file.count; ++i) {
-        const HoloLayout &layout = layouts[i];
-        if (!layout.name[0] || layout.name[sizeof(layout.name) - 1] || layout.mode < HOLO_PRESERVE || layout.mode > HOLO_SOLID_GOLD)
+        const ShinyLayout &layout = layouts[i];
+        if (!layout.name[0] || layout.name[sizeof(layout.name) - 1] || layout.mode < SHINY_PRESERVE || layout.mode > SHINY_SOLID_GOLD)
             return false;
         if (layout.sharedHue >= 360 || layout.hueTolerance > 180)
             return false;
         for (u32 j = 0; j < sizeof(layout.regions) / sizeof(layout.regions[0]); ++j) {
-            const HoloRegion &region = layout.regions[j];
+            const ShinyRegion &region = layout.regions[j];
             if (!region.right)
                 break;
             if (region.left >= region.right || region.top >= region.bottom || region.right > layout.width || region.bottom > layout.height)
@@ -373,7 +377,7 @@ static bool ValidHoloFile(const HoloFile &file, u32 size) {
     return true;
 }
 
-static u32 HoloPixelCount(const HoloFile *file, const nw4r::g3d::ResTexData *tex, HoloTexture &texture) {
+static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *tex, ShinyTexture &texture) {
     texture.fullShift = false;
     texture.layout = nullptr;
     texture.eyeHue = -1.0f;
@@ -382,19 +386,19 @@ static u32 HoloPixelCount(const HoloFile *file, const nw4r::g3d::ResTexData *tex
     const u32 size = tex->width * tex->height;
     const char *name = tex->offsetToName ? reinterpret_cast<const char *>(tex) + tex->offsetToName : "";
     if (file != nullptr) {
-        const HoloLayout *layouts = reinterpret_cast<const HoloLayout *>(file + 1);
+        const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(file + 1);
         for (u32 i = 0; i < file->count; ++i) {
-            const HoloLayout &layout = layouts[i];
+            const ShinyLayout &layout = layouts[i];
             if ((layout.width && layout.width != tex->width) || (layout.height && layout.height != tex->height))
                 continue;
             const u32 length = strlen(layout.name);
             const bool prefix = layout.name[length - 1] == '*';
             if (prefix ? strncmp(name, layout.name, length - 1) != 0 : strcmp(name, layout.name) != 0)
                 continue;
-            if (layout.mode == HOLO_PRESERVE)
+            if (layout.mode == SHINY_PRESERVE)
                 return 0;
             texture.layout = &layout;
-            texture.fullShift = layout.mode == HOLO_FULL_SHIFT;
+            texture.fullShift = layout.mode == SHINY_FULL_SHIFT;
             return size;
         }
     }
@@ -409,12 +413,12 @@ static u32 HoloPixelCount(const HoloFile *file, const nw4r::g3d::ResTexData *tex
     return size;
 }
 
-static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, HoloSkin &skin) {
+static float AnalyzeShinyPalette(nw4r::g3d::ResFile &file, ShinyFamily *families, ShinySkin &skin) {
     const u32 count = file.GetResTexNumEntries();
-    HoloTexture texture;
+    ShinyTexture texture;
     u32 pixels = 0;
-    for (u32 i = 0; i < count; ++i) pixels += HoloPixelCount(skin.file, file.GetResTex(i).data, texture);
-    const u32 stride = (pixels + HOLO_SAMPLE_COUNT - 1) / HOLO_SAMPLE_COUNT;
+    for (u32 i = 0; i < count; ++i) pixels += ShinyPixelCount(skin.file, file.GetResTex(i).data, texture);
+    const u32 stride = (pixels + SHINY_SAMPLE_COUNT - 1) / SHINY_SAMPLE_COUNT;
     float visible = 0.0f;
     float total = 0.0f;
     if (stride == 0)
@@ -424,7 +428,7 @@ static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, 
     u32 next = offset;
     for (u32 i = 0; i < count; ++i) {
         const nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
-        const u32 size = HoloPixelCount(skin.file, tex, texture);
+        const u32 size = ShinyPixelCount(skin.file, tex, texture);
         if (size == 0)
             continue;
         while (next < size) {
@@ -436,26 +440,26 @@ static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, 
             next += offset;
             const u32 x = pixel % tex->width;
             const u32 y = pixel / tex->width;
-            const HoloLayout *layout = texture.layout;
-            if (layout && layout->mode == HOLO_SOLID_GOLD)
+            const ShinyLayout *layout = texture.layout;
+            if (layout && layout->mode == SHINY_SOLID_GOLD)
                 continue;
             const bool protectedBlock = tex->fmt == GX::GX_TF_CMPR && layout != nullptr && IsProtectedBlock(*layout, x & ~3u, y & ~3u, 4);
             if (protectedBlock && layout->hueTolerance == 0)
                 continue;
             float rgb[3];
-            const float alpha = SampleHoloColor(*tex, x, y, rgb);
+            const float alpha = SampleShinyColor(*tex, x, y, rgb);
             if (alpha == 0.0f)
                 continue;
-            const HoloTint tint = GetHoloTint(rgb, texture.fullShift);
-            if (protectedBlock && !MatchesHoloHue(tint, layout->sharedHue, layout->hueTolerance))
+            const ShinyTint tint = GetShinyTint(rgb, texture.fullShift);
+            if (protectedBlock && !MatchesShinyHue(tint, layout->sharedHue, layout->hueTolerance))
                 continue;
-            if (texture.eyeHue >= 0.0f && !MatchesHoloHue(tint, texture.eyeHue))
+            if (texture.eyeHue >= 0.0f && !MatchesShinyHue(tint, texture.eyeHue))
                 continue;
             visible += alpha;
             const float weight = tint.weight * alpha;
             if (weight <= 0.001f)
                 continue;
-            HoloFamily &family = families[static_cast<u32>(tint.hue / 30.0f + 0.5f) % HOLO_FAMILY_COUNT];
+            ShinyFamily &family = families[static_cast<u32>(tint.hue / 30.0f + 0.5f) % SHINY_FAMILY_COUNT];
             float lab[3];
             RGBToOklab(rgb, lab);
             for (u32 j = 0; j < 3; ++j) family.lab[j] += weight * lab[j];
@@ -465,7 +469,7 @@ static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, 
         }
         next -= size;
     }
-    for (u32 i = 0; i < HOLO_FAMILY_COUNT; ++i) {
+    for (u32 i = 0; i < SHINY_FAMILY_COUNT; ++i) {
         if (families[i].weight > 0.0f) {
             families[i].strength /= families[i].weight;
             for (u32 j = 0; j < 3; ++j) families[i].lab[j] /= families[i].weight;
@@ -473,14 +477,14 @@ static float AnalyzeHoloPalette(nw4r::g3d::ResFile &file, HoloFamily *families, 
     }
     for (u32 role = 0; role < 3; ++role) {
         float best = 0.0f;
-        skin.families[role] = HOLO_FAMILY_COUNT;
-        for (u32 i = 0; i < HOLO_FAMILY_COUNT; ++i) {
+        skin.families[role] = SHINY_FAMILY_COUNT;
+        for (u32 i = 0; i < SHINY_FAMILY_COUNT; ++i) {
             if (families[i].weight <= best)
                 continue;
             bool distinct = true;
             for (u32 j = 0; j < role; ++j) {
-                const u32 distance = (i + HOLO_FAMILY_COUNT - skin.families[j]) % HOLO_FAMILY_COUNT;
-                if (distance <= 1 || distance == HOLO_FAMILY_COUNT - 1)
+                const u32 distance = (i + SHINY_FAMILY_COUNT - skin.families[j]) % SHINY_FAMILY_COUNT;
+                if (distance <= 1 || distance == SHINY_FAMILY_COUNT - 1)
                     distinct = false;
             }
             if (distinct) {
@@ -498,18 +502,18 @@ static float ColorDistance(const float first[3], const float second[3]) {
     return a * a + b * b;
 }
 
-static float ScoreHoloShift(const HoloFamily *families, const HoloSkin &skin, float angle) {
+static float ScoreShinyShift(const ShinyFamily *families, const ShinySkin &skin, float angle) {
     const float cosine = cos(angle);
     const float sine = sin(angle);
     float penalty = 0.0f;
     float primary[3];
     for (u32 role = 0; role < 3; ++role) {
         const u32 index = skin.families[role];
-        if (index == HOLO_FAMILY_COUNT)
+        if (index == SHINY_FAMILY_COUNT)
             break;
-        const HoloFamily &family = families[index];
+        const ShinyFamily &family = families[index];
         float result[3], rgb[3];
-        const float retained = ShadeHoloColor(family.lab, family.strength, 0.0f, cosine, sine, FamilyAdjustment(skin, index * 30.0f), result, rgb);
+        const float retained = ShadeShinyColor(family.lab, family.strength, 0.0f, cosine, sine, FamilyAdjustment(skin, index * 30.0f), result, rgb);
         float loss = 1.0f - retained;
         loss += 0.2f * (1.0f - Smoothstep(0.002f, 0.025f, ColorDistance(result, family.lab)));
         if (result[2] > 0.0f && result[1] > -0.47f * result[2] && result[1] < 1.19f * result[2])
@@ -527,26 +531,45 @@ static float ScoreHoloShift(const HoloFamily *families, const HoloSkin &skin, fl
     return penalty;
 }
 
-static const HoloFile *LoadHoloFile(const char *name, u32 slot) {
+static const ShinyFile *LoadShinyFile(const char *name, u32 slot) {
     const ArchivesHolder *ui = ArchiveMgr::sInstance->archivesHolders[ARCHIVE_HOLDER_UI];
     if (ui == nullptr || ui->archiveCount == 0)
         return nullptr;
     char path[0x40];
-    snprintf(path, sizeof(path), "holo/%s-%u.holo", name, slot);
+    snprintf(path, sizeof(path), "shiny/%s-%u.shiny", name, slot);
     u32 size = 0;
-    const HoloFile *file = static_cast<const HoloFile *>(ui->archives[0].GetFile(path, &size));
-    if (!file || size < sizeof(HoloFile) || !ValidHoloFile(*file, size))
+    const ShinyFile *file = static_cast<const ShinyFile *>(ui->archives[0].GetFile(path, &size));
+    if (!file || size < sizeof(ShinyFile) || !ValidShinyFile(*file, size))
         return nullptr;
 
     // The UI archive is unmounted between scenes, but the skin cache survives.
-    HoloFile *copy = EGG::Heap::alloc<HoloFile>(size, 4, System::sInstance->heap);
+    ShinyFile *copy = EGG::Heap::alloc<ShinyFile>(size, 4, System::sInstance->heap);
     if (copy)
         memcpy(copy, file, size);
     return copy;
 }
 
-bool ChooseHoloColors(u32 character, u32 slot, const void *menuModel, EGG::Heap *heap) {
-    HoloSkin &skin = skins[character][slot];
+static u16 ChooseShinyHue(const ShinyFamily *families, const ShinySkin &palette) {
+    if (palette.file && palette.file->version == SHINY_CUSTOM_HUE)
+        return palette.file->CustomHue();
+    const u32 roll = palette.file ? palette.file->roll : 0;
+    const u32 rank = roll ? (roll - 1) % SHINY_HUE_SHIFT_COUNT : 0;
+    float scores[SHINY_HUE_SHIFT_COUNT];
+    u8 ranked[SHINY_HUE_SHIFT_COUNT];
+    for (u32 i = 0; i < SHINY_HUE_SHIFT_COUNT; ++i) {
+        scores[i] = ScoreShinyShift(families, palette, SHINY_HUE_SHIFTS[i] * (PI / 180.0f));
+        u32 j = i;
+        while (j && scores[i] < scores[ranked[j - 1]]) {
+            ranked[j] = ranked[j - 1];
+            --j;
+        }
+        ranked[j] = i;
+    }
+    return static_cast<u16>(SHINY_HUE_SHIFTS[ranked[rank]]);
+}
+
+bool ChooseShinyColors(u32 character, u32 slot, const void *menuModel, EGG::Heap *heap) {
+    ShinySkin &skin = skins[character][slot];
     if (skin.shift != 0)
         return true;
     const char *name = ArchiveMgr::GetKartArchivePostfix(static_cast<CharacterId>(character));
@@ -563,44 +586,31 @@ bool ChooseHoloColors(u32 character, u32 slot, const void *menuModel, EGG::Heap 
 
     nw4r::g3d::ResFile file;
     file.data = static_cast<nw4r::g3d::ResFileData *>(model);
-    HoloFamily families[HOLO_FAMILY_COUNT] = {};
-    HoloSkin palette = {};
-    palette.file = LoadHoloFile(name, slot);
-    const float coverage = AnalyzeHoloPalette(file, families, palette);
+    ShinyFamily families[SHINY_FAMILY_COUNT] = {};
+    ShinySkin palette = {};
+    palette.file = LoadShinyFile(name, slot);
+    const float coverage = AnalyzeShinyPalette(file, families, palette);
     if (menuModel == nullptr)
         EGG::Heap::free(model, heap);
 
-    const u32 roll = palette.file ? palette.file->roll : 0;
-    const u32 rank = roll ? (roll - 1) % HOLO_HUE_SHIFT_COUNT : 0;
-    float scores[HOLO_HUE_SHIFT_COUNT];
-    u8 ranked[HOLO_HUE_SHIFT_COUNT];
-    for (u32 i = 0; i < HOLO_HUE_SHIFT_COUNT; ++i) {
-        scores[i] = ScoreHoloShift(families, palette, HOLO_HUE_SHIFTS[i] * (PI / 180.0f));
-        u32 j = i;
-        while (j && scores[i] < scores[ranked[j - 1]]) {
-            ranked[j] = ranked[j - 1];
-            --j;
-        }
-        ranked[j] = i;
-    }
-    const u8 gold = palette.file ? palette.file->gold : HOLO_GOLD_AUTO;
+    const u8 gold = palette.file ? palette.file->gold : SHINY_GOLD_AUTO;
     skin.file = palette.file;
     for (u32 i = 0; i < 3; ++i) skin.families[i] = palette.families[i];
-    if (gold == HOLO_GOLD_AUTO)
+    if (gold == SHINY_GOLD_AUTO)
         skin.gold = static_cast<u8>(255.0f * (1.0f - Smoothstep(0.04f, 0.10f, coverage)) + 0.5f);
     else
-        skin.gold = gold == HOLO_GOLD_ON ? 255 : 0;
+        skin.gold = gold == SHINY_GOLD_ON ? 255 : 0;
     // Both threads read skins, so the shift that marks a skin as chosen is written last.
-    skin.shift = ranked[rank] + 1;
+    skin.shift = ChooseShinyHue(families, palette) + 1;
     return true;
 }
 
-static bool PrepareHoloColors(HoloColors &colors, u32 character, u32 slot, EGG::Heap *heap) {
-    if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS || !ChooseHoloColors(character, slot, nullptr, heap))
+static bool PrepareShinyColors(ShinyColors &colors, u32 character, u32 slot, EGG::Heap *heap) {
+    if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS || !ChooseShinyColors(character, slot, nullptr, heap))
         return false;
-    const HoloSkin &skin = skins[character][slot];
+    const ShinySkin &skin = skins[character][slot];
     if (colors.skin != &skin) {
-        const float angle = HOLO_HUE_SHIFTS[skin.shift - 1] * (PI / 180.0f);
+        const float angle = (skin.shift - 1) * (PI / 180.0f);
         colors.skin = &skin;
         colors.cosine = cos(angle);
         colors.sine = sin(angle);
@@ -610,49 +620,49 @@ static bool PrepareHoloColors(HoloColors &colors, u32 character, u32 slot, EGG::
     return true;
 }
 
-void RecolorHoloModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap) {
-    HoloColors &colors = loaderHeap != nullptr ? loaderColors : mainColors;
-    if (!PrepareHoloColors(colors, character, slot, loaderHeap != nullptr ? loaderHeap : System::sInstance->heap))
+void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap) {
+    ShinyColors &colors = loaderHeap != nullptr ? loaderColors : mainColors;
+    if (!PrepareShinyColors(colors, character, slot, loaderHeap != nullptr ? loaderHeap : System::sInstance->heap))
         return;
     nw4r::g3d::ResFile file;
     file.data = static_cast<nw4r::g3d::ResFileData *>(brres);
     const u32 count = file.GetResTexNumEntries();
     for (u32 i = 0; i < count; ++i) {
         nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
-        HoloTexture texture;
-        if (HoloPixelCount(colors.skin->file, tex, texture) != 0)
+        ShinyTexture texture;
+        if (ShinyPixelCount(colors.skin->file, tex, texture) != 0)
             RecolorTexture(colors, reinterpret_cast<u16 *>(reinterpret_cast<u8 *>(tex) + tex->offsetToTexData), tex->width, tex->height, tex->fmt, tex->mipmap_level, texture);
     }
     OS::DCStoreRange(brres, file.data->fileHeader.fileSize);
 }
 
-void RollHolo(u32 hud, u32 character) {
+void RollShiny(u32 hud, u32 character) {
     if (hud >= 4 || character >= CHARACTER_COUNT || Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
         return;
     const u32 slot = selectedSlots[hud][character];
-    if (slot == 0 || (slot & HOLO_SLOT_FLAG) != 0 || RRUnlock::IsHoloUnlocked(character, slot))
+    if (slot == 0 || (slot & SHINY_SLOT_FLAG) != 0 || RRUnlock::IsShinyUnlocked(character, slot))
         return;
     static Random random;
-    if (random.NextLimited(HOLO_ODDS) != 0)
+    if (random.NextLimited(SHINY_ODDS) != 0)
         return;
-    RRUnlock::UnlockHolo(character, slot);
-    selectedSlots[hud][character] = slot | HOLO_SLOT_FLAG;
-    holoUnlockSoundPending = true;
+    RRUnlock::UnlockShiny(character, slot);
+    selectedSlots[hud][character] = slot | SHINY_SLOT_FLAG;
+    shinyUnlockSoundPending = true;
 }
 
-static void ClearHoloUnlockSound() {
-    if (holoUnlockSoundPending && Section::GetSceneId(SectionMgr::sInstance->curSection->sectionId) != SCENE_ID_RACE)
-        holoUnlockSoundPending = false;
+static void ClearShinyUnlockSound() {
+    if (shinyUnlockSoundPending && Section::GetSceneId(SectionMgr::sInstance->curSection->sectionId) != SCENE_ID_RACE)
+        shinyUnlockSoundPending = false;
 }
-static SectionLoadHook clearHoloUnlockSound(ClearHoloUnlockSound);
+static SectionLoadHook clearShinyUnlockSound(ClearShinyUnlockSound);
 
-static void PlayHoloUnlockSound() {
-    if (!holoUnlockSoundPending || !Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN))
+static void PlayShinyUnlockSound() {
+    if (!shinyUnlockSoundPending || !Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN))
         return;
-    holoUnlockSoundPending = false;
+    shinyUnlockSoundPending = false;
     Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_NEW_RECORD, 0);
 }
-static RaceFrameHook playHoloUnlockSound(PlayHoloUnlockSound);
+static RaceFrameHook playShinyUnlockSound(PlayShinyUnlockSound);
 
 }  // namespace Driver
 }  // namespace Pulsar

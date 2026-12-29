@@ -137,7 +137,7 @@ void Leaderboard::Update(u32 position, const RKSYS::LicenseLdbEntry &entry, u32 
     this->entries[mode][position].isActive = entry.timer.isActive;
     this->entries[mode][position].controllerType = entry.controllerType;
     this->entries[mode][position].character = entry.character;
-    this->entries[mode][position].customCharacterSlot = Race::GetPlayerCustomCharacterSlot(0, entry.character) & ~Driver::HOLO_SLOT_FLAG;
+    this->entries[mode][position].customCharacterSlot = Race::GetPlayerCustomCharacterSlot(0, entry.character) & ~Driver::SHINY_SLOT_FLAG;
     this->entries[mode][position].kart = entry.kart;
 }
 

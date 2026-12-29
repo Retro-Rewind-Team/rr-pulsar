@@ -44,25 +44,25 @@ struct RaceCount {
     u32 padding[4];
 };
 
-struct HoloUnlocks {
+struct ShinyUnlocks {
     u8 slots[Driver::CHARACTER_COUNT][(Driver::MAX_CUSTOM_CHARACTER_SLOTS + 8) / 8];
     u8 padding[8];
 };
-static_assert(sizeof(HoloUnlocks) % 32 == 0, "Holo unlock alignment");
+static_assert(sizeof(ShinyUnlocks) % 32 == 0, "Shiny unlock alignment");
 
 struct Header {
     u32 magic;
     u32 version;
     u32 recordSize;
     u32 padding[5];
-    HoloUnlocks holo[2];
+    ShinyUnlocks shiny[2];
 };
 
 extern OS::Mutex mutex;
 
 void Init(IO &io);
-bool IsHoloUnlocked(u32 character, u32 slot);
-void UnlockHolo(u32 character, u32 slot);
+bool IsShinyUnlocked(u32 character, u32 slot);
+void UnlockShiny(u32 character, u32 slot);
 Profile *Load(u32 pid);
 bool Save();
 const RaceCount *RecordRace(u32 pid, u32 crc32, u32 id, bool win);

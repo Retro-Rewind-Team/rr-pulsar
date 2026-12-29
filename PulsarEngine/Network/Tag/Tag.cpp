@@ -348,22 +348,23 @@ bool IsMiiOutfitCUnlocked() {
 
 bool NextUnlock(const Definition *&tag) {
     const u32 pid = Ranking::GetCurrentLicensePID();
-    if (!pid)
+    if (!pid || !OS::TryLockMutex(&RRUnlock::mutex))
         return false;
-    nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
     UnlockQueue &queue = queues[RKSYS::Mgr::sInstance->curLicenseId];
-    if (queue.pid != pid)
-        return false;
     tag = nullptr;
-    if (queue.miiOutfitCPending)
-        return true;
-    while (queue.saved) {
-        tag = &tags[queue.indices[0]];
-        if (HasRequiredBadge(*tag))
-            return true;
-        queue.Pop();
+    if (queue.pid == pid && !queue.miiOutfitCPending) {
+        while (queue.saved) {
+            const Definition &next = tags[queue.indices[0]];
+            if (HasRequiredBadge(next)) {
+                tag = &next;
+                break;
+            }
+            queue.Pop();
+        }
     }
-    return false;
+    const bool show = queue.pid == pid && (queue.miiOutfitCPending || tag);
+    OS::UnlockMutex(&RRUnlock::mutex);
+    return show;
 }
 
 void AcknowledgeUnlock(const Definition *tag) {
@@ -419,7 +420,7 @@ void FinishRace(u8 playerId) {
     if (!pending.pid)
         return;
     pending.character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
-    pending.slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::HOLO_SLOT_FLAG;
+    pending.slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::SHINY_SLOT_FLAG;
     pending.kart = player.kartId;
     pending.position = info.position;
     pending.offline = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE;

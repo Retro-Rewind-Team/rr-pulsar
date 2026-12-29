@@ -412,7 +412,7 @@ void DiscordRichPresence(Section *_this) {
     CharacterId localCharId = CHARACTER_NONE;
     if (GetFirstLocalRacePlayer(localPlayerId, localCharId)) {
         charID = localCharId;
-        const u32 slot = Pulsar::Race::GetPlayerCustomCharacterSlot(localPlayerId, localCharId) & ~Pulsar::Driver::HOLO_SLOT_FLAG;
+        const u32 slot = Pulsar::Race::GetPlayerCustomCharacterSlot(localPlayerId, localCharId) & ~Pulsar::Driver::SHINY_SLOT_FLAG;
         SetCharacterSmallImage(localCharId, slot);
     } else {
         charID = CHARACTER_NONE;

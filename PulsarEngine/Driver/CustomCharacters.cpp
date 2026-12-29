@@ -1,5 +1,5 @@
 #include <Driver/CustomCharacters.hpp>
-#include <Driver/HoloCharacters.hpp>
+#include <Driver/ShinyCharacters.hpp>
 #include <IO/Patches.hpp>
 #include <IO/RRUnlock.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
@@ -60,7 +60,7 @@ void CreateCharacterTable() {
             characterTables[character][slot] = IOOverrides::ConvertPathToEntryNumWithLooseOverride(path) >= 0;
         }
         for (u32 player = 0; player < 4; ++player) {
-            const u32 slot = selectedSlots[player][character] & ~HOLO_SLOT_FLAG;
+            const u32 slot = selectedSlots[player][character] & ~SHINY_SLOT_FLAG;
             if (slot > MAX_CUSTOM_CHARACTER_SLOTS || !characterTables[character][slot])
                 selectedSlots[player][character] = 0;
         }
@@ -76,7 +76,7 @@ static s32 LoadKartArchive(char *path, u32 size, const char *format, const char 
     }
 
     const u32 selected = character < CHARACTER_COUNT && !Restrictions::IsCharacterRestrictionConfigActive() && !Restrictions::IsVehicleRestrictionConfigActive() ? selectedSlots[player][character] : 0;
-    const u32 slot = selected & ~HOLO_SLOT_FLAG;
+    const u32 slot = selected & ~SHINY_SLOT_FLAG;
     if (player < 4) {
         menuKartCharacters[player] = character;
         menuKartSlots[player] = selected;
@@ -111,7 +111,7 @@ static bool RecolorMenuKartArchive(const ArchivesHolder *archive) {
         return false;
     ArchiveMgr *manager = ArchiveMgr::sInstance;
     const u32 player = archive - manager->kartModelsHolders;
-    if (player >= 4 || (menuKartSlots[player] & HOLO_SLOT_FLAG) == 0)
+    if (player >= 4 || (menuKartSlots[player] & SHINY_SLOT_FLAG) == 0)
         return true;
     static const char *const teamSuffixes[] = {"", "_blue", "_red"};
     for (u32 kart = STANDARD_KART_S; kart <= PHANTOM; ++kart) {
@@ -120,7 +120,7 @@ static bool RecolorMenuKartArchive(const ArchivesHolder *archive) {
             snprintf(name, sizeof(name), "%s%s.brres", ArchiveMgr::GetKartArchivePrefix(static_cast<KartId>(kart)), teamSuffixes[team]);
             void *model = manager->GetKartArchiveFile(player, name);
             if (model != nullptr)
-                RecolorHoloModel(model, menuKartCharacters[player], menuKartSlots[player] & ~HOLO_SLOT_FLAG, manager->allkartsModelsLoaders[player].dumpHeap);
+                RecolorShinyModel(model, menuKartCharacters[player], menuKartSlots[player] & ~SHINY_SLOT_FLAG, manager->allkartsModelsLoaders[player].dumpHeap);
         }
     }
     return true;
@@ -242,10 +242,10 @@ static bool BindDriverModel(u8 player, CharacterId characterId, u32 slot, EGG::E
 static void LoadDriverInBackground(u32 player) {
     DriverLoad &load = driverLoads[player];
     load.data = EGG::DvdRipper::LoadToMainRAM(load.path, nullptr, load.heap, EGG::DvdRipper::ALLOC_FROM_HEAD, 0, nullptr, nullptr);
-    const u32 base = load.slot & ~HOLO_SLOT_FLAG;
+    const u32 base = load.slot & ~SHINY_SLOT_FLAG;
     if (load.data != nullptr && load.slot != base) {
-        ChooseHoloColors(load.character, base, load.data, load.heap);
-        RecolorHoloModel(load.data, load.character, base, load.heap);
+        ChooseShinyColors(load.character, base, load.data, load.heap);
+        RecolorShinyModel(load.data, load.character, base, load.heap);
     }
     load.state = DRIVER_LOAD_READY;
 }
@@ -254,7 +254,7 @@ bool LoadDriverBRRES(u8 player, CharacterId characterId, u32 slot) {
     if (Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
         slot = 0;
     const u32 character = static_cast<u32>(characterId);
-    const u32 base = slot & ~HOLO_SLOT_FLAG;
+    const u32 base = slot & ~SHINY_SLOT_FLAG;
     if (character >= CHARACTER_COUNT || base > MAX_CUSTOM_CHARACTER_SLOTS || !characterTables[character][base])
         return false;
     if (customModels[player] != nullptr && customModels[player]->id == character && loadedSlots[player] == slot)
@@ -465,9 +465,9 @@ static void PageAfterControlUpdate(Page *page) {
             continue;
 
         const u32 selected = selectedSlots[player][character];
-        u32 slot = selected & ~HOLO_SLOT_FLAG;
-        if (direction > 0 && slot == selected && RRUnlock::IsHoloUnlocked(character, slot)) {
-            slot |= HOLO_SLOT_FLAG;
+        u32 slot = selected & ~SHINY_SLOT_FLAG;
+        if (direction > 0 && slot == selected && RRUnlock::IsShinyUnlocked(character, slot)) {
+            slot |= SHINY_SLOT_FLAG;
         } else if (direction > 0 || slot == selected) {
             for (u32 tries = 0; tries <= MAX_CUSTOM_CHARACTER_SLOTS; ++tries) {
                 if (direction < 0)
@@ -477,8 +477,8 @@ static void PageAfterControlUpdate(Page *page) {
                 if (characterTables[character][slot])
                     break;
             }
-            if (direction < 0 && RRUnlock::IsHoloUnlocked(character, slot))
-                slot |= HOLO_SLOT_FLAG;
+            if (direction < 0 && RRUnlock::IsShinyUnlocked(character, slot))
+                slot |= SHINY_SLOT_FLAG;
         }
         if (slot == selectedSlots[player][character])
             continue;
@@ -521,15 +521,15 @@ static void PageAfterControlUpdate(Page *page) {
         else if (customModels[player] != nullptr)
             manager->players[player].playerModel = customModels[player];
         const u32 nameBmgId = UI::GetCharacterNameBMGId(character, false, 12 + player);
-        if ((selectedSlots[player][character] & HOLO_SLOT_FLAG) == 0 || Restrictions::IsCharacterRestrictionConfigActive()) {
+        if ((selectedSlots[player][character] & SHINY_SLOT_FLAG) == 0 || Restrictions::IsCharacterRestrictionConfigActive()) {
             characterSelectPage->names[player].SetMessage(nameBmgId);
             continue;
         }
         // Gold "*", colour reset, then the normal name passed as a message argument.
-        static const wchar_t holoName[] = {0x1a, 0x0800, 0x0001, HOLO_NAME_COLOR, L'*', 0x1a, 0x0800, 0x0001, 0x0000, 0x1a, 0x0802, 0x0011, 0x0000, 0};
+        static const wchar_t shinyName[] = {0x1a, 0x0800, 0x0001, SHINY_NAME_COLOR, L'*', 0x1a, 0x0800, 0x0001, 0x0000, 0x1a, 0x0802, 0x0011, 0x0000, 0};
         Text::Info info;
         info.bmgToPass[0] = nameBmgId;
-        info.strings[0] = const_cast<wchar_t *>(holoName);
+        info.strings[0] = const_cast<wchar_t *>(shinyName);
         characterSelectPage->names[player].SetMessage(UI::BMG_TEXT, &info);
     }
 
@@ -543,7 +543,7 @@ static void PageAfterControlUpdate(Page *page) {
             continue;
         }
         const u32 character = static_cast<u32>(characterSelectPage->models[player].curCharacter);
-        const u32 authorBmgId = character < CHARACTER_COUNT ? UI::GetCharacterAuthorBMGId(character, selectedSlots[player][character] & ~HOLO_SLOT_FLAG) : 0;
+        const u32 authorBmgId = character < CHARACTER_COUNT ? UI::GetCharacterAuthorBMGId(character, selectedSlots[player][character] & ~SHINY_SLOT_FLAG) : 0;
         if (authorTextBmgIds[player] == authorBmgId)
             continue;
         author->isHidden = authorBmgId == 0 || !UI::SetCustomCharacterAuthorMessage(*author, authorBmgId);
