@@ -5,7 +5,9 @@
 #include <PulsarSystem.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
+#include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/System/Random.hpp>
+#include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <core/egg/DVD/DvdRipper.hpp>
 #include <core/nw4r/g3d/res/ResFile.hpp>
 #include <core/nw4r/g3d/res/ResTex.hpp>
@@ -19,6 +21,7 @@ namespace Driver {
 static HoloSkin skins[CHARACTER_COUNT][MAX_CUSTOM_CHARACTER_SLOTS + 1];
 static HoloColors mainColors;
 static HoloColors loaderColors;
+static bool holoUnlockSoundPending;
 
 static float Smoothstep(float edge0, float edge1, float value) {
     float t = (value - edge0) / (edge1 - edge0);
@@ -634,8 +637,22 @@ void RollHolo(u32 hud, u32 character) {
         return;
     RRUnlock::UnlockHolo(character, slot);
     selectedSlots[hud][character] = slot | HOLO_SLOT_FLAG;
-    Audio::RSARPlayer::PlaySoundById(SOUND_ID_UNLOCKED, 0, 0);
+    holoUnlockSoundPending = true;
 }
+
+static void ClearHoloUnlockSound() {
+    if (holoUnlockSoundPending && Section::GetSceneId(SectionMgr::sInstance->curSection->sectionId) != SCENE_ID_RACE)
+        holoUnlockSoundPending = false;
+}
+static SectionLoadHook clearHoloUnlockSound(ClearHoloUnlockSound);
+
+static void PlayHoloUnlockSound() {
+    if (!holoUnlockSoundPending || !Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN))
+        return;
+    holoUnlockSoundPending = false;
+    Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_NEW_RECORD, 0);
+}
+static RaceFrameHook playHoloUnlockSound(PlayHoloUnlockSound);
 
 }  // namespace Driver
 }  // namespace Pulsar
