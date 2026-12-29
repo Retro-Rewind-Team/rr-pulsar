@@ -1,5 +1,6 @@
 #include <Network/UI/TagUnlock.hpp>
 #include <Network/Ranking.hpp>
+#include <Driver/CustomCharacters.hpp>
 #include <SlotExpansion/UI/ExpansionUIMisc.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
@@ -108,6 +109,29 @@ void TagUnlock::OnActivate() {
 
     wchar_t friendCode[16];
     const u32 bmg = GetRequirement(*tag, info, friendCode);
+    wchar_t track[0x100];
+    if (tag->UsesTrack()) {
+        const wchar_t *src = GetCustomMsg(info.bmgToPass[0]);
+        u32 length = 0;
+        bool hasWhite = false;
+        while (src && *src) {
+            const u32 count = *src == 0x1a ? (src[1] >> 8) / sizeof(wchar_t) : 1;
+            if (!count || length + count >= sizeof(track) / sizeof(track[0]))
+                break;
+            memcpy(track + length, src, count * sizeof(wchar_t));
+            if (*src == 0x1a && src[1] == 0x0800 && src[2] == 1 && src[3] == 2) {
+                track[length + 3] = 0;  // Use the popup text color in place of white.
+                hasWhite = true;
+            }
+            length += count;
+            src += count;
+        }
+        if (hasWhite && !*src) {
+            track[length] = L'\0';
+            info.bmgToPass[0] = BMG_TEXT;
+            info.strings[0] = track;
+        }
+    }
     requirement.SetMessage(bmg, &info);
 }
 
@@ -130,8 +154,15 @@ u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wcha
             return BMG_TAG_GHOST_MODE + tag.mode;
     } else if (tag.rule == Tag::RANKING_BADGE)
         info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
-    else if (tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES || tag.rule == Tag::FAVORITE_CHARACTER || tag.rule == Tag::CHARACTER_EVENTS)
-        info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag.character), true);
+    else if (tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES || tag.rule == Tag::FAVORITE_CHARACTER || tag.rule == Tag::CHARACTER_EVENTS) {
+        if (tag.character == Driver::CHARACTER_COUNT) {
+            static wchar_t mii[] = L"Mii";
+            info.bmgToPass[0] = BMG_TEXT;
+            info.strings[0] = mii;
+        } else {
+            info.bmgToPass[0] = GetCharacterBMGId(static_cast<CharacterId>(tag.character), true);
+        }
+    }
     if ((tag.rule == Tag::ALL_TIMES || tag.rule == Tag::ALL_GHOSTS) && tag.mode)
         return BMG_TAG_CT_TIMES + tag.rule - Tag::ALL_TIMES;
     if (tag.rule >= Tag::LICENSE_CODE)
