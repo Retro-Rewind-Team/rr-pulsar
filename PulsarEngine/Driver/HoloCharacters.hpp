@@ -8,7 +8,11 @@ namespace Pulsar {
 namespace Driver {
 
 enum {
+#ifdef HOLO_BETA
+    HOLO_ODDS = 4,
+#else
     HOLO_ODDS = 1024,
+#endif
     HOLO_FILE_MAGIC = 0x53484e59,  // SHNY
     HOLO_RULE_LIMIT = 8,
     HOLO_SAMPLE_COUNT = 2048,
