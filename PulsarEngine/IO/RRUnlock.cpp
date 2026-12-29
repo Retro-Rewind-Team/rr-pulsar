@@ -7,8 +7,13 @@
 namespace Pulsar {
 namespace RRUnlock {
 
+#ifdef BETA
+static const char folder[] = "/RRUnlock";
+static const char path[] = "/RRUnlock/RRUnlockBeta.pul";
+#else
 static const char folder[] = "/RRUnlock";
 static const char path[] = "/RRUnlock/RRUnlock.pul";
+#endif
 static IO *unlockIO;
 OS::Mutex mutex;
 alignas(32) static Header header;

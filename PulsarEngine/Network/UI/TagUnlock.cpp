@@ -91,7 +91,7 @@ void TagUnlock::OnActivate() {
         title->color1[0] = title->color1[1] = ut::Color(255, 255, 255, 255);
         wchar_t unlocked[] = L"Character Unlocked!";
         wchar_t outfit[] = L"Mii Outfit C";
-        wchar_t milestone[] = L"You reached 30,000 VR!";
+        wchar_t milestone[] = L"Reached 30000 VR";
         info.strings[0] = unlocked;
         heading.SetMessage(BMG_TEXT, &info);
         info.strings[0] = outfit;
