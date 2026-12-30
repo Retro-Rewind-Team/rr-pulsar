@@ -940,7 +940,9 @@ enum SoundIDs {
     SOUND_ID_CARA_ENGINE = 0x2ab,
     SOUND_ID_CARA_BRAKING = 0x2ac,
     SOUND_ID_CARA_HORN = 0x2b1,
-    SOUND_ID_aDP_WATER = 0x309
+    SOUND_ID_aDP_WATER = 0x309,
+
+    SOUND_ID_WIFI_WIN = 0xef,
 };
 
 enum Team {

@@ -660,7 +660,7 @@ static void PlayShinyUnlockSound() {
     if (!shinyUnlockSoundPending || !Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN))
         return;
     shinyUnlockSoundPending = false;
-    Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_NEW_RECORD, 0);
+    Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_WIFI_WIN, 0);
 }
 static RaceFrameHook playShinyUnlockSound(PlayShinyUnlockSound);
 
