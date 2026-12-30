@@ -85,6 +85,14 @@ build/PulsarEngine/%.o: $(PULSAR)/%.S | build
 	@$(AS) $(ASFLAGS) -o $@ $<
 
 # External security sources
+ifneq ($(SECURE_EXISTS),)
+build/secure/DolphinRelease.hpp: $(SECURE)/Security/DolphinRelease.py .force | build
+	@python $< $@
+
+build/secure/Security/AntiCheat.o: CFLAGS += -i build/secure
+build/secure/Security/AntiCheat.o: build/secure/DolphinRelease.hpp
+endif
+
 build/secure/%.o: $(SECURE)/%.cpp | build
 	@echo Compiling Secure C++ $<...
 	@mkdir -p $(dir $@)
