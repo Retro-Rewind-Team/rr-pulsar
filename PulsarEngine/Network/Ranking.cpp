@@ -1,4 +1,5 @@
 #include <Network/Tag/Tag.hpp>
+#include <UI/VRLeaderboard/VRLeaderboard.hpp>
 #include <RetroRewind.hpp>
 #include <Network/Json.hpp>
 #include <Network/Ranking.hpp>
@@ -558,10 +559,12 @@ static void BeginBadgeDownloads() {
     }
 
     StartBadgeRefresh(pid);
+    UI::VRLeaderboardPage::CheckPlacement();
     Tag::Refresh();
 }
 
 static void ProcessPendingBadgeRequests() {
+    UI::VRLeaderboardPage::UpdatePlacement();
     if (s_badgeRequestActive)
         return;
 

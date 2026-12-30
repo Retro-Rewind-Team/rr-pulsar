@@ -138,6 +138,8 @@ void TagUnlock::OnActivate() {
 u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *friendCode) {
     info.intToPass[0] = tag.threshold;
     info.intToPass[1] = tag.slot;
+    if (tag.rule == Tag::VR_PLACEMENT)
+        return BMG_TAG_VR_REQUIREMENT;
     if (tag.rule == Tag::VEHICLE_WINS) {
         info.bmgToPass[0] = GetVehicleBMGId(static_cast<KartId>(tag.character));
         return (tag.threshold == 1 ? BMG_TAG_VEHICLE_SINGLE : BMG_TAG_VEHICLE) + 1;

@@ -22,6 +22,9 @@ public:
     static const u32 kWorkBufSize = 0x20000;
     static const u32 kRequestTimeoutMs = 45000;
 
+    static void CheckPlacement();
+    static void UpdatePlacement();
+
     VRLeaderboardPage();
     ~VRLeaderboardPage() override;
 
@@ -60,6 +63,8 @@ private:
     static int s_entryCount;
     static u32 s_apiPage;
     static u64 s_ownFriendCode;
+    static u32 s_scanPid;
+    static u32 FindPlacement();
     static u32 s_entrySoundCount;
 
     // The work buffer belongs to NHTTP until the callback runs, so a new request waits for the

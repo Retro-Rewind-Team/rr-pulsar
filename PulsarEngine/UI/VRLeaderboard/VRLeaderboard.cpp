@@ -1,5 +1,7 @@
 #include <UI/VRLeaderboard/VRLeaderboard.hpp>
 #include <Network/Json.hpp>
+#include <Network/Ranking.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <Network/NHTTPHelper.hpp>
 #include <UI/UI.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
@@ -91,6 +93,7 @@ VRLeaderboardPage::Entry *VRLeaderboardPage::s_entries = nullptr;
 int VRLeaderboardPage::s_entryCount = 0;
 u32 VRLeaderboardPage::s_apiPage = 0;
 u64 VRLeaderboardPage::s_ownFriendCode = 0;
+u32 VRLeaderboardPage::s_scanPid = 0;
 u32 VRLeaderboardPage::s_entrySoundCount = 0;
 u32 VRLeaderboardPage::s_requestGeneration = 0;
 bool VRLeaderboardPage::s_requestInFlight = false;
@@ -184,13 +187,6 @@ int VRLeaderboardPage::ParseResponse(const char *json) {
         Entry &entry = s_entries[count];
         memset(&entry, 0, sizeof(Entry));
 
-        char miiB64[192];
-        if (Network::Json::Get(object, "miiData", miiB64, sizeof(miiB64))) {
-            DecodeBase64(miiB64, reinterpret_cast<u8 *>(&entry.miiData), sizeof(entry.miiData));
-            CopyMiiName(entry);
-        }
-        if (entry.name[0] == L'\0')
-            Network::Json::Get(object, "name", entry.name, sizeof(entry.name) / sizeof(entry.name[0]));
         Network::Json::Get(object, "vr", entry.vr);
         Network::Json::Get(object, "rank", entry.rank);
 
@@ -208,6 +204,19 @@ int VRLeaderboardPage::ParseResponse(const char *json) {
             }
         }
 
+        if (s_scanPid) {
+            ++count;
+            continue;
+        }
+
+        char miiB64[192];
+        if (Network::Json::Get(object, "miiData", miiB64, sizeof(miiB64))) {
+            DecodeBase64(miiB64, reinterpret_cast<u8 *>(&entry.miiData), sizeof(entry.miiData));
+            CopyMiiName(entry);
+        }
+        if (entry.name[0] == L'\0')
+            Network::Json::Get(object, "name", entry.name, sizeof(entry.name) / sizeof(entry.name[0]));
+
         // Show the local Mii as it is now, not whatever the server last saw
         if (s_ownFriendCode != 0 && entry.friendCode == s_ownFriendCode) {
             Mii::ComputeRFLStoreData(entry.miiData, &rksysMgr->licenses[rksysMgr->curLicenseId].createID);
@@ -222,11 +231,11 @@ int VRLeaderboardPage::ParseResponse(const char *json) {
 
 void VRLeaderboardPage::OnLeaderboardReceived(s32 result, void *response, void *userdata) {
     Network::FinishNHTTPRequest();
-    s_requestInFlight = false;
 
     if (reinterpret_cast<u32>(userdata) != s_requestGeneration) {
         if (response != nullptr)
             NHTTPDestroyResponse(response);
+        s_requestInFlight = false;
         return;
     }
 
@@ -247,6 +256,7 @@ void VRLeaderboardPage::OnLeaderboardReceived(s32 result, void *response, void *
     s_entryCount = json != nullptr ? ParseResponse(json) : 0;
     Network::NHTTPFree(json);
     s_fetchState = s_entryCount > 0 ? FETCH_RECEIVED : FETCH_FAILED;
+    s_requestInFlight = false;
 }
 
 void VRLeaderboardPage::StartFetch(u32 apiPage) {
@@ -347,13 +357,55 @@ void VRLeaderboardPage::OnInit() {
     }
 }
 
+u32 VRLeaderboardPage::FindPlacement() {
+    for (int i = 0; i < s_entryCount; ++i) {
+        if (s_ownFriendCode && s_entries[i].friendCode == s_ownFriendCode)
+            return s_entries[i].rank;
+    }
+    return 0;
+}
+
+void VRLeaderboardPage::CheckPlacement() {
+    if (!Tag::placementTag || s_entries || s_requestInFlight)
+        return;
+    s_scanPid = Ranking::GetCurrentLicensePID();
+    if (!s_scanPid)
+        return;
+    RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    s_ownFriendCode = DWC::CreateFriendKey(&save.licenses[save.curLicenseId].dwcAccUserData);
+    s_entries = new (RKSystem::mInstance.EGGSystem, 0x20) Entry[kMaxEntries];
+    StartFetch(kPageCount / kPagesPerAPIFetch - 1);
+}
+
+void VRLeaderboardPage::UpdatePlacement() {
+    if (!s_scanPid || s_requestInFlight)
+        return;
+    if (s_scanPid == Ranking::GetCurrentLicensePID() && s_fetchState == FETCH_RECEIVED) {
+        const u32 rank = FindPlacement();
+        if (rank) {
+            Tag::Refresh(rank);
+        } else if (s_apiPage) {
+            // Start at the cutoff so most players only need one request. Include ties across pages.
+            const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+            if (save.licenses[save.curLicenseId].vr.points >= s_entries[0].vr) {
+                StartFetch(s_apiPage - 1);
+                return;
+            }
+        }
+    }
+    s_scanPid = 0;
+    delete[] s_entries;
+    s_entries = nullptr;
+}
+
 void VRLeaderboardPage::OnActivate() {
+    s_scanPid = 0;
     this->nextPageId = PAGE_NONE;
     this->curPage = 0;
 
     RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
     s_ownFriendCode = 0;
-    if (rksysMgr->curLicenseId < 4)
+    if (rksysMgr->curLicenseId >= 0 && rksysMgr->curLicenseId < 4)
         s_ownFriendCode = DWC::CreateFriendKey(&rksysMgr->licenses[rksysMgr->curLicenseId].dwcAccUserData);
 
     if (s_entries == nullptr)
@@ -384,6 +436,9 @@ void VRLeaderboardPage::OnUpdate() {
     }
 
     if (s_fetchState == FETCH_RECEIVED) {
+        const u32 rank = FindPlacement();
+        if (rank)
+            Tag::Refresh(rank);
         ShowResults();
         s_entrySoundCount = 0;
         s_fetchState = FETCH_SHOWN;

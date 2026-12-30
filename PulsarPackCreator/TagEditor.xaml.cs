@@ -33,7 +33,7 @@ namespace Pulsar_Pack_Creator
             "Character races or battles", "Vehicle races or battles", "Set a time on a track", "Total battles",
             "Tricks", "Distance (km)", "Distance in first (km)", "Wii Wheel races or battles", "Favorite vehicle",
             "Online race opponents beaten", "Online race opponents lost to", "Online battle opponents beaten",
-            "Online battle opponents lost to", "Grand Prix gold trophies", "Grand Prix star ranks" };
+            "Online battle opponents lost to", "Grand Prix gold trophies", "Grand Prix star ranks", "Best VR leaderboard rank" };
         public static readonly string[] Vehicles = {
             "Standard Kart S", "Standard Kart M", "Standard Kart L", "Booster Seat", "Classic Dragster", "Offroader",
             "Mini Beast", "Wild Wing", "Flame Flyer", "Cheep Charger", "Super Blooper", "Piranha Prowler",
@@ -132,7 +132,7 @@ namespace Pulsar_Pack_Creator
                 }
                 if (tag.Id == 0 || string.IsNullOrWhiteSpace(tag.Text) || tag.Text.Length > 32 ||
                     tag.Text.Any(c => char.IsControl(c) || char.IsSurrogate(c)) || required == 0 ||
-                    rule < 0 || character < 0 || (rule == 4 && (character == 24 || tag.Slot is < 1 or > 100)))
+                    rule < 0 || (tag.Rule == "Best VR leaderboard rank" && required > 500) || character < 0 || (rule == 4 && (character == 24 || tag.Slot is < 1 or > 100)))
                     throw new InvalidDataException("Use 1-32 printable characters and a positive requirement. Custom slots require a non-Mii character and slot 1-100.");
                 writer.Write(tag.Id);
                 writer.Write(required);
@@ -210,7 +210,7 @@ namespace Pulsar_Pack_Creator
             Vehicles.ItemsSource = TagDefinition.Vehicles;
             const string messages = "temp/PulsarBMG.txt";
             foreach (string line in PulsarRes.BMG.Split('\n').Concat(File.Exists(messages) ? File.ReadLines(messages) : Array.Empty<string>())) {
-                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x1183419)
+                if (IOBase.TryParseBMGLine(line.TrimEnd(), out uint id, out string message) && id is >= 0x1183390 and <= 0x118341a)
                     requirements[id] = message;
             }
             Rules.ItemsSource = TagDefinition.Rules.Distinct().ToArray();
@@ -306,6 +306,7 @@ namespace Pulsar_Pack_Creator
             FriendField.Visibility = tag.UsesFriendCode ? Visibility.Visible : Visibility.Collapsed;
             AmountField.Visibility = tag.UsesAmount ? Visibility.Visible : Visibility.Collapsed;
             AmountLabel.Text = tag.Rule switch {
+                "Best VR leaderboard rank" => "Top placement (1-500)",
                 "VR" or "BR" => $"Required {tag.Rule}",
                 "TT trophies" or "CT trophies" => "Trophies required",
                 "Character wins" or "Total wins" or "Vehicle wins" => "Wins required",
@@ -332,7 +333,9 @@ namespace Pulsar_Pack_Creator
                 uint first = !badge && !tag.UsesFriendCode && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
                 uint id = ghost ? 0x11833c0u + (uint)tag.Mode : first + (uint)tag.RuleId;
                 int stat = tag.RuleId - Array.IndexOf(TagDefinition.Rules, "Friend code");
-                if (stat >= 0)
+                if (tag.Rule == "Best VR leaderboard rank")
+                    id = 0x118341au;
+                else if (stat >= 0)
                     id = 0x1183400u + (uint)stat;
                 else if (tag.Rule == "Vehicle wins")
                     id = tag.Threshold == 1 ? 0x11833c8u : 0x11833c6u;

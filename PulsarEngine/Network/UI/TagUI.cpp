@@ -39,9 +39,12 @@ void TagUI::SetRow(PushButton &button, u32 index) {
     if (tag) {
         Text::Info info;
         wchar_t text[33] = {};
-        memcpy(text, tag->text, sizeof(tag->text));
+        if (tag->rule == Tag::VR_PLACEMENT)
+            info.intToPass[0] = tag->placement;
+        else
+            memcpy(text, tag->text, sizeof(tag->text));
         info.strings[0] = text;
-        button.SetMessage(BMG_TEXT, &info);
+        button.SetMessage(tag->rule == Tag::VR_PLACEMENT ? BMG_TAG_VR_PLACEMENT : BMG_TEXT, &info);
     } else {
         button.SetMessage(BMG_TAG_SHOW_COUNTRY);
     }

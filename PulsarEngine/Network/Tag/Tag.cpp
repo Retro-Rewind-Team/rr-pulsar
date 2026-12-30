@@ -1,4 +1,5 @@
 #include <Network/Tag/Tag.hpp>
+#include <UI/VRLeaderboard/VRLeaderboard.hpp>
 #include <Network/Ranking.hpp>
 #include <Network/FroomCPUs.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -22,6 +23,7 @@ u32 count;
 Definition *tags;
 static u32 currentPid;
 static u32 selected;
+Definition *placementTag;
 static UnlockQueue queues[4];
 static bool unlocked[RRUnlock::capacity];
 static bool *times;
@@ -39,7 +41,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
         tags = new Definition[RRUnlock::capacity];
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
-        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > GP_STARS || (tag.UsesVehicle() && tag.character > PHANTOM)
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > VR_PLACEMENT || (tag.rule == VR_PLACEMENT && tag.threshold > maxVRRank) || (tag.UsesVehicle() && tag.character > PHANTOM)
           || ((tag.rule <= RANKING_BADGE || tag.rule == FAVORITE_CHARACTER || tag.rule == CHARACTER_EVENTS) && tag.character > Driver::CHARACTER_COUNT)
           || (tag.UsesTrack() && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4) || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1))
           || (tag.UsesFriendCode() && tag.character > 127) || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
@@ -55,7 +57,10 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
                 Debug::FatalError("Too many online tags. Use up to 511 unique tags across RT, CT and BT.");
             Definition &loaded = tags[count++];
             loaded = tag;
-            if (tag.rule == CHARACTER_RACES) {
+            if (tag.rule == VR_PLACEMENT) {
+                loaded.placement = 0;
+                placementTag = &loaded;
+            } else if (tag.rule == CHARACTER_RACES) {
                 loaded.rule = CHARACTER_EVENTS;
             } else if (tag.rule == VEHICLE_RACES) {
                 loaded.rule = VEHICLE_EVENTS;
@@ -167,6 +172,8 @@ static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, c
         ctTrophies = Settings::Mgr::Get().GetCTTrophyCount();
         for (u32 mode = 0; mode < 4; ++mode) trophies += Settings::Mgr::Get().GetTrophyCount(static_cast<TTMode>(mode));
     }
+    if (placementTag)
+        placementTag->placement = profile.bestVRRank;
     u32 equipped = 0;
     for (u32 i = 0; i < count; ++i) {
         const Definition &tag = tags[i];
@@ -306,6 +313,10 @@ static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, c
                 case PODIUMS:
                     value = profile.podiums;
                     break;
+                case VR_PLACEMENT:
+                    if (tag.placement && tag.placement <= tag.threshold)
+                        value = tag.threshold;
+                    break;
                 case BR:
                     value = br;
                     break;
@@ -387,21 +398,25 @@ void AcknowledgeUnlock(const Definition *tag) {
     }
 }
 
-void CheckRatings(u32 pid, u32 vr, u32 br) {
+void CheckRatings(u32 pid, u32 vr, u32 br, u32 rank) {
     if (!pid || pid != Ranking::GetCurrentLicensePID())
         return;
     nw4r::ut::AutoMutexLock lock(RRUnlock::mutex);
     RRUnlock::Profile *profile = RRUnlock::Load(pid);
-    if (profile)
-        Evaluate(*profile, vr, br, false);
+    if (!profile)
+        return;
+    const bool improved = placementTag && rank && rank <= placementTag->threshold && (!profile->bestVRRank || rank < profile->bestVRRank);
+    if (improved)
+        profile->bestVRRank = rank;
+    Evaluate(*profile, vr, br, improved);
 }
 
-void Refresh() {
+void Refresh(u32 rank) {
     const u32 pid = Ranking::GetCurrentLicensePID();
     if (pid) {
         RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
         const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-        CheckRatings(pid, license.vr.points, license.br.points);
+        CheckRatings(pid, license.vr.points, license.br.points, rank);
     }
 }
 
@@ -502,6 +517,7 @@ static void SaveRaceProgress() {
         Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline);
     }
     if (onlineComplete) {
+        UI::VRLeaderboardPage::CheckPlacement();
         const RRUnlock::RaceCount *record = RRUnlock::RecordRace(pid, 0, RRUnlock::onlineId, false);
         const u32 online = record ? record->races : 0;
         const RRUnlock::RaceCount *progress = nullptr;
@@ -544,17 +560,27 @@ const Definition *Selected() {
 // The USER packet carries a nine-bit one-based index and seven check bits for mismatched packs.
 static u16 GetCode(u32 index) {
     const u32 id = tags[index].id;
-    return ((id ^ (id >> 8) ^ (id >> 16) ^ (id >> 24)) & 0x7f) << 9 | (index + 1);
+    // Reserve one check value for the placement carried in the low nine bits.
+    const u16 check = ((id ^ (id >> 8) ^ (id >> 16) ^ (id >> 24)) & 0x7f) << 9;
+    return (check == vrRankCode ? 0 : check) | (index + 1);
 }
 
 u16 SendTag() {
     const Definition *tag = Selected();
+    if (tag && tag->rule == VR_PLACEMENT)
+        return tag->placement ? vrRankCode | tag->placement : 0;
     return tag ? GetCode(tag - tags) : 0;
 }
 
-const Definition *ReceiveTag(u16 code) {
-    const u32 index = (code & RRUnlock::capacity) - 1;
-    if (index < count && code == GetCode(index))
+const Definition *ReceiveTag(u16 code, Definition &placement) {
+    const u32 rank = code & RRUnlock::capacity;
+    if ((code & ~RRUnlock::capacity) == vrRankCode && placementTag && rank && rank <= placementTag->threshold) {
+        placement = *placementTag;
+        placement.placement = rank;
+        return &placement;
+    }
+    const u32 index = rank - 1;
+    if (index < count && &tags[index] != placementTag && code == GetCode(index))
         return &tags[index];
     return nullptr;
 }
@@ -587,8 +613,11 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
         text[14] = L'\n';
         start = 15;
     }
-    memcpy(text + start, tag.text, sizeof(tag.text));
     Text::Info info;
+    if (tag.rule == VR_PLACEMENT)
+        info.intToPass[0] = tag.placement;
+    else
+        memcpy(text + start, tag.text, sizeof(tag.text));
     info.strings[0] = text;
     const float height = box->fontSizeY;
     const float spacing = box->lineSpace;
@@ -596,7 +625,7 @@ void Show(LayoutUIControl &control, const char *pane, const Definition &tag, con
         box->fontSizeY *= 0.5f;
         box->lineSpace = 0.0f;
     }
-    control.SetTextBoxMessage(pane, UI::BMG_TEXT, &info);
+    control.SetTextBoxMessage(pane, tag.rule == VR_PLACEMENT ? UI::BMG_TAG_VR_PLACEMENT : UI::BMG_TEXT, &info);
     box->fontSizeY = height;
     box->lineSpace = spacing;
     const bool userId = strcmp(pane, "user_id") == 0;
@@ -624,10 +653,11 @@ bool SetResultTag(LayoutUIControl &control, const Definition *tag) {
 }
 
 static const Definition *globeTags[12];
+static Definition globePlacements[12];
 
 static void SetMatchingMii(MiiGroup &group, u8 index, u8 aid, u8 slot) {
     group.ReplaceMiiByPlayerMii(index, aid, slot);
-    globeTags[index] = ReceiveTag(slot ? 0 : RKNet::USERHandler::sInstance->receivedPackets[aid].tagCode);
+    globeTags[index] = ReceiveTag(slot ? 0 : RKNet::USERHandler::sInstance->receivedPackets[aid].tagCode, globePlacements[index]);
 }
 kmCall(0x80609e20, SetMatchingMii);
 

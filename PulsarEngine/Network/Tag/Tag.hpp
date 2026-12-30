@@ -49,7 +49,8 @@ enum Rule {
     BATTLE_OPPONENTS_BEATEN,
     BATTLE_OPPONENTS_LOST,
     GP_GOLDS,
-    GP_STARS
+    GP_STARS,
+    VR_PLACEMENT
 };
 
 struct Definition {
@@ -58,8 +59,13 @@ struct Definition {
     u32 color;
     u8 rule;
     u8 character;
-    u8 slot;
-    u8 mode;
+    union {
+        struct {
+            u8 slot;
+            u8 mode;
+        };
+        u16 placement;
+    };
     wchar_t text[32];
 
     bool UsesTrack() const {
@@ -88,6 +94,8 @@ struct Section {
     Definition tags[1];
 };
 
+const u32 maxVRRank = 500;
+const u16 vrRankCode = 123 << 9;
 const u32 miiOutfitCVR = 30000;
 
 struct PendingRace {
@@ -119,8 +127,9 @@ struct UnlockQueue {
 
 extern u32 count;
 extern Definition *tags;
+extern Definition *placementTag;
 void Load(const ConfigFile &config, u32 size, u32 firstTrack);
-void Refresh();
+void Refresh(u32 rank = 0);
 void LoadTimes();
 void RecordTime(u32 track);
 bool IsMiiOutfitCUnlocked();
@@ -128,12 +137,12 @@ bool NextUnlock(const Definition *&tag);
 void AcknowledgeUnlock(const Definition *tag);
 void FinishRace(u8 playerId);
 void FinishOnlineRace();
-void CheckRatings(u32 pid, u32 vr, u32 br);
+void CheckRatings(u32 pid, u32 vr, u32 br, u32 rank = 0);
 bool IsUnlocked(u32 id);
 void Select(u32 id);
 const Definition *Selected();
 u16 SendTag();
-const Definition *ReceiveTag(u16 code);
+const Definition *ReceiveTag(u16 code, Definition &placement);
 bool SetResultTag(LayoutUIControl &control, const Definition *tag);
 void ClearColor(LayoutUIControl &control, bool globe = false);
 void Show(LayoutUIControl &control, const char *pane, const Definition &tag, const wchar_t *friendCode = nullptr);

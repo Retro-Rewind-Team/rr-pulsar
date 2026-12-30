@@ -35,6 +35,7 @@ typedef struct {
     unsigned int pid[12];
     unsigned char country[12];
     const Tag::Definition *tags[12];
+    Tag::Definition placements[12];
 } SavedFc;
 
 SavedFc savedFc;
@@ -44,7 +45,7 @@ void saveFcAndCountry(const u8 *base, u32 playerOffset, u32 slot) {
     const RKNet::USERPacket &packet = *reinterpret_cast<const RKNet::USERPacket *>(base + offsetof(RKNet::USERHandler, receivedPackets));
     savedFc.pid[index] = static_cast<u32>(packet.fc);
     savedFc.country[index] = packet.country;
-    savedFc.tags[index] = Tag::ReceiveTag(slot ? 0 : packet.tagCode);
+    savedFc.tags[index] = Tag::ReceiveTag(slot ? 0 : packet.tagCode, savedFc.placements[index]);
 }
 
 asmFunc saveFcAndCountryHook() {

@@ -29,7 +29,8 @@ struct Profile {
     u32 characterWins[Driver::CHARACTER_COUNT + 1];
     u32 slotRaces[Driver::CHARACTER_COUNT][Driver::MAX_CUSTOM_CHARACTER_SLOTS];
     u32 unlocked[capacity];
-    MiiOutfitCState miiOutfitC;
+    u16 bestVRRank;
+    u16 miiOutfitC;
 };
 static_assert(sizeof(Profile) % 32 == 0, "RRUnlock record alignment");
 
