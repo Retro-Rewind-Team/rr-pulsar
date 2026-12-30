@@ -1,6 +1,8 @@
 #include <Driver/ShinyCharacters.hpp>
+#include <GlobalFunction.hpp>
 #include <IO/Patches.hpp>
 #include <IO/RRUnlock.hpp>
+#include <Network/Rating/RatingMulti.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <PulsarSystem.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
@@ -645,8 +647,13 @@ void RollShiny(u32 hud, u32 character) {
     if (slot == 0 || (slot & SHINY_SLOT_FLAG) != 0 || RRUnlock::IsShinyUnlocked(character, slot))
         return;
     static Random random;
-    if (random.NextLimited(SHINY_ODDS) != 0)
+    const float multiplier = IsPublicRoom() ? Network::GetRatingMultiplier() : 1.0f;
+    if (multiplier > 1.0f) {
+        if (random.NextFloat() >= multiplier / SHINY_ODDS)
+            return;
+    } else if (random.NextLimited(SHINY_ODDS) != 0) {
         return;
+    }
     RRUnlock::UnlockShiny(character, slot);
     selectedSlots[hud][character] = slot | SHINY_SLOT_FLAG;
     shinyUnlockHuds |= 1 << hud;

@@ -48,13 +48,7 @@ static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
     NHTTPFree(request);
 }
 
-static void FetchRaceMultiplier() {
-    if (GameScene::GetCurrent()->id != SCENE_ID_RACE)
-        return;
-    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
-    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE)
-        return;
-
+static void FetchRatingMultiplier() {
     {
         nw4r::ut::AutoInterruptLock lock;
         ++raceGeneration;
@@ -78,11 +72,22 @@ static void FetchRaceMultiplier() {
         NHTTPFree(request);
     }
 }
+
+static void FetchRaceMultiplier() {
+    if (GameScene::GetCurrent()->id != SCENE_ID_RACE)
+        return;
+    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
+    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE)
+        return;
+    FetchRatingMultiplier();
+}
 static RaceLoadHook fetchMultiplierOnRaceLoad(FetchRaceMultiplier);
 
 static void OnRatingLogin(DWC::Error error, int profileId, void *param) {
-    if (error == DWC::DWC_ERROR_NONE)
+    if (error == DWC::DWC_ERROR_NONE) {
         StoreRatingUponConnection(profileId);
+        FetchRatingMultiplier();
+    }
     originalLoginCallback(error, profileId, param);
 }
 
@@ -94,11 +99,7 @@ static BOOL LoginWithRating(const wchar_t *name, const char *reserved, DWC::Logi
 }
 kmCall(0x80658cdc, LoginWithRating);
 
-float ApplyRatingMultiplier(float change) {
-    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
-    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE)
-        return change;
-
+float GetRatingMultiplier() {
     float multiplier = ratingMultiplier;
     const ServerDateTime &date = *ServerDateTime::sInstance;
     if (date.IsVRMultiplierWeekend() && date.GetCurrentVRMultiplierRegion() == System::sInstance->netMgr.region)
@@ -110,7 +111,15 @@ float ApplyRatingMultiplier(float change) {
         multiplier = 2.5f;
     else if (!(multiplier >= 1.0f))
         multiplier = 1.0f;
+    return multiplier;
+}
 
+float ApplyRatingMultiplier(float change) {
+    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
+    if (mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE)
+        return change;
+
+    const float multiplier = GetRatingMultiplier();
     change *= multiplier;
     if (change < -210.0f)
         return -210.0f;

@@ -17,6 +17,7 @@ struct MultiplierRequest {
     u32 generation;
 };
 
+float GetRatingMultiplier();
 float ApplyRatingMultiplier(float change);
 
 }  // namespace Network
