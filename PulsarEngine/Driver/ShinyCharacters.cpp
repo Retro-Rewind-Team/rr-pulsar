@@ -644,7 +644,7 @@ void RollShiny(u32 hud, u32 character) {
     if (hud >= 4 || character >= CHARACTER_COUNT || Restrictions::IsCharacterRestrictionConfigActive() || Restrictions::IsVehicleRestrictionConfigActive())
         return;
     const u32 slot = selectedSlots[hud][character];
-    if (slot == 0 || (slot & SHINY_SLOT_FLAG) != 0 || RRUnlock::IsShinyUnlocked(character, slot))
+    if (!RRUnlock::TryRollShiny(character, slot))
         return;
     static Random random;
     const float multiplier = IsPublicRoom() ? Network::GetRatingMultiplier() : 1.0f;

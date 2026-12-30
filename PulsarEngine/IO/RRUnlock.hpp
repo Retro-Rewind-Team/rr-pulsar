@@ -62,6 +62,8 @@ extern OS::Mutex mutex;
 
 void Init(IO &io);
 bool IsShinyUnlocked(u32 character, u32 slot);
+bool TryRollShiny(u32 character, u32 slot);
+void FinishShinyRace(u32 character, u32 slot);
 void UnlockShiny(u32 character, u32 slot);
 Profile *Load(u32 pid);
 bool Save();

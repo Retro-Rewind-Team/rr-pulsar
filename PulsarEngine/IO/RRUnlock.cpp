@@ -20,6 +20,7 @@ alignas(32) static Header header;
 alignas(32) static Profile profile;
 static u32 offset;
 static bool dirty;
+static ShinyUnlocks pendingRaces[2];
 
 void Init(IO &io) {
     OS::InitMutex(&mutex);
@@ -60,6 +61,27 @@ bool IsShinyUnlocked(u32 character, u32 slot) {
     const u32 index = GetShinyIndex(character, slot);
     nw4r::ut::AutoMutexLock lock(mutex);
     return (header.shiny[index].slots[character][slot / 8] & (1 << (slot % 8))) != 0;
+}
+
+bool TryRollShiny(u32 character, u32 slot) {
+    if (character >= Driver::CHARACTER_COUNT || slot == 0 || slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)
+        return false;
+    const u32 index = GetShinyIndex(character, slot);
+    nw4r::ut::AutoMutexLock lock(mutex);
+    u8 &pending = pendingRaces[index].slots[character][slot / 8];
+    const u8 mask = 1 << (slot % 8);
+    if ((pending | header.shiny[index].slots[character][slot / 8]) & mask)
+        return false;
+    pending |= mask;
+    return true;
+}
+
+void FinishShinyRace(u32 character, u32 slot) {
+    if (character >= Driver::CHARACTER_COUNT || slot == 0 || slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)
+        return;
+    const u32 index = GetShinyIndex(character, slot);
+    nw4r::ut::AutoMutexLock lock(mutex);
+    pendingRaces[index].slots[character][slot / 8] &= ~(1 << (slot % 8));
 }
 
 void UnlockShiny(u32 character, u32 slot) {

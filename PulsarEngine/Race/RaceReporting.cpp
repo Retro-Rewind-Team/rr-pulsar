@@ -1,4 +1,6 @@
+#include <IO/RRUnlock.hpp>
 #include <Network/Tag/Tag.hpp>
+#include <Race/CustomCharacters.hpp>
 #include <MarioKartWii/Scene/RaceScene.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/Driver/DriverManager.hpp>
@@ -31,15 +33,26 @@ void UpdateRaceInstances() {
 void EndPlayerRaceHook(Raceinfo *_this, u8 playerIdx) {
     _this->EndPlayerRace(playerIdx);
     Tag::FinishRace(playerIdx);
-    if (!DriverMgr::isOnlineRace)
-        return;
 
     Racedata *raceData = Racedata::sInstance;
     if (!raceData)
         return;
 
-    RacedataPlayer *racePlayer = &raceData->racesScenario.players[playerIdx];
+    const RacedataScenario &race = raceData->racesScenario;
+    const RacedataPlayer *racePlayer = &race.players[playerIdx];
     if (racePlayer->playerType == PLAYER_REAL_LOCAL) {
+        const RaceinfoPlayer &info = *_this->players[playerIdx];
+        const GameMode mode = race.settings.gamemode;
+        const bool battle = mode == MODE_BATTLE || mode == MODE_PUBLIC_BATTLE || mode == MODE_PRIVATE_BATTLE;
+        const bool racing = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE || mode == MODE_PRIVATE_VS || mode == MODE_PUBLIC_VS;
+        if (race.settings.gametype == GAMETYPE_DEFAULT && !(info.stateFlags & 0x10) && info.raceFinishTime->isActive && ((racing && info.status == 1) || (battle && info.status != 2))) {
+            const u32 slot = Race::GetPlayerCustomCharacterSlot(playerIdx, racePlayer->characterId) & ~Driver::SHINY_SLOT_FLAG;
+            RRUnlock::FinishShinyRace(racePlayer->characterId, slot);
+        }
+
+        if (!DriverMgr::isOnlineRace)
+            return;
+
         RKNet::Controller *netController = RKNet::Controller::sInstance;
         RKNet::ControllerSub &sub = netController->subs[netController->currentSub];
 
