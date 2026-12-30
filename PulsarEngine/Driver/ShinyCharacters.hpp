@@ -11,7 +11,7 @@ enum {
 #ifdef SHINY_BETA
     SHINY_ODDS = 4,
 #else
-    SHINY_ODDS = 1024,
+    SHINY_ODDS = 512,
 #endif
     SHINY_SPARKLE_DELAY = 30,
     SHINY_SPARKLE_FRAMES = 30,
