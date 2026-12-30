@@ -19,6 +19,7 @@ static const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=beta
 static const char multiplierUrl[] = "http://rwfc.net/api/multiplier?channel=stable";
 #endif
 
+float menuMultiplier = 1.0f;
 float ratingMultiplier = 1.0f;
 u32 raceGeneration;
 DWC::LoginCallback originalLoginCallback;
@@ -38,8 +39,12 @@ static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
             char extra;
             if (sscanf(value, "%f %c", &multiplier, &extra) == 1) {
                 nw4r::ut::AutoInterruptLock lock;
-                if (request->generation == raceGeneration)
-                    ratingMultiplier = multiplier;
+                if (request->generation == raceGeneration) {
+                    if (!request->menuOnly)
+                        ratingMultiplier = multiplier;
+                    if (multiplier >= 0.0f)
+                        menuMultiplier = multiplier;
+                }
             }
         }
     }
@@ -48,11 +53,12 @@ static void OnMultiplierReceived(s32 result, void *response, void *userdata) {
     NHTTPFree(request);
 }
 
-static void FetchRatingMultiplier() {
+static void FetchRatingMultiplier(bool menuOnly = false) {
     {
         nw4r::ut::AutoInterruptLock lock;
         ++raceGeneration;
-        ratingMultiplier = 1.0f;
+        if (!menuOnly)
+            ratingMultiplier = 1.0f;
     }
     if (!PrepareNHTTPRequest())
         return;
@@ -61,6 +67,7 @@ static void FetchRatingMultiplier() {
     if (request == nullptr)
         return;
     request->generation = raceGeneration;
+    request->menuOnly = menuOnly;
     void *httpRequest = NHTTPCreateRequest(multiplierUrl, 0, request->buffer, sizeof(request->buffer), reinterpret_cast<void *>(&OnMultiplierReceived), request);
     if (httpRequest == nullptr) {
         NHTTPFree(request);
@@ -71,6 +78,12 @@ static void FetchRatingMultiplier() {
         FinishNHTTPRequest();
         NHTTPFree(request);
     }
+}
+
+void RefreshMenuMultiplier() {
+    RKNet::Controller *controller = RKNet::Controller::sInstance;
+    if (controller != nullptr && controller->connectionState >= RKNet::CONNECTIONSTATE_LOGIN_FRIENDS_SYNCED)
+        FetchRatingMultiplier(true);
 }
 
 static void FetchRaceMultiplier() {
@@ -99,10 +112,8 @@ static BOOL LoginWithRating(const wchar_t *name, const char *reserved, DWC::Logi
 }
 kmCall(0x80658cdc, LoginWithRating);
 
-float GetRatingMultiplier() {
-    float multiplier = ratingMultiplier;
-    const ServerDateTime &date = *ServerDateTime::sInstance;
-    if (date.IsVRMultiplierWeekend() && date.GetCurrentVRMultiplierRegion() == System::sInstance->netMgr.region)
+float CalculateRatingMultiplier(float multiplier, bool weekend) {
+    if (weekend)
         multiplier *= 1.5f;
 #ifdef BETA
     multiplier *= 1.25f;
@@ -112,6 +123,11 @@ float GetRatingMultiplier() {
     else if (!(multiplier >= 1.0f))
         multiplier = 1.0f;
     return multiplier;
+}
+
+float GetRatingMultiplier() {
+    const ServerDateTime &date = *ServerDateTime::sInstance;
+    return CalculateRatingMultiplier(ratingMultiplier, date.IsVRMultiplierWeekend() && date.GetCurrentVRMultiplierRegion() == System::sInstance->netMgr.region);
 }
 
 float ApplyRatingMultiplier(float change) {

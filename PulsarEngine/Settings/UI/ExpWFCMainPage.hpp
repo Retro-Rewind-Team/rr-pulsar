@@ -51,6 +51,7 @@ private:
     PushButton leaderboardButton;
     LayoutUIControl playerCount;
     LayoutUIControl rankInfo;
+    bool checkMultiplierOnEntry;
 
 public:
     PulPageId topSettingsPage;

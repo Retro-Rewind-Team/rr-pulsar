@@ -6,6 +6,7 @@
 #include <Settings/UI/SettingsPageSelect.hpp>
 #include <UI/UI.hpp>
 #include <Network/Ranking.hpp>
+#include <Network/Rating/RatingMulti.hpp>
 #include <UI/PlayerCount.hpp>
 #include <PulsarSystem.hpp>
 #include <Network/ServerDateTime.hpp>
@@ -50,6 +51,8 @@ kmWrite24(0x80899a36, 'PUL');  // 8064ba38
 kmWrite24(0x80899a5B, 'PUL');  // 8064ba90
 
 void ExpWFCMain::OnInit() {
+    this->checkMultiplierOnEntry = true;
+    Network::RefreshMenuMultiplier();
     this->InitControlGroup(13);
     WFCMainMenu::OnInit();
     this->AddControl(6, settingsButton, 0);
@@ -155,8 +158,89 @@ void ExpWFCMain::ExtOnButtonSelect(PushButton &button, u32 hudSlotId) {
     this->bottomText.SetMessage(BMG_RANKING_TEXT, 0);
 }
 
+static int DisplayedVRMultiplier(float multiplier, bool weekend) {
+    return static_cast<int>(Network::CalculateRatingMultiplier(multiplier, weekend) * 1000.0f + 0.5f);
+}
+
+static void FormatVRMultiplier(wchar_t *text, int thousandths) {
+    if (thousandths % 1000 == 0) {
+        swprintf(text, 8, L"%dx", thousandths / 1000);
+    } else {
+        swprintf(text, 8, L"%d.%03d", thousandths / 1000, thousandths % 1000);
+        int end = 5;
+        while (text[end - 1] == L'0') --end;
+        text[end] = L'x';
+        text[end + 1] = L'\0';
+    }
+}
+
+static void ShowVRMultiplier(ExpWFCMain &page) {
+    static int lastGlobal;
+    static int lastWeekend;
+    static u8 lastRegion;
+    const ServerDateTime &date = *ServerDateTime::sInstance;
+    u8 region = lastRegion;
+    if (date.isValid)
+        region = date.IsVRMultiplierWeekend() ? date.GetCurrentVRMultiplierRegion() : 0;
+
+    const float multiplier = Network::menuMultiplier;
+    const int global = multiplier > 1.0f ? DisplayedVRMultiplier(multiplier, false) : 0;
+    const int weekend = region ? DisplayedVRMultiplier(multiplier, true) : 0;
+    if (lastGlobal == global && lastWeekend == weekend && lastRegion == region)
+        return;
+
+    Pages::MessageBoxTransparent *box = SectionMgr::sInstance->curSection->Get<Pages::MessageBoxTransparent>();
+    if (box == nullptr)
+        return;
+
+    Text::Info info;
+    u32 bmgId = BMG_VR_BONUS_ENDED;
+    wchar_t rate[8], weekendRate[8];
+    if (global) {
+        FormatVRMultiplier(rate, global);
+        info.strings[0] = rate;
+        bmgId = BMG_VR_MULTIPLIER;
+    }
+    if (region) {
+        switch (region) {
+            case Network::REGION_200:
+                info.bmgToPass[0] = BMG_200_BUTTON;
+                break;
+            case Network::REGION_OTT:
+                info.bmgToPass[0] = BMG_OTT_BUTTON;
+                break;
+            case Network::REGION_ITEMRAIN:
+                info.bmgToPass[0] = BMG_ITEM_RAIN_BUTTON;
+                break;
+            case Network::REGION_CTS:
+                info.bmgToPass[0] = BMG_CT_BUTTON;
+                break;
+            case Network::REGION_REGS:
+                info.bmgToPass[0] = BMG_REGULAR_BUTTON;
+                break;
+            default:
+                return;
+        }
+        FormatVRMultiplier(weekendRate, weekend);
+        info.strings[1] = weekendRate;
+        bmgId = global ? BMG_VR_MULTIPLIER_WEEKEND : BMG_VR_WEEKEND;
+    }
+
+    box->Reset();
+    box->SetMessageWindowText(bmgId, &info);
+    page.AddPageLayer(PAGE_MESSAGE_BOX_TRANSPARENT, 0);
+    lastGlobal = global;
+    lastWeekend = weekend;
+    lastRegion = region;
+}
+
 void ExpWFCMain::BeforeControlUpdate() {
     WFCMainMenu::BeforeControlUpdate();
+
+    if (this->checkMultiplierOnEntry && this->currentState == STATE_ACTIVE && !this->updateState && SectionMgr::sInstance->curSection->GetTopLayerPage() == this) {
+        this->checkMultiplierOnEntry = false;
+        ShowVRMultiplier(*this);
+    }
 
     int totalPlayers;
     PlayerCount::GetNumbersTotal(totalPlayers);

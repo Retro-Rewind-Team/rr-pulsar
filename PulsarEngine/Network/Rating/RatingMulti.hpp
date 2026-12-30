@@ -15,8 +15,13 @@ extern DWC::LoginCallback originalLoginCallback;
 struct MultiplierRequest {
     char buffer[0x1000];
     u32 generation;
+    bool menuOnly;
 };
 
+extern float menuMultiplier;
+
+void RefreshMenuMultiplier();
+float CalculateRatingMultiplier(float multiplier, bool weekend);
 float GetRatingMultiplier();
 float ApplyRatingMultiplier(float change);
 
