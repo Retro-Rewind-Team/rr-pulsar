@@ -2,6 +2,7 @@
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <Network/Rating/PlayerRating.hpp>
 #include <Network/Rating/RatingMulti.hpp>
+#include <Network/Rating/VRModification.hpp>
 #include <IO/RRRating.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/UI/Section/SectionParams.hpp>
@@ -119,9 +120,11 @@ u32 GetPlayerRating(u8 aid, bool isBattle, u32 fallback) {
         return fallback;
     const PulSELECT &packet = ExpSELECTHandler::Get().receivedPackets[aid];
     const u32 points = isBattle ? packet.br : packet.vr;
-    if (points > RRRating::maxRating)
-        return RRRating::maxRating;
-    return points != 0 ? points : fallback;
+    if (points == 0 || points > RRRating::maxRating)
+        return fallback;
+    if (!isBattle && (ExceedsLeaderboardVR(points) || (points == RRRating::maxRating && topLeaderboardVR <= 0)))
+        return fallback;
+    return points;
 }
 
 static void ImportRaceRatings(SectionParams &params) {

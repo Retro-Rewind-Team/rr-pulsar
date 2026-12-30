@@ -49,6 +49,11 @@ static void OnLeaderboardReceived(s32 result, void *response, void *buffer) {
     topLeaderboardVR = static_cast<s32>(vr);
 }
 
+bool ExceedsLeaderboardVR(u32 vr) {
+    const s32 topVR = topLeaderboardVR;
+    return topVR > 0 && vr >= static_cast<u32>(topVR) + vrModificationMargin;
+}
+
 // Runs on the network thread from Controller::ConnectToWFC, so blocking here does not stall the UI.
 bool PreventVRModification() {
     const RKSYS::Mgr *save = RKSYS::Mgr::sInstance;
@@ -75,9 +80,7 @@ bool PreventVRModification() {
     const u64 start = OS::GetTime();
     while (topLeaderboardVR < 0 && OS::TicksToMilliseconds(OS::GetTime() - start) < vrModificationTimeoutMs) VI::WaitForRetrace();
 
-    const s32 topVR = topLeaderboardVR;
-    const u32 userVR = save->licenses[save->curLicenseId].vr.points;
-    if (topVR <= 0 || userVR < static_cast<u32>(topVR) + vrModificationMargin)
+    if (!ExceedsLeaderboardVR(save->licenses[save->curLicenseId].vr.points))
         return false;
 
     RKNet::Controller::sInstance->SetDisconnectInfo(1, VR_MODIFICATION_ERROR_CODE);

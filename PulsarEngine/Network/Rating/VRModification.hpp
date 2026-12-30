@@ -14,6 +14,7 @@ const u32 vrLeaderboardBufferSize = 0x20000;
 // -1 while the request is pending, 0 if it failed, otherwise #1's VR.
 extern volatile s32 topLeaderboardVR;
 
+bool ExceedsLeaderboardVR(u32 vr);
 bool PreventVRModification();
 
 }  // namespace Network
