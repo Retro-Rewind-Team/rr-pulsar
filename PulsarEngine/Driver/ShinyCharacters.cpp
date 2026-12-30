@@ -5,6 +5,7 @@
 #include <PulsarSystem.hpp>
 #include <MarioKartWii/Archive/ArchiveMgr.hpp>
 #include <MarioKartWii/Audio/RSARPlayer.hpp>
+#include <MarioKartWii/Effect/PlayerEffects.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
 #include <MarioKartWii/System/Random.hpp>
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
@@ -21,7 +22,8 @@ namespace Driver {
 static ShinySkin skins[CHARACTER_COUNT][MAX_CUSTOM_CHARACTER_SLOTS + 1];
 static ShinyColors mainColors;
 static ShinyColors loaderColors;
-static bool shinyUnlockSoundPending;
+static u8 shinyUnlockHuds;
+static u8 shinyUnlockFrames;
 
 static float Smoothstep(float edge0, float edge1, float value) {
     float t = (value - edge0) / (edge1 - edge0);
@@ -647,22 +649,39 @@ void RollShiny(u32 hud, u32 character) {
         return;
     RRUnlock::UnlockShiny(character, slot);
     selectedSlots[hud][character] = slot | SHINY_SLOT_FLAG;
-    shinyUnlockSoundPending = true;
+    shinyUnlockHuds |= 1 << hud;
 }
 
-static void ClearShinyUnlockSound() {
-    if (shinyUnlockSoundPending && Section::GetSceneId(SectionMgr::sInstance->curSection->sectionId) != SCENE_ID_RACE)
-        shinyUnlockSoundPending = false;
+static void ClearShinyUnlock() {
+    if (shinyUnlockHuds && (shinyUnlockFrames || Section::GetSceneId(SectionMgr::sInstance->curSection->sectionId) != SCENE_ID_RACE)) {
+        shinyUnlockHuds = 0;
+        shinyUnlockFrames = 0;
+    }
 }
-static SectionLoadHook clearShinyUnlockSound(ClearShinyUnlockSound);
+static SectionLoadHook clearShinyUnlock(ClearShinyUnlock);
 
-static void PlayShinyUnlockSound() {
-    if (!shinyUnlockSoundPending || !Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN))
-        return;
-    shinyUnlockSoundPending = false;
-    Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_WIFI_WIN, 0);
+static void UpdateShinyUnlock() {
+    if (shinyUnlockFrames) {
+        if (--shinyUnlockFrames == 0)
+            shinyUnlockHuds = 0;
+    } else if (shinyUnlockHuds && Raceinfo::sInstance->IsAtLeastStage(RACESTAGE_COUNTDOWN)) {
+        shinyUnlockFrames = SHINY_SPARKLE_DELAY + SHINY_SPARKLE_FRAMES;
+        Audio::RSARPlayer::sInstance->PlaySound(SOUND_ID_WIFI_WIN, 0);
+    }
 }
-static RaceFrameHook playShinyUnlockSound(PlayShinyUnlockSound);
+static RaceFrameHook updateShinyUnlock(UpdateShinyUnlock);
+
+static void UpdateShinySparkles(Effects::Player *effects) {
+    if (shinyUnlockFrames && shinyUnlockFrames <= SHINY_SPARKLE_FRAMES && !effects->automaticDisable) {
+        const RacedataPlayer &player = Racedata::sInstance->racesScenario.players[effects->playerId];
+        if (player.playerType == PLAYER_REAL_LOCAL && (shinyUnlockHuds & (1 << player.hudSlotId))) {
+            effects->CreateStarEffect();
+            return;
+        }
+    }
+    effects->UpdateStarEffect();
+}
+kmCall(0x80694d48, UpdateShinySparkles);
 
 }  // namespace Driver
 }  // namespace Pulsar
