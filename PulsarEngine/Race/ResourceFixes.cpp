@@ -7,6 +7,9 @@
 
 namespace Pulsar {
 
+// allocate the 64 kib vf work buffer from root mem2 to leave room for the gx fifo in the system heap
+kmWrite32(0x800091cc, 0x807f001c);  // lwz r3, 0x1c(r31)
+
 // Only implicit heap allocations reach this call. Both race heaps reset together.
 static void *AllocateRaceObject(EGG::Heap &heap, u32 size, s32 alignment) {
     void *block = heap.alloc(size, alignment);

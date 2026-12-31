@@ -127,7 +127,8 @@ public:
     s32 startBoostIdx;  //-1 when burning out
     u8 unknown_0xa4[2];
     s16 trickableTimer;
-    u8 unknown_0xa8[0xc0 - 0xa8];
+    Vec3 unknown_0xa8;  // 0xa8 flattened wall normal, written by the horizontal wall glitch check in UpdateCollisions
+    u8 unknown_0xb4[0xc0 - 0xb4];
 };  // Total size 0xc0
 
 }  // namespace Kart

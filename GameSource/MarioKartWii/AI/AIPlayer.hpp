@@ -19,6 +19,7 @@ class Player;
 typedef Actions<Player> PlayerActions;
 
 class Inputs {
+public:
     Inputs();  // 80731960 inlined
     void Reset();  // 80731984
     void AddInputs(u16 inputsToAdd);  // 8073199c ORs the bitfield with the internal bitfield

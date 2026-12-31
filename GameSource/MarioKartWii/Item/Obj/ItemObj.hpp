@@ -11,6 +11,7 @@
 #include <MarioKartWii/3D/Model/ModelCalc.hpp>
 #include <MarioKartWii/Audio/Actors/ItemActor.hpp>
 #include <MarioKartWii/KCL/Collision.hpp>
+#include <MarioKartWii/KCL/KCLController.hpp>
 #include <MarioKartWii/RKNet/EVENT.hpp>
 
 namespace Item {
@@ -19,8 +20,8 @@ class ObjHolder;
 class Player;
 
 class Collision {
-    // normals stuff
-    u8 unknown[0x5c];
+public:
+    CollisionInfo info;  // 0x0 filled by the item's KCL checks
 };
 size_assert(Collision, 0x5c);
 // some of these functions are obviously part of ObjMiddle, but it's very hard to tell and it doesn't matter since there is only one instance of an Obj that isn't an ObjMiddle (the one in ItemManager)
@@ -121,6 +122,7 @@ public:
     bool CheckKartCollision(Kart::Player *kartPlayer, u32 r5);  // 807a14d4
 
     void FinishKill();  // 8079e884 removes entity and calls OnFinishKill
+    void UpdateFreeFall();  // 807a7350 items that got knocked off, dropped or lost on a hit, only called through 807a38ec
 
     ItemObjId itemObjId;
     u16 idx;  // 0x8
@@ -162,11 +164,13 @@ public:
     Entity *entity;  // 0xb0
     float unknown_0xb4[2];
     Vec3 lastPosition;  // 0xbc
-    u8 unknown_0xc8[0xd4 - 0xc8];
+    Vec3 up;  // 0xc8 set to the floor normal on landing
     KCLTypeHolder kclType;  // 0xd4
     Collision collision;  // 0xd8
     void *unknown_0x134;
-    u8 unknown_0x138[0x15c - 0x138];
+    u8 unknown_0x138[0x144 - 0x138];
+    Vec3 unknown_0x144;  // 0x144 anchor point, moved by UpdateFreeFall
+    Vec3 unknown_0x150;  // 0x150 bump direction
     u32 activeFrames;  // 0x15c
     u32 duration;  // 0x160
     u8 unknown_0x164[4];  // 0x164
@@ -181,6 +185,13 @@ size_assert(Obj, 0x188);  // where to cut the class and decide the rest is part 
 class ObjMiddle : public Obj {  // the vtable of base has a ton of copies in memory so there could be in btw classes
 public:
     ObjMiddle();  // 807a6928
+
+    // Shared by every shell. Green shells are ObjThrowables and the others ObjTargetings, but both keep their
+    // heading, floor heading and side vectors at 0x1a4.
+    void SetShellInitialPosition(PlayerObj &playerObj, s32 bounces, s32 isForward, u32 isFlying, float speed);  // 807b5178
+    void UpdateShellGroundMovement(float speed);  // 807b54f4 also used by red/blue route steering
+    void UpdateShellRotation();  // 807b60a0 only builds the rotation while up.y > -0.98
+    void SteerShell(const Vec3 &dir);  // 807b660c
     // vtable 808d1c50
 
     u8 unknown_0x188[4];

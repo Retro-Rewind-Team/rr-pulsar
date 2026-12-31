@@ -23,8 +23,14 @@ public:
     void UpdateThunk();  // 807a38f4
     void Update();  // 807aa87c
     u8 GetTargetedPlayerId() const;  // 807ab894
+    u32 UpdateHoming(s32 unk0, float speed, float rate);  // 807b2f54
+    void UpdateRemoteHoming();  // 807ab238 homing state for a target on another console
 
-    u8 unknown_0x24c[0x2e0 - 0x24c];  // will document later
+    u8 unknown_0x24c[0x288 - 0x24c];  // will document later
+    Vec3 unknown_0x288;  // 0x288 homing lead point
+    Vec3 unknown_0x294;  // 0x294 homing target back
+    Vec3 unknown_0x2a0;  // 0x2a0 homing velocity
+    u8 unknown_0x2ac[0x2e0 - 0x2ac];
 };
 size_assert(ObjKouraRed, 0x2e0);
 }  // namespace Item

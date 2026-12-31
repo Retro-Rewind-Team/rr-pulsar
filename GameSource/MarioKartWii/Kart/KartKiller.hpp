@@ -20,7 +20,10 @@ public:
     explicit Killer(const BRRESHandle &handle);  // 8059b658
     void Activate(u8 itemPoint);  // 8059b7b8 if itemPoint == 0xFF, gets item point from Item::Player
     void Update();  // 8059bc44
-    void UpdateUps();  // 8059d0c0
+    void Steer();  // 8059c44c
+    Vec3 GetCurITPTPosition(bool elevated, float *deviation) const;  // 8059ce24
+    Vec3 GetNextITPTPosition(bool elevated, float *deviation) const;  // 8059cf04
+    int UpdateUps();  // 8059d0c0
     void UpdateSettings(u8 itemPoint);  // 8059d2d4
 
     void UpdateGravity();  // 8059d44c

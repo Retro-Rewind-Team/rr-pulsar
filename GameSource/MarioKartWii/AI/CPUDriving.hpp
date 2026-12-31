@@ -8,6 +8,9 @@ class KartAIController;
 namespace KMP {
 class KTPTHolder;
 }
+namespace Kart {
+class Link;
+}
 
 namespace AI {
 class EnemyRouteHolder;
@@ -83,7 +86,8 @@ public:
 
     float GetStartingENPTWidth();  // 8073cca8
     void SetStartingENPT();  // 8073c5f8
-    void CalcNextPosition(float someAngle);  // 8073d98c
+    void CalcNextPosition(float someAngle);  // 8073d98c offsets the target sideways using cross(dir, EGG::Vector3f::unitTop)
+    void CalcCurveAngle();  // 8073d6ec signed corner angle at curENPT on the XZ plane, stored in someKindOfAngle
 
     EnemyRouteHolder *holder;  // 0x4
     u8 startingENPT;
@@ -99,8 +103,8 @@ public:
     float someKindOfAngle;  // 0x20
     float curENPTWidth;  // 0x24 kmpValue * 50
     float nextPointOffset;  // 0x28 side offset nextPoint will be reached (based on current side + width of the point) + a random added value
-    u8 unknown_0x2c[0x34 - 0x2c];
-
+    u8 unknown_0x2c[0x30 - 0x2c];
+    u32 unknown_0x30;  // 0x30 player index
 };  // 0x34
 
 class EnemyRouteController {
@@ -127,6 +131,43 @@ public:
     float unknown_0x38;
     float distToNextPoint;  // 0x3c
 };  // 0x40
+
+class AutoSteer {
+public:
+    // Which side to dodge an obstacle on, sign(cross(next - cur, EY) . (target - next)) * 0.02
+    float CalcAvoidSide(const Vec3 &cur, const Vec3 &next, const Vec3 &target) const;  // 80726bf0
+    // Same but scaled by how far off it is, normalise(cross(next - cur, EY)) . (target - next) * -+4e-5
+    float CalcScaledAvoidSide(const Vec3 &cur, const Vec3 &next, const Vec3 &target) const;  // 80726d14
+
+    u8 unknown_0x0[0x114];  // state sequencer and its states
+    Inputs *inputs;  // 0x114
+    u8 unknown_0x118[0x160 - 0x118];
+};  // 0x160
+
+class BlockLine {
+public:
+    // How far the racer behind is off to the side, normalise(cross(vel1Dir, EY)) . (other.pos - pos)
+    float CalcSideOffset(const KartAIController &other) const;  // 80729868
+
+    u8 unknown_0x0[0xc4];  // state sequencer and its states
+    Inputs *inputs;  // 0xc4
+    u8 unknown_0xc8[0xd0 - 0xc8];
+};  // 0xd0
+
+class Stuck {
+public:
+    u8 unknown_0x0[0xbc];  // state sequencer and its states
+    Inputs *inputs;  // 0xbc
+    u8 unknown_0xc0[0xfc - 0xc0];
+};  // 0xfc
+
+class ObjectSearcher {
+public:
+    virtual ~ObjectSearcher();
+    Kart::Link *player;  // 0x4
+    u32 playerId;  // 0x8
+    u32 unknown_0xc;
+};  // 0x10
 
 class ParamActionCalculator {
     ParamActionCalculator(Inputs &inputs);  // 8073edf0

@@ -75,6 +75,7 @@ public:
     void TryStart(const Vec3 &left);  // 80575d7c
     void Update();  // 805763e4
     void End();  // 805766b8
+    void SetAngle(const Vec3 &left, TrickCategory category);  // 80576230 measures the ramp angle against world Y and pitches dir/vel1Dir up around left
 
     virtual ~Trick();  // 0xC 80575aa8 vtable 808b58b0
     virtual void Start(const Vec3 &left);  // 80575ee8
@@ -116,7 +117,9 @@ public:
     void End(int unk0);  // 805758e4
 
     virtual ~Zipper();  // 80574170 vtable 808b5798
-    u8 unknown_0x10[0x90 - 0x10];
+    u8 unknown_0x10[0x20 - 0x10];
+    Vec3 unknown_0x20[3];  // 0x20 read by the race camera
+    u8 unknown_0x44[0x90 - 0x44];
 };  // total size 0x90
 
 class Movement : public Link {
@@ -139,7 +142,7 @@ public:
     void ActivateMushroom();  // 8057f3d8
     void EndTrick();  // 8057f7a8
     void ActivateZipperBoost();  // 8057f96c
-    void TryStartJumpPad();  // 8057fd18
+    void TryStartJumpPad(int jumpPadType);  // 8057fd18
     void ApplyLightning();  // 80580438
     bool ApplyLightningEffect(int frames, int unk0, int unk1);  // 80580778
     void UpdateScale();  // 8058160c
@@ -160,7 +163,8 @@ public:
     void UpdateDiving();  // 805869dc
     void UpdateSlipstream();  // 80586fa8
     void UpdateSpecialFloor();  // 80587590, always inlined
-    float ComputeWallCollisionSpeedFactor(float unknown);  // 8057b108
+    float ComputeWallCollisionSpeedFactor(float *out);  // 8057b108
+    void ApplySlopeRoll();  // 8057b028 slowly rolls the kart down slopes while coasting
     void CancelBoost();  // 805832e4
     s32 GetMTMaxCharge() const;  // 8057efe0
     s32 GetSMTMaxCharge() const;  // 8057efec
@@ -263,7 +267,10 @@ public:
     u8 unknown_0x191;
     s16 crushTimer;  // 0x192, timer for being crushed by Thwomp & Mega
     s16 megaTimer;  // 0x194, timer for Mega mushroom
-    u8 unknown_0x196[0x1b0 - 0x196];
+    u8 unknown_0x196[2];
+    float bulletUpRate;  // 0x198
+    Vec3 bulletUp;  // 0x19c
+    u8 unknown_0x1a8[0x1b0 - 0x1a8];
     float jumpPadMinSpeed;
     float jumpPadMaxSpeed;
     JumpPadProperties jumpPadProperties;

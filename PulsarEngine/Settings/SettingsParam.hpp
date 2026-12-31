@@ -20,6 +20,7 @@ enum SettingId {
     SETTING_FOV = 0x64003,
     SETTING_NAMETAG = 0x64004,
     SETTING_LIGHTNINGFLASH = 0x64005,
+    SETTING_GRAVITYCAMERA = 0x64006,
     SETTING_FASTMENUS = 0x65000,
     SETTING_LAYOUT = 0x65001,
     SETTING_BOOT = 0x65A00,
@@ -83,7 +84,7 @@ enum SettingId {
     SETTING_TTPRACTICE_OBJECTFREEZE = 0x71001,
     SETTING_TTPRACTICE_CHECKPOINTDISPLAY = 0x71002,
     SETTING_RACETAGS = 0x66005,
-    SETTING_COUNT = 74
+    SETTING_COUNT = 75
 };
 
 enum SettingsPageId {
@@ -159,14 +160,21 @@ public:
         return settingDefs[GetSettingIndex(id)];
     }
 
+    static inline u32 GetOptionBmgIndex(SettingId id, u32 option) {
+        // the mk8d and default messages use indices 2 and 0
+        if (id == SETTING_GRAVITYCAMERA)
+            return option == 0 ? 2 : 0;
+        return option;
+    }
+
     static inline u32 GetOptionBmg(SettingId id, u32 option) {
         const u32 bmg = static_cast<u32>(id);
-        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x10 + option;
+        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x10 + GetOptionBmgIndex(id, option);
     }
 
     static inline u32 GetDescriptionBmg(SettingId id, u32 option) {
         const u32 bmg = static_cast<u32>(id);
-        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x100 + option;
+        return (bmg & ~0xF) + ((bmg & 0xF) + 1) * 0x100 + GetOptionBmgIndex(id, option);
     }
 
     static inline const SettingsPageDef &GetPageDef(SettingsPageId id) {
@@ -263,6 +271,11 @@ enum RaceSettingNAMETAG {
 enum RaceSettingLIGHTNINGFLASH {
     LIGHTNING_FLASH_ENABLED = 0x0,
     LIGHTNING_FLASH_DISABLED = 0x1
+};
+
+enum RaceSettingGRAVITYCAMERA {
+    GRAVITYCAMERA_MK8D = 0x0,
+    GRAVITYCAMERA_RESPONSIVE = 0x1
 };
 
 // 3) Menu values

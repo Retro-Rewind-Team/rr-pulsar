@@ -518,6 +518,10 @@ Read__4KPADFiPQ24KPAD6StatusUi = 0x80197380
 #PSVEC
 PSVECAdd__3MTXFPC3VecPC3VecP3Vec = 0x8019abe4
 PSVECMag__3MTXFPC3Vec = 0x8019ac68
+PSVECCrossProduct__3MTXFPC3VecPC3VecP3Vec = 0x8019accc
+C_QUATLerp__3MTXFPC10QuaternionPC10QuaternionP10Quaternionf = 0x8019b114
+PSQUATMultiply__3MTXFPC10QuaternionPC10QuaternionP10Quaternion = 0x8019ae08
+PSQUATNormalize__3MTXFPC10QuaternionP10Quaternion = 0x8019aea0
 
 #OS
 OSGetArenaLo__Fv = 0x801a10cc
@@ -690,6 +694,16 @@ Seek__Q34nw4r2ut13DvdFileStreamFUiUi = 0x800b05e0
 
 
 ##EGG
+#Math
+Sqrt__Q23EGG4MathFf = 0x8022f80c
+FrSqrt__Q23EGG4MathFf = 0x8022f85c
+Sin__Q23EGG4MathFf = 0x8022f860
+Cos__Q23EGG4MathFf = 0x8022f86c
+Tan__Q23EGG4MathFf = 0x8022f878
+Asin__Q23EGG4MathFf = 0x8022f89c
+Acos__Q23EGG4MathFf = 0x8022f8c0
+Atan2__Q23EGG4MathFff = 0x8022f8e4
+
 #Thread
 OnExit__Q23EGG6ThreadFv = 0x80008e7c
 OnEnter__Q23EGG6ThreadFv = 0x80008e80
@@ -727,6 +741,7 @@ __dla__FPv = 0x80229ee0
 
 #Matrix34f
 MakeRT__Q23EGG9Matrix34fFRCQ23EGG8Vector3fRCQ23EGG8Vector3f = 0x8022fe14
+MakeQT__Q23EGG9Matrix34fFRCQ23EGG5QuatfRCQ23EGG8Vector3f = 0x80230118
 
 #ProcessMeter
 vf_0x1c__Q23EGG15PerformanceViewFv = 0x80234a00
@@ -750,11 +765,16 @@ __vt__Q33EGG12ProcessMeter10CpuMonitor = 0x802a3d60
 
 #Quatf
 Set__Q23EGG5QuatfFffff = 0x80239dfc
-RotateVector__Q23EGG5QuatfFRCQ23EGG8Vector3fRQ23EGG8Vector3f = 0x8023a2d0
+RotateVector__Q23EGG5QuatfCFRCQ23EGG8Vector3fRQ23EGG8Vector3f = 0x8023a2d0
+RotateVectorConjugate__Q23EGG5QuatfCFRCQ23EGG8Vector3fRQ23EGG8Vector3f = 0x8023a404
+SetRPY__Q23EGG5QuatfFRCQ23EGG8Vector3f = 0x80239e10
+MakeVectorRotation__Q23EGG5QuatfFRCQ23EGG8Vector3fRCQ23EGG8Vector3f = 0x8023a788
 
 #Vector3f
 Mult__Q23EGG5QuatfFRCQ23EGG5QuatfRCQ23EGG8Vector3fRQ23EGG5Quatf = 0x8023a540
 Normalize__Q23EGG8Vector3fFv = 0x80243b6c
+ey__Q23EGG8Vector3f = 0x802a4130
+unitTop__Q23EGG8Vector3f = 0x80384bd0
 
 #Scn
 CreatePath__Q23EGG11ScnRendererFUiPQ23EGG9Allocator = 0x8023bd38
@@ -782,9 +802,16 @@ mInstance__Q23EGG7TSystem = 0x802a4080
 console__Q23EGG9Exception = 0x80386E3C
 
 ##REL
+#Matrix
+Orthonormalize__5Mtx34Fv = 0x807dce78
+
 #Vector
+Cross__4Vec3FRC4Vec3RC4Vec3 = 0x80537830
 __mi__4Vec2CFRC4Vec2 = 0x8051201c
 __mi__4Vec3FRC4Vec3 = 0x8051486c
+__mi__4Vec3Fv = 0x805147d4
+MultiplyByScalar__4Vec3FfRC4Vec3 = 0x80514810
+PerpInPlane__4Vec3FRC4Vec3RC4Vec3b = 0x805ae9ec
 
 #KMP
 GetHolder<4GOBJ>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4GOBJ> = 0x80514148
@@ -799,12 +826,19 @@ GetHolder<4CKPT>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4CKPT> = 0x80515c24
 GetHolder<4CKPH>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4CKPH> = 0x80515c70
 GetHolder<4POTI>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4POTI> = 0x80515e04
 GetHolder<4AREA>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4AREA> = 0x80516768
+CalcCompletion__Q23KMP13Holder<4CKPT>FRC4Vec3Rf = 0x80510d7c
+CalcNextCP__Q23KMP7ManagerFUcRC4Vec3UiRfb = 0x80511500
+CalcExactFinishTime__Q23KMP7ManagerFUsRC4Vec3RC4Vec3 = 0x80511e7c
+CalcTotalDistance__Q23KMP11CKPTSectionFv = 0x80512370
+ParseCKPT__Q23KMP7ManagerCFUi = 0x80513640
+GetPosition__Q23KMP13Holder<4JGPT>FR3VecUc = 0x8051896c
 FindAREA__Q23KMP7ManagerFRC4Vec3UiUc = 0x80516808
 GetHolder<4CAME>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4CAME> = 0x80516bb0
 GetHolder<4JGPT>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4JGPT> = 0x80518920
 GetHolder<4CNPT>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4CNPT> = 0x80518ae0
 GetHolder<4MSPT>__Q23KMP7ManagerCFUs_PQ23KMP13Holder<4MSPT> = 0x80518b2c
 sInstance__Q23KMP7Manager = 0x809BD6E8
+GetAREACount__Q23KMP7ManagerCFv = 0x80512cb4
 
 ##FILE
 #Archive
@@ -1035,6 +1069,9 @@ Update__20GameScreenEffectsMgrFv = 0x8054f1b0
 #Camera
 SetInstance__9CameraMgrFP9CameraMgr = 0x805a1a64
 __ct__10RaceCameraFUcR10GameScreenP3BCPUc = 0x805a1d10
+Update__10RaceCameraFb = 0x805a21d0
+OnRespawn__10RaceCameraFv = 0x805a49bc
+OnExplosion__10RaceCameraFv = 0x805a4dec
 HasEveryOpeningPanEnded__13RaceCameraMgrCFv = 0x805a8fbc
 ChangeFocusedPlayer__13RaceCameraMgrFUc = 0x805a9b04
 sInstance__13RaceCameraMgr = 0x809c19b8
@@ -1075,6 +1112,12 @@ ApplyZapperDamage__Q24Kart6DamageFUi = 0x80568058
 ApplyPOWDamage__Q24Kart6DamageFUi = 0x80568064
 ApplyShellFIBDamage__Q24Kart6DamageFUi = 0x8056865c
 ApplyLaunchDamage__Q24Kart6DamageFUi = 0x805690a0
+ApplyKnockback__Q24Kart6DamageFQ34Kart6Damage8SpinTypeffff = 0x80568794
+UpdateBigKnockbackDamage__Q24Kart6DamageFv = 0x80568d34
+UpdateLaunchDamage__Q24Kart6DamageFv = 0x805692b4
+UpdateSquishDamage__Q24Kart6DamageFv = 0x80569a1c
+ApplyDrivingDirKnockback__Q24Kart6DamageFv = 0x80569ae8
+ApplySidewaysKnockback__Q24Kart6DamageFv = 0x80569b94
 
 #KartCollision
 CheckKartCollision__Q24Kart9CollisionFRCQ24Kart6Player = 0x8056f7f0
@@ -1088,6 +1131,16 @@ __ct__Q24Kart11BRRESHandleFP5LightbUc = 0x80576b3c
 ApplyLightning__Q24Kart8MovementFv = 0x80580438
 ApplyLightningEffect__Q24Kart8MovementFiii = 0x80580778
 UpdateSlipstream__Q24Kart8MovementFv = 0x80586fa8
+Hop__Q24Kart8MovementFv = 0x8057da5c
+UpdateUpsWhileAirborne__Q24Kart8MovementFv = 0x8057d888
+UpdateUps__Q24Kart8MovementFv = 0x8057d398
+TryStartJumpPad__Q24Kart8MovementFi = 0x8057fd18
+TryEndJumpPad__Q24Kart8MovementFv = 0x80582530
+ComputeWallCollisionSpeedFactor__Q24Kart8MovementFPf = 0x8057b108
+SetInitialPhysicsValues__Q24Kart8MovementFRC4Vec3RC4Vec3 = 0x80584044
+UpdateKartRotationVector__Q24Kart12MovementBikeFf = 0x80587d68
+ApplySlopeRoll__Q24Kart8MovementFv = 0x8057b028
+SetAngle__Q24Kart5TrickFRC4Vec3Q24Kart13TrickCategory = 0x80576230
 
 #KartBoost
 Update__Q24Kart5BoostFPb = 0x80588e24
@@ -1109,13 +1162,25 @@ GetWheelPhysicsHolder__Q24Kart4LinkFUi = 0x80590704
 GetStats__Q24Kart4LinkCFv = 0x80590874
 GetType__Q24Kart4LinkCFv = 0x80590a10
 GetPlayerIdx__Q24Kart4LinkCFv = 0x80590a5c
+GetScreenIdx__Q24Kart4LinkCFv = 0x80590e04
 GetEngineSpeed__Q24Kart4LinkCFv = 0x80590cf8
 GetPosition__Q24Kart4LinkCFv = 0x8059020c
 GetMovement__Q24Kart4LinkFv = 0x8059077c
+GetBodyMatCol0__Q24Kart4LinkCFR4Vec3 = 0x80590c44
+GetBodyMatCol2__Q24Kart4LinkCFv = 0x80590ce4
+GetSpeed__Q24Kart4LinkCFv = 0x80590d08
+GetZipper__Q24Kart4LinkCFv = 0x80591904
 IsLocal__Q24Kart4LinkCFv = 0x80590650
 SetKartPosition__Q24Kart4LinkFRC4Vec3 = 0x80590238
 SetKartRotation__Q24Kart4LinkFRCQ23EGG5Quatf = 0x80590288
 UpdateCameraOnRespawn__Q24Kart4LinkCFv = 0x80590e28
+UpdateCameraOnExplosion__Q24Kart4LinkCFv = 0x80590e70
+GetBodyMatCol2__Q24Kart4LinkCFR4Vec3 = 0x80590c94
+GetPhysics__Q24Kart4LinkFv = 0x805903cc
+GetPhysics__Q24Kart4LinkCFv = 0x805903e0
+GetPhysicsHolderCollisionData__Q24Kart4LinkFv = 0x8059081c
+GetCollision__Q24Kart4LinkFv = 0x8059084c
+IsBike__Q24Kart4LinkCFv = 0x80590a6c
 
 #KartPlayer
 GetDriftState__Q24Kart6PlayerCFv = 0x805911d8
@@ -1174,7 +1239,12 @@ StartOobWipe__Q24Kart6StatusFUi = 0x805946f4
 
 #KartPhyiscsHolder
 AddInstantaneousExtraRot__Q24Kart13PhysicsHolderFRCQ23EGG5Quatf = 0x8059fd0c
+DecayMovingWaterVel__Q24Kart13PhysicsHolderFUiff = 0x805a02b8
 Update__Q24Kart18WheelPhysicsHolderFRC4Vec3RC5Mtx34f = 0x8059a278
+
+#KartPhysics
+Update__Q24Kart7PhysicsFbff = 0x805b5170
+ApplyWheelSuspension__Q24Kart7PhysicsFRC4Vec3RC4Vec3RC4Vec3b = 0x805b6150
 
 #KartParams
 sInstance__10KartParams = 0x809c1918
@@ -2245,6 +2315,7 @@ RacedataHandler_unpackPackets__Q24Kart14KartNetReceiverFv = 0x80589f64
 RacedataFactory_packRacedataRecord__Q24Kart13KartNetSenderFv = 0x8058cb30
 setRACEDATAs__Q25RKNet9PacketMgrFPQ25RKNet14RACEDATAPacketUiUi = 0x80653960
 getRACEDATAPacket__Q25RKNet9PacketMgrFUi = 0x80653abc
+SetVehicleMovementParams__Q24Kart15KartNetReceiverFRCQ24Kart21VehicleMovementParams = 0x8058c0dc
 
 #EVENT
 AddEntry__Q25RKNet12EVENTHandlerF9ItemObjIdQ25RKNet11EVENTActionPCvUi = 0x8065b780
@@ -2345,6 +2416,10 @@ courseToSoundIdTable__Q25Audio17ItemAlterationMgr = 0x808a1d80
 Init__Q26Lakitu7ManagerFv = 0x8071e638
 Update__Q26Lakitu7ManagerFv = 0x8071e6c0
 
+#LakituMovement
+SetPosition__Q26Lakitu8MovementFRC4Vec3b = 0x8071efa8
+SetBasePosition__Q26Lakitu8MovementFRC4Vec3 = 0x8071efd8
+
 #LakituPlayer
 OnStartLap__Q26Lakitu6PlayerFv = 0x80723c7c
 GetPlayerIdx__Q26Lakitu6PlayerCFv = 0x8072239c
@@ -2361,6 +2436,20 @@ SetCCAndDifficulty__Q22AI7ManagerFv = 0x8073999c
 Init__16KartAIControllerFv = 0x80726110
 Update__16KartAIControllerFv = 0x807261b8
 IsCPU__16KartAIControllerCFv = 0x8072624c
+
+#ENPTController
+GetPreENPTPosition__Q22AI14ENPTControllerCFv = 0x8073ca64
+GetCurENPTPosition__Q22AI14ENPTControllerCFv = 0x8073cab8
+GetNextENPTPosition__Q22AI14ENPTControllerCFv = 0x8073cb0c
+CalcNextPosition__Q22AI14ENPTControllerFf = 0x8073d98c
+CalcCurveAngle__Q22AI14ENPTControllerFv = 0x8073d6ec
+
+#AutoSteer
+CalcAvoidSide__Q22AI9AutoSteerCFRC4Vec3RC4Vec3RC4Vec3 = 0x80726bf0
+CalcScaledAvoidSide__Q22AI9AutoSteerCFRC4Vec3RC4Vec3RC4Vec3 = 0x80726d14
+
+#BlockLine
+CalcSideOffset__Q22AI9BlockLineCFRC16KartAIController = 0x80729868
 
 #GlobeMgr
 GetCountry__13SystemManagerCFRUib = 0x8000af78
@@ -2386,7 +2475,9 @@ TransformInfo__13CollisionInfoFR13CollisionInfoRC5Mtx34RC4Vec3 = 0x807c26ac
 
 #CourseMgr
 IsCollidingAddEntry__9CourseMgrFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x807907f8
-sInstance__11CourseMgr = 0x809c2F44
+IsCollidingNoTerrainInfoNoTriangleCheck__9CourseMgrFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x8078f140
+IsCollidingNoTriangleCheck__9CourseMgrFRC4Vec3RC4Vec311KCLBitfieldP13CollisionInfoP13KCLTypeHolderUif = 0x8078f784
+sInstance__9CourseMgr = 0x809c2F44
 
 ##ITEM
 #ItemObjProperties
@@ -2396,6 +2487,28 @@ behaviourTable__Q24Item8Behavior = 0x809c36a0
 objProperties__Q24Item13ObjProperties = 0x809c2f48
 ComputeCapacities__Q24Item13ObjPropertiesFv = 0x80790fb8
 LoadObjProperties__4ItemFv = 0x80790ad8
+GetQuatFromMat__4ItemFPQ23EGG5QuatfPC4Vec3 = 0x807b9dd4
+SetInitialPositionImpl__Q24Item12ObjThrowableFRQ24Item9PlayerObjUibfff = 0x807b7104
+
+#ItemObjMovement
+UpdateFreeFall__Q24Item3ObjFv = 0x807a7350
+UpdateSpinOut__Q24Item9ObjBananaFv = 0x807a3c80
+SetShellInitialPosition__Q24Item9ObjMiddleFRQ24Item9PlayerObjiiUif = 0x807b5178
+UpdateShellGroundMovement__Q24Item9ObjMiddleFf = 0x807b54f4
+UpdateShellRotation__Q24Item9ObjMiddleFv = 0x807b60a0
+SteerShell__Q24Item9ObjMiddleFRC4Vec3 = 0x807b660c
+UpdateThrownMovement__Q24Item12ObjThrowableFfff = 0x807b7570
+UpdateRouteMovement__Q24Item12ObjTargetingFUiUiff = 0x807b4d2c
+UpdateHoming__Q24Item11ObjKouraRedFiff = 0x807b2f54
+UpdateRemoteHoming__Q24Item11ObjKouraRedFv = 0x807ab238
+UpdateAltitude__Q24Item14ObjKouraTogezoFi = 0x807acb24
+UpdateModelBasis__Q24Item14ObjKouraTogezoFRC4Vec3i = 0x807ace1c
+CalcRoutePoint__4ItemFPC4Vec3R4Vec3 = 0x807b7f5c
+CalcRoutePointHigh__4ItemFPC4Vec3R4Vec3 = 0x807b8010
+shellStickGravity__4Item = 0x808a6154
+shellRiseGravity__4Item = 0x808a6158
+shellFallGravity__4Item = 0x808a6168
+freeFallGravity__4Item = 0x808a56a8
 
 #Player
 Update__19ItemHolderPlayerSubFv = 0x80795668
@@ -2823,6 +2936,10 @@ Update__Q24Item5PointFRC4Vec3 = 0x807b8a9c
 Update2__Q24Item5PointFRC4Vec3 = 0x807b8f30
 CalcNextPoint__4ItemFRCQ24Item5PointRQ24Item5PointUcb = 0x807b91e4
 Update__Q24Kart6KillerFv = 0x8059bc44
+Steer__Q24Kart6KillerFv = 0x8059c44c
+GetCurITPTPosition__Q24Kart6KillerCFbPf = 0x8059ce24
+GetNextITPTPosition__Q24Kart6KillerCFbPf = 0x8059cf04
+UpdateUps__Q24Kart6KillerFv = 0x8059d0c0
 CancelBullet__Q24Kart6KillerFv = 0x8059c118
 
 AssignTeams__Q25Pages11VSTeamsViewFv = 0x8084ffc8

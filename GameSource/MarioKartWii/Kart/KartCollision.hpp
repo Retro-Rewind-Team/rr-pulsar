@@ -50,7 +50,7 @@ public:
     void UpdateWheelCollision(u8 playerIdx, u32 wheelIdx, Physics &kartPhysics, HitboxGroup *hitboxGroup, Vec3 *unk_0x48, Vec3 *center, float radius);  // 805b6f4c
     void ProcessTriggers(const KCLTypeHolder &kclFlags);  // 8056f510
 
-    Kart::Link link;  // 0x4
+    // Kart::Link base at 0x4
     u8 unknown_0x10[4];
     float triggersCollisionRadius;  // 0x14
     u8 unknown_0x18[0x2c - 0x18];

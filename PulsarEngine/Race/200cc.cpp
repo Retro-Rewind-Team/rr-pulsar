@@ -10,6 +10,8 @@
 
 // Unoptimized code which is mostly a port of Stebler's version which itself comes from CTGP's, speed factor is in the LapSpeedModifier code
 
+#include <Race/Gravity/Gravity.hpp>
+
 namespace Pulsar {
 namespace Race {
 
@@ -167,6 +169,8 @@ static void FastFallingBody(Kart::Status &status, Kart::Physics &physics) {  // 
             physics.gravity -= input * fastFallingBodyGravity;
         }
     }
+    // Gravity has to be worked out before the kart's own update runs.
+    Gravity::UpdateKartGravity(*status.link);
     status.UpdateFromInput();
 }
 kmCall(0x805967a4, FastFallingBody);

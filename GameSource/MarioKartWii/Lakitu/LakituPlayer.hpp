@@ -46,6 +46,7 @@ struct ParamsSub {
 };  // 0x20
 
 class Movement {
+public:
     Movement(const Kart::Player &kartPlayer);  // 8071e9b4
     static void UpdateScale(ParamsSub *sub, Mtx &scaleMtx);  // 80720a20
     void Reset();  // 8071eb6c

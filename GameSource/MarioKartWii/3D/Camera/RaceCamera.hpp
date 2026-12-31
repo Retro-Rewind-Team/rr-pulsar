@@ -144,7 +144,9 @@ public:
     u8 padding[3];
     Vec3 unknown_0xA0;  // 0xa0
     Vec3 unknown_0xAC;  // 0xac
-    u8 unknown_0xb8[0xdc - 0xb8];
+    Vec3 unknown_0xb8;  // 0xb8 direction
+    Vec3 unknown_0xc4;  // 0xc4 direction
+    u8 unknown_0xd0[0xdc - 0xd0];
     Vec3 playerPos;  // 0xdc
     u8 unknown_0xe8[0xf4 - 0xe8];
     float unknown_0xf4[2];
@@ -153,7 +155,9 @@ public:
     float addedFov;  // 0x120 always held at 0 except when boosting for example
     u8 unknown_0x124[8];
     Vec3 angleOfRotAroundPlayer;  // 0x12c
-    u8 unknown_0x138[0x188 - 0x138];
+    Vec3 unknown_0x138[5];  // 0x138 directions
+    u8 unknown_0x174[0x178 - 0x174];
+    Quat unknown_0x178;  // 0x178 up rotation
     CameraParamBin::Entry *camParams;  // 0x188
     AutoCameraMover *camMover;  // 0x18c
     u8 unknown_0x190[8];

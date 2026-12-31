@@ -61,7 +61,7 @@ u16 GetKMPObjectId(const KMP::Holder<GOBJ> &gobj);  // 80790e60
 bool IsTT();  // 80790e1c
 bool IsAwards(const DriverMgr &driverMgr);  // 80790e28
 float XZVECMag(Vec *Vec);  // 807a18ec vec.y is set to 0
-void GetQuatFromMat(Quat *dest, const Mtx34 &src);  // 807b9dd4 probably global or another class
+void GetQuatFromMat(Quat *dest, const Vec3 *basis);  // 807b9dd4 basis = the matrix columns x, y, z
 
 }  // namespace Item
 

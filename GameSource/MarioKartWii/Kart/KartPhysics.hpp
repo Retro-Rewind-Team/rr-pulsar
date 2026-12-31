@@ -42,13 +42,17 @@ public:
     Vec3 normalAcceleration;  // 0x110
     Vec3 normalRotVec;  // 0x11c
     Quat specialRot;  // 0x128 e.g. trick
-    Quat unknown_0x138;  // 0x138
-    float gravity;  // 1.3f most of the time
-    Vec3 engineSpeed;  // speed caused by the kart engine
-    u8 unknown_0x158[0x178 - 0x158];
-    float stabilizationFactor;
-    Vec3 speed1Adj;
-    u8 unknown_0x180[0x1b4 - 0x188];
+    Quat extraRot;  // 0x138
+    float gravity;  // 0x148 1.3f most of the time
+    Vec3 engineSpeed;  // 0x14c speed caused by the kart engine
+    Vec3 top;  // 0x158 up vector Stabilize rotates the body towards
+    u8 unknown_0x164[0x174 - 0x164];
+    bool inBullet;  // 0x174 PhysicsBike::Stabilize falls back to Physics::Stabilize when set
+    u8 unknown_0x175[0x178 - 0x175];
+    float stabilizationFactor;  // 0x178
+    float speedFix;  // 0x17c
+    Vec3 top2;  // 0x180 bike lean target, only read by PhysicsBike::Stabilize
+    u8 unknown_0x18c[0x1b4 - 0x18c];
 };  // Total size 0x1b4
 
 class PhysicsBike : public Physics {
@@ -64,15 +68,19 @@ public:
     void Reset();  // 8059f7c8
     void ResetQuaternions();  // 805a0410
     void AddInstantaneousExtraRot(const Quat &rotation);  // 8059fd0c
+    void DecayMovingWaterVel(u32 onFloor, float floorRate, float airRate);  // 805a02b8 also zeroes its y
     virtual ~PhysicsHolder();  // 8059f6f8 vtable 808b69e8
     Physics *physics;
     HitboxGroup *hitboxGroup;
     u8 unknown_0xc[0x18 - 0xc];
     Vec3 position;
     Quat unknown_0x24[6];
-    u8 unknown_0x84[0x9c - 0x84];
+    Vec3 movingObjVel;  // 0x84
+    Vec3 movingWaterVel;  // 0x90
     Mtx34 transforMtx;  // 0x9c
-    Vec3 unknown_0xcc[3];
+    Vec3 xAxis;  // 0xcc
+    Vec3 yAxis;  // 0xd8
+    Vec3 zAxis;  // 0xe4
     Vec3 speed;  // 0xf0
     float unknown_0xfc;
 };  // Total size 0x100

@@ -16,6 +16,7 @@ public:
 
     void UpdateThunk();  // 807a38fc
     void Update();  // 807a3e78
+    void UpdateSpinOut();  // 807a3c80 after getting hit, does speed.y -= 2.5
 };
 size_assert(ObjBanana, 0x1a4);
 }  // namespace Item

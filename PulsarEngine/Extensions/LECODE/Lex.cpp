@@ -7,6 +7,7 @@
 #include <PulsarSystem.hpp>
 #include <Extensions/LECODE/LECODEMgr.hpp>
 #include <Race/ConditionalTrackState.hpp>
+#include <Race/Checkpoint3D.hpp>
 #include <GlobalFunction.hpp>
 
 // https://wiki.tockdom.com/wiki/LEX_(File_Format)
@@ -54,7 +55,11 @@ const KMPHeader *LexMgr::LoadLEXAndKMP(u32, const char *kmpString) {
         }
         self.lex = header;
     }
-    return KMP::Manager::GetRawKMP(ARCHIVE_HOLDER_COURSE, kmpString);
+    // Same lookup GetRawKMP does (it passes no size), but keeping the size for Checkpoint3D.
+    u32 kmpSize = 0;
+    const KMPHeader *kmp = static_cast<const KMPHeader *>(ArchiveMgr::sInstance->GetFile(ARCHIVE_HOLDER_COURSE, kmpString, &kmpSize));
+    Pulsar::Race::Checkpoint3D::SetKmpSize(kmp != nullptr ? kmpSize : 0);
+    return kmp;
 }
 kmCall(0x80512820, LexMgr::LoadLEXAndKMP);
 
