@@ -119,7 +119,7 @@ static bool FitsRGB(const float rgb[3]) {
     return rgb[0] >= -0.002f && rgb[0] <= 1.002f && rgb[1] >= -0.002f && rgb[1] <= 1.002f && rgb[2] >= -0.002f && rgb[2] <= 1.002f;
 }
 
-static float ShadeShinyColor(const float lab[3], float weight, float gold, float cosine, float sine, float adjustment, float result[3], float rgb[3]) {
+static float ShadeShinyColor(const float lab[3], float weight, float gold, float cosine, float sine, float adjustment, float result[3], float rgb[3], float saturation = 1.0f) {
     const float light = lab[0];
     const float midtone = 4.0f * light * (1.0f - light);
     const float a = lab[1] * cosine - lab[2] * sine;
@@ -135,6 +135,8 @@ static float ShadeShinyColor(const float lab[3], float weight, float gold, float
         result[1] += (chroma * (0.55f - 0.56f * highlight) - result[1]) * gold;
         result[2] += (chroma * (0.81f + 0.19f * highlight) - result[2]) * gold;
     }
+    result[1] *= saturation;
+    result[2] *= saturation;
     OklabToLinear(result[0], result[1], result[2], rgb);
     if (FitsRGB(rgb))
         return 1.0f;
@@ -167,10 +169,10 @@ static u16 ShiftColor(ShinyColors &colors, u16 color) {
         tint = GetShinyTint(rgb, colors.fullShift);
     const float gold = colors.solidGold ? 1.0f : colors.gold * tint.neutral;
     u16 shifted = color;
-    if (tint.weight > 0.001f || gold > 0.001f) {
+    if (tint.weight > 0.001f || gold > 0.001f || colors.saturation != 1.0f) {
         float lab[3], result[3];
         RGBToOklab(rgb, lab);
-        ShadeShinyColor(lab, tint.weight, gold, colors.cosine, colors.sine, tint.weight > 0.0f ? FamilyAdjustment(*colors.skin, tint.hue) : 0.0f, result, rgb);
+        ShadeShinyColor(lab, tint.weight, gold, colors.cosine, colors.sine, tint.weight > 0.0f ? FamilyAdjustment(*colors.skin, tint.hue) : 0.0f, result, rgb, colors.saturation);
         shifted = PackChannel(rgb[0], 31) << 11 | PackChannel(rgb[1], 63) << 5 | PackChannel(rgb[2], 31);
     }
     cached = static_cast<u32>(color) << 16 | shifted;
@@ -192,24 +194,61 @@ static u16 ShiftRGB5A3(ShinyColors &colors, u16 texel) {
     return (texel & 0x7000) | (color >> 12) << 8 | (color >> 7 & 15) << 4 | (color >> 1 & 15);
 }
 
-static bool MatchesShinyHue(const ShinyTint &tint, float hue, float tolerance = 30.0f) {
+static bool MatchesShinyHue(const ShinyTint &tint, float hue) {
     float distance = tint.hue - hue;
     if (distance < 0.0f)
         distance = -distance;
-    return tint.weight > 0.0f && (distance <= tolerance || distance >= 360.0f - tolerance);
+    return tint.weight > 0.0f && (distance <= 30.0f || distance >= 330.0f);
 }
 
-static u16 ShiftMatchingColor(ShinyColors &colors, u16 color, float hue, float tolerance) {
+static u16 ShiftMatchingColor(ShinyColors &colors, u16 color, float hue) {
     float rgb[3];
     UnpackColor(color, rgb);
-    return MatchesShinyHue(GetShinyTint(rgb, colors.fullShift), hue, tolerance) ? ShiftColor(colors, color) : color;
+    return MatchesShinyHue(GetShinyTint(rgb, colors.fullShift), hue) ? ShiftColor(colors, color) : color;
 }
 
-static void ShiftCMPRBlock(ShinyColors &colors, u16 *block, float hue = -1.0f, float tolerance = 30.0f) {
-    u32 &indices = *reinterpret_cast<u32 *>(block + 2);
-    const bool opaque = block[0] > block[1];
-    u16 first = hue < 0.0f ? ShiftColor(colors, block[0]) : ShiftMatchingColor(colors, block[0], hue, tolerance);
-    u16 second = hue < 0.0f ? ShiftColor(colors, block[1]) : ShiftMatchingColor(colors, block[1], hue, tolerance);
+static void ShiftCMPRBlock(ShinyColors &colors, u16 *block, float hue = -1.0f, u16 protectedMask = 0) {
+    u32 indices = *reinterpret_cast<u32 *>(block + 2);
+    u16 first = block[0], second = block[1];
+    const bool opaque = first > second;
+    if (protectedMask) {
+        if (protectedMask == 0xffff)
+            return;
+        u32 fixed = 0, editable = 0;
+        for (u32 i = 0; i < 16; ++i) {
+            const u32 index = indices >> (30 - i * 2) & 3;
+            if (!opaque && index == 3)
+                continue;
+            const u32 endpoints = index < 2 ? 1u << index : 3;
+            if (protectedMask & (1u << i))
+                fixed |= endpoints;
+            else
+                editable |= endpoints;
+        }
+        if (fixed == 3 || !editable)
+            return;
+        // Split a shared solid color between the two endpoints.
+        if (fixed && fixed == editable) {
+            if (fixed == 1)
+                second = first;
+            else
+                first = second;
+            for (u32 i = 0; i < 16; ++i) {
+                const u32 bit = 30 - i * 2;
+                if (!(protectedMask & (1u << i)) && (indices >> bit & 3) < 2)
+                    indices ^= 1u << bit;
+            }
+        }
+        if (!(fixed & 1))
+            first = ShiftColor(colors, first);
+        if (!(fixed & 2))
+            second = ShiftColor(colors, second);
+        if (opaque && first == second)
+            return;
+    } else {
+        first = hue < 0.0f ? ShiftColor(colors, first) : ShiftMatchingColor(colors, first, hue);
+        second = hue < 0.0f ? ShiftColor(colors, second) : ShiftMatchingColor(colors, second, hue);
+    }
     // CMPR picks 4-colour or 3-colour + transparent mode from the endpoint order, so the order must survive.
     if (opaque ? first < second : first > second) {
         const u16 swap = first;
@@ -224,6 +263,7 @@ static void ShiftCMPRBlock(ShinyColors &colors, u16 *block, float hue = -1.0f, f
         else
             ++first;
     }
+    *reinterpret_cast<u32 *>(block + 2) = indices;
     block[0] = first;
     block[1] = second;
 }
@@ -253,13 +293,28 @@ static bool IsProtectedBlock(const ShinyLayout &layout, u32 x, u32 y, u32 size) 
 
 static void RecolorTexture(ShinyColors &colors, u16 *texels, u32 width, u32 height, u32 format, u32 levels, const ShinyTexture &texture) {
     const ShinyLayout *layout = texture.layout;
-    const bool solidGold = layout != nullptr && layout->mode == SHINY_SOLID_GOLD;
+    const bool solidGold = !texture.fullShift && layout && layout->mode == SHINY_SOLID_GOLD;
     if (colors.fullShift != texture.fullShift || colors.solidGold != solidGold) {
         colors.solidGold = solidGold;
         colors.fullShift = texture.fullShift;
         memset(colors.cache, 0, sizeof(colors.cache));
     }
-    if (format == GX::GX_TF_CMPR && layout != nullptr && layout->regions[0].right != 0) {
+    if (format != GX::GX_TF_CMPR && layout && layout->regions[0].right) {
+        for (u32 level = 0; level < levels; ++level) {
+            for (u32 y = 0; y < height; y += 4) {
+                for (u32 x = 0; x < width; x += 4) {
+                    for (u32 i = 0; i < 16; ++i, ++texels) {
+                        if (!IsProtectedBlock(*layout, (x + i % 4) << level, (y + i / 4) << level, 1u << level))
+                            *texels = format == GX::GX_TF_RGB565 ? ShiftColor(colors, *texels) : ShiftRGB5A3(colors, *texels);
+                    }
+                }
+            }
+            width = width > 1 ? width >> 1 : 1;
+            height = height > 1 ? height >> 1 : 1;
+        }
+        return;
+    }
+    if (format == GX::GX_TF_CMPR && layout && layout->regions[0].right) {
         // GX stores four 4x4 CMPR blocks in each 8x8 tile.
         for (u32 level = 0; level < levels; ++level) {
             for (u32 y = 0; y < height; y += 8) {
@@ -267,10 +322,14 @@ static void RecolorTexture(ShinyColors &colors, u16 *texels, u32 width, u32 heig
                     for (u32 block = 0; block < 4; ++block) {
                         const u32 left = (x + (block & 1) * 4) << level;
                         const u32 top = (y + (block >> 1) * 4) << level;
-                        if (!IsProtectedBlock(*layout, left, top, 4u << level))
-                            ShiftCMPRBlock(colors, texels);
-                        else if (layout->hueTolerance != 0)
-                            ShiftCMPRBlock(colors, texels, layout->sharedHue, layout->hueTolerance);
+                        u16 mask = 0;
+                        if (IsProtectedBlock(*layout, left, top, 4u << level)) {
+                            for (u32 i = 0; i < 16; ++i) {
+                                if (IsProtectedBlock(*layout, left + ((i % 4) << level), top + ((i / 4) << level), 1u << level))
+                                    mask |= 1u << i;
+                            }
+                        }
+                        ShiftCMPRBlock(colors, texels, -1.0f, mask);
                         texels += 4;
                     }
                 }
@@ -357,18 +416,19 @@ static bool ValidShinyFile(const ShinyFile &file, u32 size) {
         return false;
     if (file.version == 0)
         return size == sizeof(ShinyFile) && file.count == 0;
-    const bool custom = file.version == SHINY_CUSTOM_HUE;
-    const u32 expected = sizeof(ShinyFile) + file.count * sizeof(ShinyLayout) + (custom ? sizeof(u16) : 0);
-    if (file.version > SHINY_CUSTOM_HUE || file.count > SHINY_RULE_LIMIT || size != expected)
+    const u32 extra = file.version == SHINY_COLOR_SETTINGS ? sizeof(ShinySettings) : file.version == SHINY_CUSTOM_HUE ? sizeof(u16) : 0;
+    if (file.version > SHINY_COLOR_SETTINGS || file.count > SHINY_RULE_LIMIT || size != sizeof(ShinyFile) + file.count * sizeof(ShinyLayout) + extra)
         return false;
-    if (custom && file.CustomHue() >= 360)
+    const ShinySettings *settings = file.Settings();
+    if (settings && (settings->saturation > 200 || settings->fullShift > 1))
+        return false;
+    const u16 hue = file.CustomHue();
+    if (hue >= 360 && (file.version == SHINY_CUSTOM_HUE || hue != SHINY_RANKED_HUE))
         return false;
     const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(&file + 1);
     for (u32 i = 0; i < file.count; ++i) {
         const ShinyLayout &layout = layouts[i];
         if (!layout.name[0] || layout.name[sizeof(layout.name) - 1] || layout.mode < SHINY_PRESERVE || layout.mode > SHINY_SOLID_GOLD)
-            return false;
-        if (layout.sharedHue >= 360 || layout.hueTolerance > 180)
             return false;
         for (u32 j = 0; j < sizeof(layout.regions) / sizeof(layout.regions[0]); ++j) {
             const ShinyRegion &region = layout.regions[j];
@@ -382,7 +442,8 @@ static bool ValidShinyFile(const ShinyFile &file, u32 size) {
 }
 
 static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *tex, ShinyTexture &texture) {
-    texture.fullShift = false;
+    const ShinySettings *settings = file ? file->Settings() : 0;
+    texture.fullShift = settings && settings->fullShift;
     texture.layout = nullptr;
     texture.eyeHue = -1.0f;
     if (tex == nullptr || (tex->fmt != GX::GX_TF_CMPR && tex->fmt != GX::GX_TF_RGB565 && tex->fmt != GX::GX_TF_RGB5A3))
@@ -402,10 +463,12 @@ static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *t
             if (layout.mode == SHINY_PRESERVE)
                 return 0;
             texture.layout = &layout;
-            texture.fullShift = layout.mode == SHINY_FULL_SHIFT;
+            texture.fullShift = texture.fullShift || layout.mode == SHINY_FULL_SHIFT;
             return size;
         }
     }
+    if (texture.fullShift)
+        return size;
     if (strstr(name, "eye") || strstr(name, "Eye")) {
         if (size && tex->fmt == GX::GX_TF_CMPR)
             texture.eyeHue = EyeBackgroundHue(*tex);
@@ -445,18 +508,15 @@ static float AnalyzeShinyPalette(nw4r::g3d::ResFile &file, ShinyFamily *families
             const u32 x = pixel % tex->width;
             const u32 y = pixel / tex->width;
             const ShinyLayout *layout = texture.layout;
-            if (layout && layout->mode == SHINY_SOLID_GOLD)
+            if (!texture.fullShift && layout && layout->mode == SHINY_SOLID_GOLD)
                 continue;
-            const bool protectedBlock = tex->fmt == GX::GX_TF_CMPR && layout != nullptr && IsProtectedBlock(*layout, x & ~3u, y & ~3u, 4);
-            if (protectedBlock && layout->hueTolerance == 0)
+            if (layout && IsProtectedBlock(*layout, x, y, 1))
                 continue;
             float rgb[3];
             const float alpha = SampleShinyColor(*tex, x, y, rgb);
             if (alpha == 0.0f)
                 continue;
             const ShinyTint tint = GetShinyTint(rgb, texture.fullShift);
-            if (protectedBlock && !MatchesShinyHue(tint, layout->sharedHue, layout->hueTolerance))
-                continue;
             if (texture.eyeHue >= 0.0f && !MatchesShinyHue(tint, texture.eyeHue))
                 continue;
             visible += alpha;
@@ -554,7 +614,7 @@ static const ShinyFile *LoadShinyFile(const char *name, u32 slot) {
 }
 
 static u16 ChooseShinyHue(const ShinyFamily *families, const ShinySkin &palette) {
-    if (palette.file && palette.file->version == SHINY_CUSTOM_HUE)
+    if (palette.file && palette.file->CustomHue() != SHINY_RANKED_HUE)
         return palette.file->CustomHue();
     const u32 roll = palette.file ? palette.file->roll : 0;
     const u32 rank = roll ? (roll - 1) % SHINY_HUE_SHIFT_COUNT : 0;
@@ -626,6 +686,8 @@ void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHe
         colors.cosine = cos(angle);
         colors.sine = sin(angle);
         colors.gold = skin.gold / 255.0f;
+        const ShinySettings *settings = skin.file ? skin.file->Settings() : 0;
+        colors.saturation = settings ? settings->saturation / 100.0f : 1.0f;
         memset(colors.cache, 0, sizeof(colors.cache));
     }
     nw4r::g3d::ResFile file;

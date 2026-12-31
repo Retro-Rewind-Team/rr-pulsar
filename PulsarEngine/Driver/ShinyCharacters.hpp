@@ -17,6 +17,8 @@ enum {
     SHINY_SPARKLE_FRAMES = 30,
     SHINY_FILE_MAGIC = 0x53484e59,  // SHNY
     SHINY_CUSTOM_HUE = 2,
+    SHINY_COLOR_SETTINGS = 3,
+    SHINY_RANKED_HUE = 0xffff,
     SHINY_RULE_LIMIT = 8,
     SHINY_SAMPLE_COUNT = 2048,
     SHINY_FAMILY_COUNT = 12,
@@ -50,11 +52,17 @@ struct ShinyLayout {
     char name[32];  // A trailing * matches a texture prefix.
     u16 width, height;  // Zero matches any dimension.
     u8 mode;
-    u8 hueTolerance;
-    u16 sharedHue;
+    u8 reserved[3];
     ShinyRegion regions[7];  // Protected CMPR rectangles in base-level pixels, exclusive right and bottom.
 };
 size_assert(ShinyLayout, 0x60);
+
+struct ShinySettings {
+    u16 hue;
+    u8 saturation;
+    u8 fullShift;
+};
+size_assert(ShinySettings, 4);
 
 struct ShinyFile {
     u32 magic;
@@ -63,10 +71,18 @@ struct ShinyFile {
     u8 version;
     u8 count;
 
-    // Version 2 appends a big-endian angle after the layout records.
+    const ShinyLayout *LayoutsEnd() const {
+        return reinterpret_cast<const ShinyLayout *>(this + 1) + count;
+    }
+
+    const ShinySettings *Settings() const {
+        return version == SHINY_COLOR_SETTINGS ? reinterpret_cast<const ShinySettings *>(LayoutsEnd()) : 0;
+    }
+
     u16 CustomHue() const {
-        const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(this + 1);
-        return *reinterpret_cast<const u16 *>(layouts + count);
+        if (version < SHINY_CUSTOM_HUE)
+            return SHINY_RANKED_HUE;
+        return *reinterpret_cast<const u16 *>(LayoutsEnd());
     }
 };
 size_assert(ShinyFile, 8);
@@ -96,6 +112,7 @@ struct ShinyColors {
     float cosine;
     float sine;
     float gold;
+    float saturation;
     bool fullShift;
     bool solidGold;
 };
