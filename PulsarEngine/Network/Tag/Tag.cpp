@@ -46,7 +46,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
         if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > ROYALE_RACES || (tag.rule == VR_PLACEMENT && tag.threshold > maxVRRank) || (tag.UsesVehicle() && tag.character > PHANTOM)
           || ((tag.rule <= RANKING_BADGE || tag.rule == FAVORITE_CHARACTER || tag.rule == CHARACTER_EVENTS) && tag.character > Driver::CHARACTER_COUNT)
           || (tag.UsesTrack() && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4) || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1))
-          || (tag.UsesFriendCode() && tag.character > 127) || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
+          || (tag.UsesFriendCode() && tag.character > 127) || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::EVENT_BADGE_LAST))
           || (tag.rule == SLOT_RACES && (tag.character == Driver::CHARACTER_COUNT || !tag.slot || tag.slot > Driver::MAX_CUSTOM_CHARACTER_SLOTS)))
             Debug::FatalError(ConfigFile::error);
         for (u32 c = 0; c < 32 && tag.text[c]; ++c)
@@ -78,7 +78,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
 }
 
 static bool HasRequiredBadge(const Definition &tag) {
-    return tag.rule != RANKING_BADGE || Ranking::IsSpecialBadgeAvailable(tag.threshold);
+    return tag.rule != RANKING_BADGE || Ranking::IsTagBadgeAvailable(tag.threshold);
 }
 
 void LoadTimes() {

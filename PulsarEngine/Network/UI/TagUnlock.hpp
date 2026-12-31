@@ -17,6 +17,7 @@ public:
     void Continue(u32 hudSlotId);
 
 private:
+    static wchar_t eventNames[][16];
     const Tag::Definition *tag;
     PageManipulatorManager manipulator;
     PtmfHolder_1A<TagUnlock, void, u32> onContinue;

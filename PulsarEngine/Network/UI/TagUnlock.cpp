@@ -9,6 +9,8 @@
 namespace Pulsar {
 namespace UI {
 
+wchar_t TagUnlock::eventNames[][16] = {L"Firestarter", L"Leafstruck", L"Summit Showdown", L"Horizon", L"Sunblossom", L"Earthbound"};
+
 bool TagUnlock::ShowPending(const Page &page) {
     if (page.currentState != STATE_ACTIVE || page.updateState)
         return false;
@@ -161,9 +163,14 @@ u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wcha
         info.bmgToPass[0] = GetTrackBMGId(static_cast<PulsarId>(PULSARID_FIRSTCT + tag.TrackIndex()), true);
         if (tag.rule == Tag::STAFF_GHOST)
             return BMG_TAG_GHOST_MODE + tag.mode;
-    } else if (tag.rule == Tag::RANKING_BADGE)
-        info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
-    else if (tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES || tag.rule == Tag::FAVORITE_CHARACTER || tag.rule == Tag::CHARACTER_EVENTS) {
+    } else if (tag.rule == Tag::RANKING_BADGE) {
+        if (tag.threshold >= Ranking::EVENT_BADGE_FIRST) {
+            info.bmgToPass[0] = BMG_TEXT;
+            info.strings[0] = eventNames[tag.threshold - Ranking::EVENT_BADGE_FIRST];
+        } else {
+            info.bmgToPass[0] = BMG_TAG_BADGE_NAME + tag.threshold - Ranking::SPECIAL_BADGE_FIRST;
+        }
+    } else if (tag.rule == Tag::CHARACTER_WINS || tag.rule == Tag::SLOT_RACES || tag.rule == Tag::FAVORITE_CHARACTER || tag.rule == Tag::CHARACTER_EVENTS) {
         if (tag.character == Driver::CHARACTER_COUNT) {
             static wchar_t mii[] = L"Mii";
             info.bmgToPass[0] = BMG_TEXT;

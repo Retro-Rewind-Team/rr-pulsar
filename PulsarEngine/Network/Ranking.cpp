@@ -48,7 +48,11 @@ static bool s_tagRefreshPending = false;
 static u32 s_pendingBadgePid = 0;
 static const u32 MIN_VS_MATCHES = 100;
 
-static s32 BadgeTypeToIcon(u32 badgeType) {
+static s32 BadgeTypeToTarget(u32 badgeType) {
+    // Each event has consecutive gold, silver and bronze API IDs.
+    if (badgeType >= BADGE_FIRESTARTER_GOLD && badgeType <= BADGE_EARTHBOUND_BRONZE)
+        return EVENT_BADGE_FIRST + (badgeType - BADGE_FIRESTARTER_GOLD) / 3;
+
     // Several API badge types share one of the existing ranking icon slots.
     switch (static_cast<BadgeType>(badgeType)) {
         case BADGE_RETRO_REWIND_DEVELOPER:
@@ -100,9 +104,9 @@ static u32 ParseBadgeJson(const char *body, int bodyLen, u32 pid) {
         u32 badgeType = 0;
         if (!Network::Json::GetU32(badge, badgeType))
             return 0;
-        const s32 icon = BadgeTypeToIcon(badgeType);
-        if (icon >= SPECIAL_BADGE_FIRST && icon <= SPECIAL_BADGE_LAST)
-            badgeMask |= 1u << icon;
+        const s32 target = BadgeTypeToTarget(badgeType);
+        if (target >= SPECIAL_BADGE_FIRST && target <= EVENT_BADGE_LAST)
+            badgeMask |= 1u << target;
     }
     return badgeMask;
 }
@@ -433,11 +437,15 @@ u32 GetCurrentLicensePID() {
 }
 
 bool IsSpecialBadgeAvailable(u8 badge) {
-    return badge >= SPECIAL_BADGE_FIRST && badge <= SPECIAL_BADGE_LAST && (s_badgeMask & (1u << badge)) != 0 && s_badgePid == GetCurrentLicensePID();
+    return badge <= SPECIAL_BADGE_LAST && IsTagBadgeAvailable(badge);
+}
+
+bool IsTagBadgeAvailable(u8 badge) {
+    return badge >= SPECIAL_BADGE_FIRST && badge <= EVENT_BADGE_LAST && (s_badgeMask & (1u << badge)) != 0 && s_badgePid == GetCurrentLicensePID();
 }
 
 bool HasSpecialBadges() {
-    return s_badgeMask != 0 && s_badgePid == GetCurrentLicensePID();
+    return GetSpecialBadgeCount() != 0;
 }
 
 u32 GetSpecialBadgeCount() {

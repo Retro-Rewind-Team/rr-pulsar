@@ -45,7 +45,8 @@ namespace Pulsar_Pack_Creator
         };
         public static readonly string[] Modes = { "Any mode", "150cc", "200cc", "150cc Feather", "200cc Feather" };
         public static readonly string[] Badges = { "Developer", "RWFC Moderator", "Major Contributor", "Contributor",
-            "Supporter", "Translator", "Discord Staff", "Beta Tester" };
+            "Supporter", "Translator", "Discord Staff", "Beta Tester",
+            "Firestarter", "Leafstruck", "Summit Showdown", "Horizon", "Sunblossom", "Earthbound" };
         public static readonly string[] Characters = { "Mario", "Baby Peach", "Waluigi", "Bowser", "Baby Daisy",
             "Dry Bones", "Baby Mario", "Luigi", "Toad", "Donkey Kong", "Yoshi", "Wario", "Baby Luigi",
             "Toadette", "Koopa Troopa", "Daisy", "Peach", "Birdo", "Diddy Kong", "King Boo", "Bowser Jr.",
