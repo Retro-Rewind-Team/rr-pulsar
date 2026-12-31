@@ -5,6 +5,8 @@
 namespace Pulsar {
 namespace UI {
 
+const Tag::Definition TagUI::lockedTag = {0, 0, 0xffffff, 0, 0, {}, L"???"};
+
 void TagUI::OnInit() {
     InitControlGroup(rowCount + 5);
     InitRows(BMG_TAG_BUTTON);
@@ -15,27 +17,34 @@ void TagUI::OnInit() {
 u32 TagUI::InitialChoice() {
     Tag::Refresh();
     choices[0] = nullptr;
-    choiceCount = 1;
+    bool unlocked[RRUnlock::capacity];
+    firstLocked = 1;
     focused = 0;
     const Tag::Definition *selected = Tag::Selected();
     for (u32 i = 0; i < Tag::count; ++i) {
         const Tag::Definition &tag = Tag::tags[i];
-        if (Tag::IsUnlocked(tag.id)) {
+        unlocked[i] = Tag::IsUnlocked(tag.id);
+        if (unlocked[i]) {
             if (&tag == selected)
-                focused = choiceCount;
-            choices[choiceCount++] = &tag;
+                focused = firstLocked;
+            choices[firstLocked++] = &tag;
         }
+    }
+    u32 next = firstLocked;
+    for (u32 i = 0; i < Tag::count; ++i) {
+        if (!unlocked[i])
+            choices[next++] = &Tag::tags[i];
     }
     Focus(focused);
     return focused;
 }
 
 u32 TagUI::GetChoiceCount() const {
-    return choiceCount;
+    return Tag::count + 1;
 }
 
 void TagUI::SetRow(PushButton &button, u32 index) {
-    const Tag::Definition *tag = choices[index];
+    const Tag::Definition *tag = index < firstLocked ? choices[index] : &lockedTag;
     if (tag) {
         Text::Info info;
         wchar_t text[33] = {};
@@ -56,7 +65,7 @@ void TagUI::SetRow(PushButton &button, u32 index) {
 }
 
 void TagUI::OnUpdate() {
-    for (u32 i = 0; i < rowCount && firstRow + i < choiceCount; ++i) {
+    for (u32 i = 0; i < rowCount && firstRow + i < GetChoiceCount(); ++i) {
         // Focus changes rebind the gold animation.
         lyt::TextBox *text = static_cast<lyt::TextBox *>(buttons[i].layout.GetPaneByName("text"));
         if (text->material->animLinkList.GetSize())
@@ -70,8 +79,9 @@ void TagUI::OnUpdate() {
 
 void TagUI::SetPreviewMessage() {
     if (focused) {
-        Tag::Show(miiName, "user_id", *choices[focused]);
-        Tag::Show(miiName, "user_id_shadow", *choices[focused]);
+        const Tag::Definition &tag = focused < firstLocked ? *choices[focused] : lockedTag;
+        Tag::Show(miiName, "user_id", tag);
+        Tag::Show(miiName, "user_id_shadow", tag);
     } else {
         Tag::ClearColor(miiName, true);
         RegionPage::SetPreviewMessage();
@@ -89,6 +99,8 @@ void TagUI::Focus(u32 index) {
 }
 
 void TagUI::Choose(u32 index) {
+    if (index >= firstLocked)
+        return;
     Tag::Select(index ? choices[index]->id : 0);
     Leave();
 }

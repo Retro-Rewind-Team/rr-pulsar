@@ -21,7 +21,8 @@ private:
     void SetPreviewMessage() override;
     CtrlMenuInstructionText description;
     const Tag::Definition *choices[RRUnlock::capacity + 1];
-    u32 choiceCount;
+    static const Tag::Definition lockedTag;
+    u32 firstLocked;
     u32 focused;
 };
 }  // namespace UI
