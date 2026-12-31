@@ -9,8 +9,7 @@ namespace Pulsar {
 
 // Only implicit heap allocations reach this call. Both race heaps reset together.
 static void *AllocateRaceObject(EGG::Heap &heap, u32 size, s32 alignment) {
-    void *(EGG::Heap::*allocate)(u32, s32) = &EGG::Heap::alloc;
-    void *block = (heap.*allocate)(size, alignment);
+    void *block = heap.alloc(size, alignment);
     if (block != nullptr)
         return block;
 

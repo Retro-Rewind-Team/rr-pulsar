@@ -29,7 +29,7 @@ public:
     virtual u32 getAllocatableSize(s32 alignment) = 0;
     virtual u32 adjust() = 0;
 
-    static void *alloc(u32 size, int align, Heap *heap = nullptr);
+    static void *alloc(u32 size, int align, Heap *heap);
     template <class T>
     static inline T *alloc(u32 size, int align, Heap *heap = nullptr) {
         return static_cast<T *>(alloc(size, align, heap));
