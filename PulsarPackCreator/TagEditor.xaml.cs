@@ -33,7 +33,8 @@ namespace Pulsar_Pack_Creator
             "Character races or battles", "Vehicle races or battles", "Set a time on a track", "Total battles",
             "Tricks", "Distance (km)", "Distance in first (km)", "Wii Wheel races or battles", "Favorite vehicle",
             "Online race opponents beaten", "Online race opponents lost to", "Online battle opponents beaten",
-            "Online battle opponents lost to", "Grand Prix gold trophies", "Grand Prix star ranks", "Best VR leaderboard rank" };
+            "Online battle opponents lost to", "Grand Prix gold trophies", "Grand Prix star ranks", "Best VR leaderboard rank",
+            "Item Rain races", "Online Time Trial races", "200cc races", "CT races", "Royale races" };
         public static readonly string[] Vehicles = {
             "Standard Kart S", "Standard Kart M", "Standard Kart L", "Booster Seat", "Classic Dragster", "Offroader",
             "Mini Beast", "Wild Wing", "Flame Flyer", "Cheep Charger", "Super Blooper", "Piranha Prowler",
@@ -329,6 +330,8 @@ namespace Pulsar_Pack_Creator
                 Description.Text = "Enter a valid Mario Kart Wii friend code.";
             else if (tag.UsesAmount && tag.Threshold == 0)
                 Description.Text = "Enter a positive whole number.";
+            else if (tag.Rule is "Item Rain races" or "Online Time Trial races" or "200cc races" or "CT races" or "Royale races")
+                Description.Text = $"Play {tag.Threshold} {tag.Rule}.";
             else {
                 uint first = !badge && !tag.UsesFriendCode && tag.Threshold == 1 ? 0x11833a0u : 0x1183390u;
                 uint id = ghost ? 0x11833c0u + (uint)tag.Mode : first + (uint)tag.RuleId;

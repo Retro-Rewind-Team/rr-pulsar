@@ -36,6 +36,7 @@ static_assert(sizeof(Profile) % 32 == 0, "RRUnlock record alignment");
 
 const u32 offlineId = 0x80;
 const u32 onlineId = 0x81;
+const u32 firstModeId = 0x82;
 
 struct RaceCount {
     u32 crc32;

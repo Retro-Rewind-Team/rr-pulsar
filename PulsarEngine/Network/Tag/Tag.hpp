@@ -50,8 +50,15 @@ enum Rule {
     BATTLE_OPPONENTS_LOST,
     GP_GOLDS,
     GP_STARS,
-    VR_PLACEMENT
+    VR_PLACEMENT,
+    ITEM_RAIN_RACES,
+    OTT_RACES,
+    CC200_RACES,
+    CT_RACES,
+    ROYALE_RACES
 };
+
+const u32 modeCount = ROYALE_RACES - ITEM_RAIN_RACES + 1;
 
 struct Definition {
     u32 id;
@@ -106,6 +113,7 @@ struct PendingRace {
     u32 position;
     u32 track;
     u32 crc32;
+    bool modes[modeCount];
     bool offline;
     bool onlineComplete;
     bool matched[RRUnlock::capacity];
@@ -135,7 +143,7 @@ void RecordTime(u32 track);
 bool IsMiiOutfitCUnlocked();
 bool NextUnlock(const Definition *&tag);
 void AcknowledgeUnlock(const Definition *tag);
-void FinishRace(u8 playerId);
+void FinishRace(u8 playerId, bool eliminated = false);
 void FinishOnlineRace();
 void CheckRatings(u32 pid, u32 vr, u32 br, u32 rank = 0);
 bool IsUnlocked(u32 id);

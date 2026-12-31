@@ -9,7 +9,8 @@ namespace UI {
 class TagUnlock : public Page {
 public:
     static const PulPageId id = PULPAGE_TAGUNLOCK;
-    static u32 GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *friendCode);
+    static const u32 detailLength = 64;
+    static u32 GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *detail);
     static bool ShowPending(const Page &page);
     void OnInit() override;
     void OnActivate() override;

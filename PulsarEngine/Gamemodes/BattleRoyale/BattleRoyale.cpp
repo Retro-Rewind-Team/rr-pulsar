@@ -20,6 +20,7 @@
 #include <MarioKartWii/RKNet/RKNetController.hpp>
 #include <MarioKartWii/Scene/GameScene.hpp>
 #include <Network/PacketExpansion.hpp>
+#include <Network/Tag/Tag.hpp>
 #include <Settings/Settings.hpp>
 #include <UI/ExtendedTeamSelect/ExtendedTeamManager.hpp>
 #include <GlobalFunction.hpp>
@@ -883,6 +884,8 @@ static void ProcessBalloonEliminations(LapKO::Mgr &lapKoMgr, RaceBalloonManager 
                         totalPlayers = maxPlayers;
                     const u8 placement = static_cast<u8>(totalPlayers - sEliminationCount + 1);
                     LapKO::EndRaceWithEliminationFinishTime(playerId, placement);
+                    if (IsOfflineRoom())
+                        Tag::FinishRace(playerId, true);
                 }
             }
             lapKoMgr.ProcessElimination(playerId, LapKO::Mgr::ELIMINATION_CAUSE_ROUND, IsOnlineRoom(), true);

@@ -81,8 +81,8 @@ void TagUI::SetPreviewMessage() {
 void TagUI::Focus(u32 index) {
     focused = index;
     Text::Info info;
-    wchar_t friendCode[16];
-    const u32 bmg = index ? TagUnlock::GetRequirement(*choices[index], info, friendCode) : BMG_TAG_COUNTRY_HINT;
+    wchar_t detail[TagUnlock::detailLength];
+    const u32 bmg = index ? TagUnlock::GetRequirement(*choices[index], info, detail) : BMG_TAG_COUNTRY_HINT;
     description.SetMessage(bmg, &info);
     if (ready)
         SetPreviewMessage();

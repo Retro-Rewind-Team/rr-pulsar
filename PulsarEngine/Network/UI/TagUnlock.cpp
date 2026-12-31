@@ -107,8 +107,8 @@ void TagUnlock::OnActivate() {
     title->fontSizeX = length > 17 ? 490.0f / length : 29.0f;
     Tag::Show(name, "text", *tag);
 
-    wchar_t friendCode[16];
-    const u32 bmg = GetRequirement(*tag, info, friendCode);
+    wchar_t detail[TagUnlock::detailLength];
+    const u32 bmg = GetRequirement(*tag, info, detail);
     wchar_t track[0x100];
     if (tag->UsesTrack()) {
         const wchar_t *src = GetCustomMsg(info.bmgToPass[0]);
@@ -135,9 +135,16 @@ void TagUnlock::OnActivate() {
     requirement.SetMessage(bmg, &info);
 }
 
-u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *friendCode) {
+u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wchar_t *detail) {
     info.intToPass[0] = tag.threshold;
     info.intToPass[1] = tag.slot;
+    if (tag.rule >= Tag::ITEM_RAIN_RACES) {
+        static const wchar_t *const requirements[Tag::modeCount] = {
+            L"Play %u Item Rain races.", L"Play %u Online Time Trial races.", L"Play %u 200cc races.", L"Play %u CT races.", L"Play %u Royale races."};
+        swprintf(detail, detailLength, requirements[tag.rule - Tag::ITEM_RAIN_RACES], tag.threshold);
+        info.strings[0] = detail;
+        return BMG_TEXT;
+    }
     if (tag.rule == Tag::VR_PLACEMENT)
         return BMG_TAG_VR_REQUIREMENT;
     if (tag.rule == Tag::VEHICLE_WINS) {
@@ -146,8 +153,8 @@ u32 TagUnlock::GetRequirement(const Tag::Definition &tag, Text::Info &info, wcha
     }
     if (tag.UsesFriendCode()) {
         const u64 fc = tag.FriendCode();
-        swprintf(friendCode, 16, L"%04d-%04d-%04d", static_cast<u32>(fc / 100000000), static_cast<u32>(fc / 10000 % 10000), static_cast<u32>(fc % 10000));
-        info.strings[0] = friendCode;
+        swprintf(detail, 16, L"%04d-%04d-%04d", static_cast<u32>(fc / 100000000), static_cast<u32>(fc / 10000 % 10000), static_cast<u32>(fc % 10000));
+        info.strings[0] = detail;
     } else if (tag.UsesVehicle()) {
         info.bmgToPass[0] = GetVehicleBMGId(static_cast<KartId>(tag.character));
     } else if (tag.UsesTrack()) {

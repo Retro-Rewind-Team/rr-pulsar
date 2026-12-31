@@ -4,6 +4,8 @@
 #include <Network/FroomCPUs.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
 #include <Race/CustomCharacters.hpp>
+#include <Race/200ccParams.hpp>
+#include <PulsarSystem.hpp>
 #include <Settings/Settings.hpp>
 #include <Ghost/PULLeaderboard.hpp>
 #include <MarioKartWii/Race/RaceInfo/RaceInfo.hpp>
@@ -41,7 +43,7 @@ void Load(const ConfigFile &config, u32 size, u32 firstTrack) {
         tags = new Definition[RRUnlock::capacity];
     for (u32 i = 0; i < section.count; ++i) {
         const Definition &tag = section.tags[i];
-        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > VR_PLACEMENT || (tag.rule == VR_PLACEMENT && tag.threshold > maxVRRank) || (tag.UsesVehicle() && tag.character > PHANTOM)
+        if (!tag.id || !tag.threshold || !tag.text[0] || tag.rule > ROYALE_RACES || (tag.rule == VR_PLACEMENT && tag.threshold > maxVRRank) || (tag.UsesVehicle() && tag.character > PHANTOM)
           || ((tag.rule <= RANKING_BADGE || tag.rule == FAVORITE_CHARACTER || tag.rule == CHARACTER_EVENTS) && tag.character > Driver::CHARACTER_COUNT)
           || (tag.UsesTrack() && tag.TrackIndex() >= config.GetSection<CupsHolder>().ctsCupCount * 4) || (tag.rule == STAFF_GHOST && (tag.mode > 4 || tag.threshold != 1))
           || (tag.UsesFriendCode() && tag.character > 127) || (tag.rule == RANKING_BADGE && (tag.threshold < Ranking::SPECIAL_BADGE_FIRST || tag.threshold > Ranking::SPECIAL_BADGE_LAST))
@@ -152,7 +154,18 @@ static bool MatchesPlayerResult(const RaceinfoPlayer &local, u64 friendCode, boo
     return false;
 }
 
-static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, const RRUnlock::RaceCount *progress = nullptr, const bool *online = nullptr, u32 raceCount = 0) {
+static void Evaluate(
+  RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, const RRUnlock::RaceCount *progress = nullptr, const bool *online = nullptr, u32 raceCount = 0, bool recordModes = false) {
+    u32 modeRaces[modeCount] = {};
+    if (recordModes) {
+        for (u32 i = 0; i < modeCount; ++i) {
+            if (!pending.modes[i])
+                continue;
+            const RRUnlock::RaceCount *record = RRUnlock::RecordRace(profile.pid, 0, RRUnlock::firstModeId + i, false);
+            if (record)
+                modeRaces[i] = record->races;
+        }
+    }
     const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
     const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     const CupsConfig &cups = *CupsConfig::sInstance;
@@ -313,6 +326,13 @@ static void Evaluate(RRUnlock::Profile &profile, u32 vr, u32 br, bool changed, c
                 case PODIUMS:
                     value = profile.podiums;
                     break;
+                case ITEM_RAIN_RACES:
+                case OTT_RACES:
+                case CC200_RACES:
+                case CT_RACES:
+                case ROYALE_RACES:
+                    value = modeRaces[tag.rule - ITEM_RAIN_RACES];
+                    break;
                 case VR_PLACEMENT:
                     if (tag.placement && tag.placement <= tag.threshold)
                         value = tag.threshold;
@@ -420,7 +440,21 @@ void Refresh(u32 rank) {
     }
 }
 
-void FinishRace(u8 playerId) {
+static void CaptureRaceModes(bool online) {
+    const System &system = *System::sInstance;
+    const CupsConfig &cups = *CupsConfig::sInstance;
+    const u32 ctIndex = cups.GetWinning() - PULSARID_FIRSTCT - cups.GetRetroTrackCount();
+    const u16 customCC = IsOfflineVS() ? System::offlineCustomEngineClass : (IsFriendRoom() ? system.netMgr.hostCustomEngineClass : 0);
+    const bool ott = system.IsContext(PULSAR_MODE_OTT);
+    pending.modes[0] = !ott && system.IsContext(PULSAR_ITEMMODERAIN);
+    pending.modes[OTT_RACES - ITEM_RAIN_RACES] = online && ott;
+    pending.modes[CC200_RACES - ITEM_RAIN_RACES] =
+      customCC >= 100 ? customCC == 200 : system.IsContext(PULSAR_200_WW) || (Race::Is200cc() && Racedata::sInstance->racesScenario.settings.engineClass != CC_50 && !system.IsContext(PULSAR_500));
+    pending.modes[CT_RACES - ITEM_RAIN_RACES] = ctIndex < cups.GetCTOnlyTrackCount();
+    pending.modes[ROYALE_RACES - ITEM_RAIN_RACES] = system.IsContext(PULSAR_MODE_BATTLEROYALE);
+}
+
+void FinishRace(u8 playerId, bool eliminated) {
     if (!count)
         return;
     const RacedataScenario &race = Racedata::sInstance->racesScenario;
@@ -434,11 +468,15 @@ void FinishRace(u8 playerId) {
     pending.pid = Ranking::GetCurrentLicensePID();
     if (!pending.pid)
         return;
+    pending.offline = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE;
+    if (pending.offline)
+        CaptureRaceModes(false);
+    if (eliminated)
+        return;
     pending.character = player.characterId < Driver::CHARACTER_COUNT ? player.characterId : Driver::CHARACTER_COUNT;
     pending.slot = Race::GetPlayerCustomCharacterSlot(playerId, player.characterId) & ~Driver::SHINY_SLOT_FLAG;
     pending.kart = player.kartId;
     pending.position = info.position;
-    pending.offline = mode == MODE_GRAND_PRIX || mode == MODE_VS_RACE;
 }
 
 void FinishOnlineRace() {
@@ -455,7 +493,9 @@ void FinishOnlineRace() {
         pending.pid = Ranking::GetCurrentLicensePID();
         if (!pending.pid)
             return;
+        pending.offline = false;
         pending.onlineComplete = true;
+        CaptureRaceModes(true);
         const PulsarId track = CupsConfig::sInstance->GetWinning();
         pending.track = PULSARID_NONE;
         for (u32 j = 0; j < count; ++j) {
@@ -514,7 +554,9 @@ static void SaveRaceProgress() {
                 break;
             }
         }
-        Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline);
+        Evaluate(*profile, license.vr.points, license.br.points, true, vehicle, nullptr, offline, pending.offline);
+    } else if (pending.offline) {
+        Evaluate(*profile, license.vr.points, license.br.points, false, nullptr, nullptr, 0, true);
     }
     if (onlineComplete) {
         UI::VRLeaderboardPage::CheckPlacement();
@@ -523,7 +565,7 @@ static void SaveRaceProgress() {
         const RRUnlock::RaceCount *progress = nullptr;
         if (pending.track != PULSARID_NONE)
             progress = RRUnlock::RecordRace(pid, pending.crc32, pending.track, false);
-        Evaluate(*profile, license.vr.points, license.br.points, false, progress, pending.matched, online);
+        Evaluate(*profile, license.vr.points, license.br.points, false, progress, pending.matched, online, true);
     }
 }
 static SectionLoadHook saveRaceProgress(SaveRaceProgress);
