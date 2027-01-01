@@ -347,22 +347,25 @@ ManipulatorManager &SettingsPanel::GetManipulatorManager() {
     return controlsManipulatorManager;
 }
 
-bool SettingsPanel::HasModifiedMiscSettings() const {
-    if (settingsPageId != Settings::SETTINGS_PAGE_MISC)
-        return false;
+bool SettingsPanel::HasModifiedSettings() const {
     const Settings::SettingsPageDef &page = Settings::Params::GetPageDef(settingsPageId);
     const Settings::Mgr &mgr = Settings::Mgr::Get();
-    for (u32 i = 0; i < page.radioCount; ++i)
-        if (radioValues[i] != mgr.GetSettingValue(page.radioSettings[i]))
+    for (u32 i = 0; i < page.radioCount; ++i) {
+        const Settings::SettingId id = page.radioSettings[i];
+        const u8 value = mgr.GetSettingValue(id);
+        if (radioValues[i] != (id == Settings::SETTING_FROOMCC ? GetFroomCCOption(value) : value))
             return true;
-    for (u32 i = 0; i < page.scrollerCount; ++i)
-        if (scrollerValues[i] != mgr.GetSettingValue(page.scrollerSettings[i]))
+    }
+    for (u32 i = 0; i < page.scrollerCount; ++i) {
+        const Settings::SettingId id = page.scrollerSettings[i];
+        if (scrollerValues[i] != GetScrollerOption(id, mgr.GetSettingValue(id)))
             return true;
+    }
     return false;
 }
 
 void SettingsPanel::SaveSettings(bool) {
-    if (s_votingSettingsPreviewActive)
+    if (s_votingSettingsPreviewActive || !HasModifiedSettings())
         return;
     const Settings::SettingsPageDef &page = Settings::Params::GetPageDef(settingsPageId);
     Settings::Mgr *mgr = Settings::Mgr::sInstance;
@@ -393,7 +396,7 @@ void SettingsPanel::OnBackPress(u32) {
         EndStateAnimated(0, backButton.GetAnimationFrameSize());
         return;
     }
-    const bool reloadMenu = HasModifiedMiscSettings();
+    const bool reloadMenu = settingsPageId == Settings::SETTINGS_PAGE_MISC && HasModifiedSettings();
     backButton.SelectFocus();
     if (reloadMenu)
         LoadMainMenuAndSaveSettings(backButton);
@@ -413,7 +416,7 @@ void SettingsPanel::OnSaveButtonClick(PushButton &button, u32 hudSlotId) {
         bottomText->SetMessage(BMG_SETTINGS_BOTTOM);
         return;
     }
-    if (HasModifiedMiscSettings())
+    if (settingsPageId == Settings::SETTINGS_PAGE_MISC && HasModifiedSettings())
         LoadMainMenuAndSaveSettings(button);
     else
         LoadPrevMenuAndSaveSettings(button);

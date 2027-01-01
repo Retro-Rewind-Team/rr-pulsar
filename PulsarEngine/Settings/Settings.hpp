@@ -164,14 +164,20 @@ public:
     u16 GetCustomEngineClass() const {
         return this->rawBin->GetSection<MiscParams>().customEngineClass;
     }
-    void SetCustomEngineClass(u16 value) {
+    void SetCustomEngineClass(u16 value, bool friendRoom) {
         if (value < 100 || value > 9999)
             value = 150;
         MiscParams &params = this->rawBin->GetSection<MiscParams>();
-        if (params.customEngineClass == value)
+        const bool selectCustom = friendRoom && GetSettingValue(SETTING_FROOMCC) != HOSTCC_CUSTOM;
+        if (params.customEngineClass == value && !selectCustom)
             return;
         params.customEngineClass = value;
-        this->RequestSave();
+        if (selectCustom) {
+            SetSettingValue(SETTING_FROOMCC, HOSTCC_CUSTOM);
+            Update();
+        } else {
+            RequestSave();
+        }
     }
     u8 GetRankingBadge() const {
         return this->rawBin->GetSection<MiscParams>().rankingBadge;

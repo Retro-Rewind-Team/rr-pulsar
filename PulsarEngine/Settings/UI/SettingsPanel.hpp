@@ -47,7 +47,7 @@ private:
     void LoadCurrentValues();
     void SetControlsHidden(bool hidden);
     void SaveSettings(bool writeFile);
-    bool HasModifiedMiscSettings() const;
+    bool HasModifiedSettings() const;
     void LoadMainMenuAndSaveSettings(PushButton &button);
     void LoadPrevMenuAndSaveSettings(PushButton &button);
     void OnSaveButtonClick(PushButton &button, u32 hudSlotId);

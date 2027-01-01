@@ -123,12 +123,10 @@ void CustomEngineClassPage::OnOkButtonClick(PushButton &button, u32) {
         cc = 9999;
     System *system = System::sInstance;
     system->netMgr.customEngineClass = static_cast<u16>(cc);
-    Settings::Mgr &settings = Settings::Mgr::Get();
-    if (IsOfflineVS())
+    const bool offline = IsOfflineVS();
+    if (offline)
         System::offlineCustomEngineClass = static_cast<u16>(cc);
-    else
-        settings.SetSettingValue(Settings::SETTING_FROOMCC, HOSTCC_CUSTOM);
-    settings.SetCustomEngineClass(static_cast<u16>(cc));
+    Settings::Mgr::Get().SetCustomEngineClass(static_cast<u16>(cc), !offline);
     EndStateAnimated(1, button.GetAnimationFrameSize());
 }
 
