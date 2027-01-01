@@ -124,7 +124,7 @@ struct ShinyTint {
 };
 
 bool ChooseShinyColors(u32 character, u32 slot, const void *menuModel, EGG::Heap *heap);
-void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap = nullptr);
+void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap = nullptr, bool raceDriver = false);
 void RollShiny(u32 hud, u32 character);
 
 }  // namespace Driver

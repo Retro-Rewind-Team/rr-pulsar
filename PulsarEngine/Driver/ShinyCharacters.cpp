@@ -441,7 +441,43 @@ static bool ValidShinyFile(const ShinyFile &file, u32 size) {
     return true;
 }
 
-static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *tex, ShinyTexture &texture) {
+static const ShinyLayout *FindShinyLayout(const ShinyFile &file, const char *name, u32 width, u32 height, ShinyLayout *scaled) {
+    const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(&file + 1);
+    const ShinyLayout *candidate = nullptr;
+    u32 matches = 0;
+    for (u32 i = 0; i < file.count; ++i) {
+        const ShinyLayout &layout = layouts[i];
+        const u32 length = strlen(layout.name);
+        const bool prefix = layout.name[length - 1] == '*';
+        if (prefix ? strncmp(name, layout.name, length - 1) != 0 : strcmp(name, layout.name) != 0)
+            continue;
+        if ((!layout.width || layout.width == width) && (!layout.height || layout.height == height))
+            return &layout;
+        if (scaled && !prefix) {
+            ++matches;
+            candidate = &layout;
+        }
+    }
+    if (matches != 1)
+        return nullptr;
+
+    *scaled = *candidate;
+    scaled->width = width;
+    scaled->height = height;
+    // Round outwards so partially covered pixels stay protected.
+    for (u32 i = 0; i < sizeof(scaled->regions) / sizeof(scaled->regions[0]); ++i) {
+        ShinyRegion &region = scaled->regions[i];
+        if (!region.right)
+            break;
+        region.left = region.left * width / candidate->width;
+        region.top = region.top * height / candidate->height;
+        region.right = (region.right * width + candidate->width - 1) / candidate->width;
+        region.bottom = (region.bottom * height + candidate->height - 1) / candidate->height;
+    }
+    return scaled;
+}
+
+static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *tex, ShinyTexture &texture, ShinyLayout *scaled = nullptr) {
     const ShinySettings *settings = file ? file->Settings() : 0;
     texture.fullShift = settings && settings->fullShift;
     texture.layout = nullptr;
@@ -451,19 +487,11 @@ static u32 ShinyPixelCount(const ShinyFile *file, const nw4r::g3d::ResTexData *t
     const u32 size = tex->width * tex->height;
     const char *name = tex->offsetToName ? reinterpret_cast<const char *>(tex) + tex->offsetToName : "";
     if (file != nullptr) {
-        const ShinyLayout *layouts = reinterpret_cast<const ShinyLayout *>(file + 1);
-        for (u32 i = 0; i < file->count; ++i) {
-            const ShinyLayout &layout = layouts[i];
-            if ((layout.width && layout.width != tex->width) || (layout.height && layout.height != tex->height))
-                continue;
-            const u32 length = strlen(layout.name);
-            const bool prefix = layout.name[length - 1] == '*';
-            if (prefix ? strncmp(name, layout.name, length - 1) != 0 : strcmp(name, layout.name) != 0)
-                continue;
-            if (layout.mode == SHINY_PRESERVE)
+        texture.layout = FindShinyLayout(*file, name, tex->width, tex->height, scaled);
+        if (texture.layout) {
+            if (texture.layout->mode == SHINY_PRESERVE)
                 return 0;
-            texture.layout = &layout;
-            texture.fullShift = texture.fullShift || layout.mode == SHINY_FULL_SHIFT;
+            texture.fullShift = texture.fullShift || texture.layout->mode == SHINY_FULL_SHIFT;
             return size;
         }
     }
@@ -669,7 +697,7 @@ bool ChooseShinyColors(u32 character, u32 slot, const void *menuModel, EGG::Heap
     return true;
 }
 
-void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap) {
+void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHeap, bool raceDriver) {
     if (character >= CHARACTER_COUNT || slot == 0 || slot > MAX_CUSTOM_CHARACTER_SLOTS)
         return;
     EGG::Heap *heap = loaderHeap != nullptr ? loaderHeap : System::sInstance->heap;
@@ -696,7 +724,8 @@ void RecolorShinyModel(void *brres, u32 character, u32 slot, EGG::Heap *loaderHe
     for (u32 i = 0; i < count; ++i) {
         nw4r::g3d::ResTexData *tex = file.GetResTex(i).data;
         ShinyTexture texture;
-        if (ShinyPixelCount(colors.skin->file, tex, texture) != 0)
+        ShinyLayout scaled;
+        if (ShinyPixelCount(colors.skin->file, tex, texture, raceDriver ? &scaled : 0) != 0)
             RecolorTexture(colors, reinterpret_cast<u16 *>(reinterpret_cast<u8 *>(tex) + tex->offsetToTexData), tex->width, tex->height, tex->fmt, tex->mipmap_level, texture);
     }
     OS::DCStoreRange(brres, file.data->fileHeader.fileSize);

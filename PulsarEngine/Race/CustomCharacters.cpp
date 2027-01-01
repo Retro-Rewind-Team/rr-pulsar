@@ -126,7 +126,7 @@ static s32 LoadCustomCharactersForRacePlayerHolder2(char *path, u32 size, const 
 }
 kmCall(0x80541048, LoadCustomCharactersForRacePlayerHolder2);
 
-static void *CopyShinyRaceModel(void *model, u8 player) {
+static void *CopyShinyRaceModel(void *model, u8 player, const char *name) {
     if (model == nullptr || player >= 12)
         return model;
     const CharacterId character = Racedata::sInstance->racesScenario.players[player].characterId;
@@ -139,18 +139,18 @@ static void *CopyShinyRaceModel(void *model, u8 player) {
     if (copy == nullptr)
         return model;
     memcpy(copy, model, size);
-    Driver::RecolorShinyModel(copy, character, skin & ~Driver::SHINY_SLOT_FLAG);
+    Driver::RecolorShinyModel(copy, character, skin & ~Driver::SHINY_SLOT_FLAG, nullptr, strcmp(name, "driver_model.brres") == 0);
     return copy;
 }
 
 static void *LoadRaceKartModel(const ArchiveMgr *manager, u8 player, const char *name, u32 *size) {
-    return CopyShinyRaceModel(manager->GetKartArchiveFile(player, name, size), player);
+    return CopyShinyRaceModel(manager->GetKartArchiveFile(player, name, size), player, name);
 }
 kmCall(0x80576dc8, LoadRaceKartModel);
 kmCall(0x80576ecc, LoadRaceKartModel);
 
 static void *LoadRaceKartModelHolder2(const ArchiveMgr *manager, u8 player, const char *name, u32 *size) {
-    return CopyShinyRaceModel(manager->GetKartArchiveFileHolder2(player, name, size), player);
+    return CopyShinyRaceModel(manager->GetKartArchiveFileHolder2(player, name, size), player, name);
 }
 kmCall(0x80576e2c, LoadRaceKartModelHolder2);
 
