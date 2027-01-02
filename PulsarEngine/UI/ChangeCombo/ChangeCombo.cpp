@@ -384,8 +384,8 @@ void ExpVR::AfterControlUpdate() {
         const System *system = System::sInstance;
         const bool isKOd = ShouldHideComboButtons(*system);
 
-        const bool isRandomHidden = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ONLINERANDOMBUTTON) == RANDOMBUTTON_DISABLED || Comp::IsActive() || Restrictions::IsCharacterRestrictionEnabled()
-          || Restrictions::IsVehicleRestrictionEnabled();
+        const bool isRandomHidden = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_ONLINERANDOMBUTTON) == RANDOMBUTTON_DISABLED || Comp::IsActive()
+          || Restrictions::IsCharacterRestrictionEnabled() || Restrictions::IsVehicleRestrictionEnabled();
 
         this->randomComboButton.isHidden = isKOd || isRandomHidden;
         this->changeComboButton.isHidden = isKOd;

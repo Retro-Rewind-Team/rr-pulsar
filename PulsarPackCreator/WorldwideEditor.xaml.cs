@@ -40,19 +40,20 @@ public partial class WorldwideEditor : Window
 
     void LoadConfig()
     {
+        AddGroupButton.IsEnabled = !config.Competitive;
         Modes.ItemsSource = null;
         Groups.ItemsSource = config.Groups;
         Groups.SelectedIndex = 0;
         if (Group == null) ShowSettings(null, null);
         else Modes.SelectedIndex = 0;
         dirty = false;
-        FileName.Text = path ?? "Open WWConfig.pul or create a configuration.";
+        FileName.Text = path ?? "Open WWConfig.pul or CompConfig.pul.";
     }
 
     void OpenConfig(object sender, RoutedEventArgs e)
     {
         if (!CanDiscard()) return;
-        var dialog = new OpenFileDialog { Filter = "Worldwide configuration|*.pul", FileName = "WWConfig.pul" };
+        var dialog = new OpenFileDialog { Filter = "Worldwide modes|WWConfig.pul;CompConfig.pul|Configuration files|*.pul" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
@@ -73,7 +74,7 @@ public partial class WorldwideEditor : Window
             config.Validate();
             if (target == null)
             {
-                var dialog = new SaveFileDialog { Filter = "Worldwide configuration|*.pul", FileName = "WWConfig.pul" };
+                var dialog = new SaveFileDialog { Filter = "Worldwide configuration|*.pul", FileName = config.Competitive ? "CompConfig.pul" : "WWConfig.pul" };
                 if (dialog.ShowDialog(this) != true) return;
                 target = dialog.FileName;
             }
@@ -131,6 +132,15 @@ public partial class WorldwideEditor : Window
 
     void InsertMode(WorldwideMode mode)
     {
+        if (config.Competitive)
+        {
+            if (config.Modes.Count >= 3)
+            {
+                MessageBox.Show(this, "All three server-backed CR IDs are in use.");
+                return;
+            }
+            mode.Rating = Enum.GetValues<RatingType>().First(r => r >= RatingType.RetroCR && config.Modes.All(m => m.Rating != r));
+        }
         int region = 0;
         while (config.Modes.Any(m => m.Region == region)) region++;
         if (region >= 255) { MessageBox.Show(this, "All regions are in use."); return; }
@@ -153,7 +163,7 @@ public partial class WorldwideEditor : Window
             copy.Name += " copy";
             InsertMode(copy);
         }
-        else if (selected is WorldwideGroup group)
+        else if (selected is WorldwideGroup group && !config.Competitive)
         {
             AddGroup(null, null);
             Group.LabelBmg = group.LabelBmg;
@@ -170,6 +180,7 @@ public partial class WorldwideEditor : Window
         }
         else if (selected is WorldwideGroup group)
         {
+            if (config.Competitive) return;
             if (Modes.Items.Count > 0) { MessageBox.Show(this, "Move or remove the modes in this group first."); return; }
             config.Groups.Remove(group);
             Groups.Items.Refresh();
@@ -221,6 +232,13 @@ public partial class WorldwideEditor : Window
         switch (section)
         {
             case "Worldwide settings":
+                if (config.Competitive)
+                {
+                    Field("CRLabelBmg", "CR label BMG ID");
+                    Field("CountUrl", "Player count URL");
+                    Hint.Text = "Competitive VS opens its mode buttons directly. Edit the group to change its label and button layouts.";
+                    break;
+                }
                 Field("GroupSlots", "Group button layouts");
                 Field("VRLabelBmg", "VR label BMG ID");
                 Field("BRLabelBmg", "BR label BMG ID");
@@ -246,8 +264,8 @@ public partial class WorldwideEditor : Window
                 Field("Tracks", "Track pool");
                 Field("Rating", "Rating to display and award");
                 Field("CountKey", "Player count key");
-                Field("DefaultLogin", "Use as the default when connecting");
-                Field("FriendLaunch", "Allow hosts to start this mode from a friend room");
+                Field("DefaultLogin", config.Competitive ? "Select by default in competitive VS" : "Use as the default when connecting");
+                if (!config.Competitive) Field("FriendLaunch", "Allow hosts to start this mode from a friend room");
                 Hint.Text = "Choose a unique region from 0 to 254. Use {region} in the player count key to follow region changes. In-game text comes from Messages.";
                 break;
             case "Rules":
@@ -262,7 +280,7 @@ public partial class WorldwideEditor : Window
                     ("ChangeCombo","Allow combo changes"), ("FinalRound","Always play a KO final"), ("Vanilla","Vanilla restrictions"),
                     ("FreeForAll","Free-for-all battle"), ("Elimination","Battle elimination"), ("NoBrakeDrift","Disable brake drift"),
                     ("NoUMTs","Disable ultra mini-turbos"), ("NoHybridDrift","Disable hybrid drift") }) Field(pair.Item1, pair.Item2);
-                Hint.Text = "Engine chances must total 100%. Force 200cc overrides the draw. Choose Battle under General to enable battle rules.";
+                Hint.Text = "Engine chances must total 100%. Force 200cc overrides the draw.";
                 break;
             case "Vehicles":
                 var vehicles = (WorldwideMode)entry;
@@ -298,6 +316,11 @@ public partial class WorldwideEditor : Window
                 break;
             case "Rating":
                 Field("Rating", "Rating to display and award");
+                if (config.Competitive)
+                {
+                    Hint.Text = "Each CR ID maps to a saved and server-backed rating. Keep the ID when renaming or moving a mode.";
+                    break;
+                }
                 Field("BonusOrder", "Bonus rotation position");
                 if (((WorldwideMode)entry).Rating == RatingType.BR)
                 {
@@ -315,7 +338,7 @@ public partial class WorldwideEditor : Window
                 Field("DescriptionBmg", "Description BMG ID");
                 Field("SearchBmg", "Search title BMG ID");
                 Field("PlayingBmg", "Friend status BMG ID");
-                Field("LaunchBmg", "Friend room start BMG ID");
+                if (!config.Competitive) Field("LaunchBmg", "Friend room start BMG ID");
                 Field("FriendColorRGBA", "Friend color (RGBA)");
                 Hint.Text = "Enter BMG IDs in decimal or with a 0x prefix. Zero keeps the game's search title or friend status. Use eight hex digits for RGBA.";
                 break;
@@ -364,6 +387,7 @@ public partial class WorldwideEditor : Window
 
     void Field(string key, string label)
     {
+        if (config.Competitive && key is ("Knockout" or "RoyaleBalloons" or "LapMultiplier" or "FinalRound" or "FreeForAll" or "Elimination")) return;
         var entry = selected;
         var property = entry.GetType().GetProperty(key);
         var type = property.PropertyType;
@@ -386,7 +410,12 @@ public partial class WorldwideEditor : Window
         row.Children.Add(new TextBlock { Text = label, Width = 210, VerticalAlignment = VerticalAlignment.Center });
         if (type.IsEnum || key == "Group")
         {
-            var box = new ComboBox { ItemsSource = type.IsEnum ? Enum.GetValues(type) : config.Groups.Select(g => g.Name), SelectedItem = value };
+            System.Collections.IEnumerable values = type.IsEnum ? Enum.GetValues(type) : config.Groups.Select(g => g.Name);
+            if (key == "Rating")
+                values = Enum.GetValues<RatingType>().Where(r => (r >= RatingType.RetroCR) == config.Competitive);
+            if (key == "Tracks" && config.Competitive)
+                values = Enum.GetValues<TrackPool>().Where(t => t != TrackPool.Battle);
+            var box = new ComboBox { ItemsSource = values, SelectedItem = value };
             box.SelectionChanged += (_, _) =>
             {
                 if (box.SelectedItem == null) return;

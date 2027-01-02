@@ -450,6 +450,8 @@ void System::UpdateContext() {
         if (mode) {
             context = (context & ((1u << PULSAR_CT) | (1u << PULSAR_200))) | mode->flags;
             context2 = (context2 & (1u << PULSAR_MIIHEADS)) | mode->flags2;
+            if (mode->IsCompetitive() && isExtendedTeams)
+                context |= 1u << PULSAR_EXTENDEDTEAMS;
             if (mode->vanilla)
                 ApplyVanillaModeRestrictions(this, true);
             isTeamBattle = IsContext(PULSAR_FFA);
@@ -574,7 +576,7 @@ void FriendSelectPage_joinFriend(Pages::FriendInfo *_this, u32 animDir, float an
     const RKNet::StatusData &status = RKNet::Controller::sInstance->friends[_this->selectedFriendIdx].statusData;
     if (status.status == RKNet::FRIEND_STATUS_PUBLIC_VS || status.status == RKNet::FRIEND_STATUS_PUBLIC_BATTLE) {
         const WW::Mode *mode = WW::Find(static_cast<u8>(status.regionId));
-        if (!mode || mode->battle != (status.status == RKNet::FRIEND_STATUS_PUBLIC_BATTLE))
+        if (!mode || mode->IsCompetitive() || mode->battle != (status.status == RKNet::FRIEND_STATUS_PUBLIC_BATTLE))
             return;
         System::sInstance->netMgr.region = mode->region;
     }

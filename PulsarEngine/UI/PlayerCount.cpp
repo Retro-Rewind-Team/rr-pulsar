@@ -21,42 +21,14 @@ static bool playerCountRequestActive = false;
 static bool nhttpStarted = false;
 static void *playerCountWorkBuf = nullptr;
 static const u32 playerCountWorkBufSize = 0x20000;
-static const char playerCountUrl[] = "http://rwfc.net/api/wfc/mkw_stats";
 
-static int RR_numPlayers150cc = 0;
-static int RR_numPlayersCT = 0;
-static int RR_numPlayersRT = 0;
-
-static int RR_numPlayers200cc = 0;
-static int RR_numPlayersOTT = 0;
-static int RR_numPlayersIR = 0;
-
-static int BT_numPlayersRegular = 0;
-static int BT_numPlayersELIM = 0;
-
-int PlayerCount::compRetro;
-int PlayerCount::compCustom;
-int PlayerCount::compVanilla;
-
+static int online[Pulsar::WW::noRegion];
 static int RR_numPlayersRegular = 0;
 static int RR_numPlayersOthers = 0;
 static int RR_numPlayersTotal = 0;
 
-void PlayerCount::GetNumbersMain(bool competitive, int &nRetro, int &nCT, int &nRT) {
-    nRetro = competitive ? compRetro : RR_numPlayers150cc;
-    nCT = competitive ? compCustom : RR_numPlayersCT;
-    nRT = competitive ? compVanilla : RR_numPlayersRT;
-}
-
-void PlayerCount::GetNumbersOther(int &n200, int &nOtt, int &nIR) {
-    n200 = RR_numPlayers200cc;
-    nOtt = RR_numPlayersOTT;
-    nIR = RR_numPlayersIR;
-}
-
-void PlayerCount::GetNumbersBT(int &nBattle, int &nBattleELIM) {
-    nBattle = BT_numPlayersRegular;
-    nBattleELIM = BT_numPlayersELIM;
+int PlayerCount::GetOnline(u8 region) {
+    return region == Pulsar::WW::noRegion ? 0 : online[region];
 }
 
 void PlayerCount::GetNumbersRegular(int &nRegular) {
@@ -96,18 +68,11 @@ static bool ParsePlayerCountResponse(const char *json) {
     if (!Pulsar::Network::Json::Find(root, "by_region", regions))
         return false;
 
-    RR_numPlayers150cc = GetRegionOnlineCount(regions, "vs_10");
-    RR_numPlayers200cc = GetRegionOnlineCount(regions, "vs_12");
-    RR_numPlayersOTT = GetRegionOnlineCount(regions, "vs_11");
-    RR_numPlayersIR = GetRegionOnlineCount(regions, "vs_13");
-    RR_numPlayersCT = GetRegionOnlineCount(regions, "vs_20");
-    RR_numPlayersRT = GetRegionOnlineCount(regions, "vs_21");
+    for (u32 i = 0; i < Pulsar::WW::modeCount; ++i) {
+        const Pulsar::WW::Mode &mode = Pulsar::WW::modes[i];
+        online[mode.region] = GetRegionOnlineCount(regions, mode.countKey);
+    }
     RR_numPlayersRegular = GetRegionOnlineCount(regions, "vs");
-    BT_numPlayersRegular = GetRegionOnlineCount(regions, "bt_14");
-    BT_numPlayersELIM = GetRegionOnlineCount(regions, "bt_15");
-    PlayerCount::compRetro = GetRegionOnlineCount(regions, "vs_22");
-    PlayerCount::compCustom = GetRegionOnlineCount(regions, "vs_23");
-    PlayerCount::compVanilla = GetRegionOnlineCount(regions, "vs_24");
     RR_numPlayersOthers = GetRegionOnlineCount(regions, "unknown");
     RR_numPlayersTotal = static_cast<int>(totalPlayers);
     return true;
@@ -159,7 +124,9 @@ static void StartPlayerCountRequest() {
     }
     memset(playerCountWorkBuf, 0, playerCountWorkBufSize);
 
-    void *request = NHTTPCreateRequest(playerCountUrl, 0, playerCountWorkBuf, playerCountWorkBufSize, reinterpret_cast<void *>(&OnPlayerCountReceived), nullptr);
+    const bool competitive = Pulsar::UI::ExpWFCMain::selectedGroup == Pulsar::WW::publicGroupCount;
+    const char *url = competitive ? Pulsar::WW::compCountUrl : Pulsar::WW::countUrl;
+    void *request = NHTTPCreateRequest(url, 0, playerCountWorkBuf, playerCountWorkBufSize, reinterpret_cast<void *>(&OnPlayerCountReceived), nullptr);
     if (request == nullptr)
         return;
 

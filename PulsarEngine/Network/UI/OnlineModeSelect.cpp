@@ -1,4 +1,5 @@
 #include <Network/UI/OnlineModeSelect.hpp>
+#include <Network/Worldwide.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/UI/Page/Other/WFCConnect.hpp>
 #include <Settings/UI/ExpWFCMainPage.hpp>
@@ -41,7 +42,7 @@ void OnlineModeSelect::OnInit() {
     this->AddControl(8, compButton, 0);
     this->compButton.Load(UI::buttonFolder, "BattleButton", "ButtonBattle", 1, 0, 0);
     this->compButton.buttonId = 6;
-    this->compButton.SetMessage(BMG_COMPETITIVE_MODES);
+    this->compButton.SetMessage(WW::groups[WW::publicGroupCount].label);
     this->compButton.SetOnClickHandler(this->onCompClick, 0);
     this->compButton.SetOnSelectHandler(this->onButtonSelectHandler);
 
@@ -79,6 +80,7 @@ void OnlineModeSelect::OnStartPress(u32 hudSlotId) {
 
 // The vanilla activation selects the hidden worldwide button when entering forward
 void OnlineModeSelect::OnActivate() {
+    ExpWFCMain::selectedGroup = 0;
     WFCMainMenu::OnActivate();
     if (this->animationDirection == 0)
         this->publicButton.Select(0);
@@ -97,7 +99,7 @@ void OnlineModeSelect::OnWorldwideButtonClick(PushButton &pushButton, u32 hudSlo
 }
 
 void OnlineModeSelect::OnCompButtonClick(PushButton &pushButton, u32 hudSlotId) {
-    ExpWFCMain::lastClickedMainMenuButton = ExpWFCMain::compButtonId;
+    ExpWFCMain::selectedGroup = WW::publicGroupCount;
     this->OnRegionalButtonClick(pushButton, hudSlotId);
     if (!entranceMessageShown) {
         entranceMessageShown = true;

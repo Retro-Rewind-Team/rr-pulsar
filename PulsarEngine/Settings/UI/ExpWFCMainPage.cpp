@@ -4,6 +4,7 @@
 #include <MarioKartWii/UI/Text/Text.hpp>
 #include <Settings/UI/ExpWFCMainPage.hpp>
 #include <Settings/UI/SettingsPageSelect.hpp>
+#include <Network/UI/OnlineModeSelect.hpp>
 #include <UI/UI.hpp>
 #include <Network/Ranking.hpp>
 #include <Network/Rating/RatingMulti.hpp>
@@ -79,7 +80,7 @@ void ExpWFCMain::OnInit() {
         button.SetOnClickHandler(onGroupClick, 0);
         button.SetOnSelectHandler(onButtonSelectHandler);
     }
-    if (WW::groupCount > WW::groupSlotCount) {
+    if (WW::publicGroupCount > WW::groupSlotCount) {
         manipulatorManager.SetGlobalHandler(LEFT_PRESS, left, false, false);
         manipulatorManager.SetGlobalHandler(RIGHT_PRESS, right, false, false);
     }
@@ -95,7 +96,7 @@ void ExpWFCMain::OnInit() {
 
     this->topSettingsPage = SettingsPageSelect::id;
 
-    ShowGroups(selectedGroup / WW::groupSlotCount);
+    ShowGroups(selectedGroup < WW::publicGroupCount ? selectedGroup / WW::groupSlotCount : 0);
 
     this->manipulatorManager.SetGlobalHandler(START_PRESS, this->onStartPress, false, false);
 }
@@ -106,19 +107,19 @@ void ExpWFCMain::ShowGroups(u32 page) {
     groupPage = page;
     for (u32 i = 0; i < WW::groupSlotCount; ++i) {
         const u32 index = page * WW::groupSlotCount + i;
-        SetButtonHidden(groupButtons[i], index >= WW::groupCount);
-        if (index < WW::groupCount)
+        SetButtonHidden(groupButtons[i], index >= WW::publicGroupCount);
+        if (index < WW::publicGroupCount)
             groupButtons[i].SetMessage(WW::groups[index].label);
     }
     groupButtons[0].Select(0);
 }
 
 void ExpWFCMain::PreviousGroups(u32) {
-    ShowGroups(groupPage ? groupPage - 1 : (WW::groupCount - 1) / WW::groupSlotCount);
+    ShowGroups(groupPage ? groupPage - 1 : (WW::publicGroupCount - 1) / WW::groupSlotCount);
 }
 
 void ExpWFCMain::NextGroups(u32) {
-    ShowGroups((groupPage + 1) * WW::groupSlotCount < WW::groupCount ? groupPage + 1 : 0);
+    ShowGroups((groupPage + 1) * WW::groupSlotCount < WW::publicGroupCount ? groupPage + 1 : 0);
 }
 
 void ExpWFCMain::ChooseGroup(PushButton &button, u32 hudSlot) {
@@ -133,12 +134,53 @@ void ExpWFCMain::OnSettingsButtonClick(PushButton &pushButton, u32 r5) {
     this->EndStateAnimated(0, pushButton.GetAnimationFrameSize());
 }
 
+void ExpWFCMain::OnActivate() {
+    WFCMainMenu::OnActivate();
+    if (this->animationDirection == 0)
+        groupButtons[0].Select(0);
+    const bool hasModeSelect = OnlineModeSelect::IsAvailable();
+    SetButtonHidden(this->settingsButton, hasModeSelect);
+    SetButtonHidden(this->friendsButton, hasModeSelect);
+    this->playerCount.isHidden = hasModeSelect;
+    this->rankInfo.isHidden = hasModeSelect;
+
+    // Without the friends button the mode buttons take the rows of the online mode select buttons
+    if (hasModeSelect) {
+        const OnlineModeSelect *modeSelect = ExpSection::GetSection()->GetPulPage<OnlineModeSelect>();
+        const PushButton *rows[] = {&modeSelect->publicButton, &modeSelect->compButton, &modeSelect->friendsButton};
+        for (u32 i = 0; i < WW::groupSlotCount; ++i) groupButtons[i].positionAndscale[1].position.y = rows[i]->positionAndscale[1].position.y;
+    }
+}
+
+void ExpWFCMain::ExtOnBackButtonClick(CtrlMenuBackButton &backButton, u32 hudSlotId) {
+    if (!OnlineModeSelect::IsAvailable()) {
+        this->OnBackButtonClick(backButton, hudSlotId);
+        return;
+    }
+    this->nextPageId = static_cast<PageId>(OnlineModeSelect::id);
+    this->EndStateAnimated(1, backButton.GetAnimationFrameSize());
+}
+
+void ExpWFCMain::ExtOnBackPress(u32 hudSlotId) {
+    if (!OnlineModeSelect::IsAvailable()) {
+        this->OnBackPress(hudSlotId);
+        return;
+    }
+    this->nextPageId = static_cast<PageId>(OnlineModeSelect::id);
+    this->EndStateAnimated(1, 0.0f);
+}
+
 void ExpWFCMain::OnLeaderboardButtonClick(PushButton &pushButton, u32 hudSlotId) {
     this->nextPageId = static_cast<PageId>(PULPAGE_VRLEADERBOARD);
     this->EndStateAnimated(0, pushButton.GetAnimationFrameSize());
 }
 
 void ExpWFCMain::ExtOnStartPress(u32) {
+    if (!OnlineModeSelect::IsAvailable())
+        ShowRankDetails(*this);
+}
+
+void ExpWFCMain::ShowRankDetails(Page &page) {
     Pages::MessageBoxTransparent *messageBox = SectionMgr::sInstance->curSection->Get<Pages::MessageBoxTransparent>();
     if (messageBox == nullptr)
         return;
@@ -150,14 +192,15 @@ void ExpWFCMain::ExtOnStartPress(u32) {
     info.strings[0] = s_rankDetailsBuffer;
     messageBox->Reset();
     messageBox->SetMessageWindowText(UI::BMG_TEXT, &info);
-    this->AddPageLayer(PAGE_MESSAGE_BOX_TRANSPARENT, 0);
+    page.AddPageLayer(PAGE_MESSAGE_BOX_TRANSPARENT, 0);
 }
 
 void ExpWFCMain::ExtOnButtonSelect(PushButton &button, u32 hudSlotId) {
     if (button.buttonId != 5) {
         this->OnButtonSelect(button, hudSlotId);
     }
-    this->bottomText.SetMessage(BMG_RANKING_TEXT, 0);
+    if (!OnlineModeSelect::IsAvailable())
+        this->bottomText.SetMessage(BMG_RANKING_TEXT, 0);
 }
 
 static int DisplayedVRMultiplier(float multiplier, bool weekend) {
@@ -226,24 +269,34 @@ void ExpWFCMain::BeforeControlUpdate() {
         ShowVRMultiplier(*this);
     }
 
+    UpdatePlayerCountAndRank(this->playerCount, this->rankInfo);
+}
+
+void ExpWFCMain::UpdatePlayerCountAndRank(LayoutUIControl &playerCount, LayoutUIControl &rankInfo) {
     int totalPlayers;
     PlayerCount::GetNumbersTotal(totalPlayers);
 
     Text::Info info;
     info.intToPass[0] = totalPlayers;
-    this->playerCount.SetTextBoxMessage("go", BMG_PLAYER_COUNT, &info);
+    playerCount.SetTextBoxMessage("go", BMG_PLAYER_COUNT, &info);
 
     wchar_t rankBuf[48];
     rankBuf[0] = L'\0';
     Ranking::FormatRankMessage(rankBuf, sizeof(rankBuf) / sizeof(rankBuf[0]));
     Text::Info rankInfoTxt;
     rankInfoTxt.strings[0] = rankBuf;
-    this->rankInfo.SetTextBoxMessage("go", UI::BMG_TEXT, &rankInfoTxt);
-    this->rankInfo.SetPaneVisibility("capsul_null", true);
+    rankInfo.SetTextBoxMessage("go", UI::BMG_TEXT, &rankInfoTxt);
+    rankInfo.SetPaneVisibility("capsul_null", true);
 }
 
 // ExpWFCModeSel
 kmWrite32(0x8064c284, 0x38800001);  // distance func
+
+PageId ExpWFCModeSel::GetNextPage() const {
+    if (nextPage == PAGE_WFC_MAIN && ExpWFCMain::selectedGroup == WW::publicGroupCount)
+        return static_cast<PageId>(OnlineModeSelect::id);
+    return nextPage;
+}
 
 void ExpWFCModeSel::OnInit() {
     WFCModeSelect::OnInit();
@@ -283,7 +336,7 @@ PushButton &ExpWFCModeSel::Button(u32 slot) {
     return index ? buttons[index - 1] : vsButton;
 }
 
-void ExpWFCModeSel::ShowModes(u32 page) {
+void ExpWFCModeSel::ShowModes(u32 page, u32 slot) {
     modePage = page;
     const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
     SetButtonHidden(vsButton, true);
@@ -300,9 +353,10 @@ void ExpWFCModeSel::ShowModes(u32 page) {
         button.SetMessage(WW::modes[button.buttonId].label);
         SetButtonHidden(button, false);
     }
-    useBR = WW::modes[Button(0).buttonId].useBR;
-    Button(0).Select(0);
-    bottomText.SetMessage(WW::modes[Button(0).buttonId].description);
+    PushButton &selected = Button(slot);
+    selectedMode = selected.buttonId;
+    selected.Select(0);
+    bottomText.SetMessage(WW::modes[selectedMode].description);
 }
 
 void ExpWFCModeSel::PreviousModes(u32) {
@@ -326,13 +380,22 @@ void ExpWFCModeSel::ActivateModes() {
     page->active = search->searchType == 1;
     if (!page->active)
         ClearModeContexts();
-    page->ShowModes(0);
+    if (page->active && ExpWFCMain::selectedGroup == WW::publicGroupCount) {
+        const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
+        const WW::Mode *mode = WW::Find(System::sInstance->netMgr.region);
+        if (!mode || !mode->IsCompetitive())
+            mode = WW::Find(WW::compDefaultRegion);
+        const u32 index = mode - &WW::modes[group.first];
+        page->ShowModes(index / group.slotCount, index % group.slotCount);
+    } else {
+        page->ShowModes(0);
+    }
 }
 kmCall(0x8064c5f0, ExpWFCModeSel::ActivateModes);
 
 void ExpWFCModeSel::OnModeButtonSelect(PushButton &button, u32 hudSlot) {
     if (active && button.buttonId < WW::modeCount) {
-        useBR = WW::modes[button.buttonId].useBR;
+        selectedMode = button.buttonId;
         bottomText.SetMessage(WW::modes[button.buttonId].description);
     } else
         WFCModeSelect::OnModeButtonSelect(button, hudSlot);
@@ -366,13 +429,14 @@ void ExpWFCModeSel::BeforeControlUpdate() {
         ApplyVRMultiplierHighlight(button, IsWeekendMultiplierActive(mode.region));
     }
     RKSYS::Mgr *mgr = RKSYS::Mgr::sInstance;
+    const WW::Mode &selected = WW::modes[selectedMode];
     float points = 0;
     if (mgr->curLicenseId >= 0) {
         RKSYS::LicenseMgr &license = mgr->licenses[mgr->curLicenseId];
-        points = useBR ? license.br.points : license.vr.points;
+        points = selected.IsCompetitive() ? CompRating::GetRating(selected.cr) : selected.useBR ? license.br.points : license.vr.points;
     }
     wchar_t buffer[64];
-    FormatRatingLabel(points, useBR ? L"BR" : L"VR", buffer, 64);
+    FormatRatingLabel(points, selected.IsCompetitive() ? L"CR" : selected.useBR ? L"BR" : L"VR", buffer, 64);
     info.strings[0] = buffer;
     vrButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
 }

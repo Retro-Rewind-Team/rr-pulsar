@@ -29,7 +29,8 @@ kmCall(0x80659788, PatchRegion);
 
 static int GetFriendsSearchType(int curType, u32 regionId) {
     const WW::Mode *mode = WW::Find(regionId);
-    if (!mode || mode->battle != (curType == 10))
+    const WW::Mode *local = WW::Find(System::sInstance->netMgr.region);
+    if (!mode || mode->IsCompetitive() || (local && local->IsCompetitive()) || mode->battle != (curType == 10))
         return curType;
     return mode->battle ? RKNet::SEARCH_TYPE_BT_REGIONAL : RKNet::SEARCH_TYPE_VS_REGIONAL;
 }

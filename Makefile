@@ -73,8 +73,8 @@ build/kamek.o: $(KAMEK_H)/kamek.cpp | build
 	@$(CC) $(CFLAGS) -c -o $@ $<
 
 # C++ compilation
-build/Worldwide.inc: WWConfig.pul PulsarPackCreator/WorldwideConfig.cs scripts/Worldwide/Program.cs scripts/Worldwide/Worldwide.csproj | build
-	dotnet run --project scripts/Worldwide -- $< $@
+build/Worldwide.inc: WWConfig.pul CompConfig.pul PulsarPackCreator/WorldwideConfig.cs scripts/Worldwide/Program.cs scripts/Worldwide/Worldwide.csproj | build
+	dotnet run --project scripts/Worldwide -- $< CompConfig.pul $@
 
 build/PulsarEngine/Network/Worldwide.o: CFLAGS += -i build
 build/PulsarEngine/Network/Worldwide.o: build/Worldwide.inc

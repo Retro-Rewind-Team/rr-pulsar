@@ -51,7 +51,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Menu groups" Style="{StaticResource Heading}"/>
                 <ListBox DockPanel.Dock="Top" x:Name="Groups" Height="106" SelectionChanged="SelectGroup"/>
                 <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,8,0,16">
-                    <Button Content="Add group" Click="AddGroup" Margin="0,0,2,0"/>
+                    <Button x:Name="AddGroupButton" Content="Add group" Click="AddGroup" Margin="0,0,2,0"/>
                     <Button Content="Edit group" Click="EditGroup" Margin="2,0,0,0"/>
                 </UniformGrid>
                 <TextBlock DockPanel.Dock="Top" Text="Worldwide modes" Style="{StaticResource Heading}"/>

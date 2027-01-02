@@ -63,7 +63,7 @@ RKNet::SearchType SetModeOnJoin(const RKNet::Controller &controller, u32 friendI
     RKNet::SearchType type = controller.GetFriendSearchType(friendIdx);
     if (type == RKNet::SEARCH_TYPE_VS_REGIONAL || type == RKNet::SEARCH_TYPE_BT_REGIONAL) {
         const WW::Mode *mode = WW::Find(static_cast<u8>(controller.friends[friendIdx].statusData.regionId));
-        if (!mode || mode->battle != (type == RKNet::SEARCH_TYPE_BT_REGIONAL))
+        if (!mode || mode->IsCompetitive() || mode->battle != (type == RKNet::SEARCH_TYPE_BT_REGIONAL))
             return RKNet::SEARCH_TYPE_PLAYING_WITH_FRIENDS;
         System::sInstance->netMgr.region = mode->region;
         Mgr &netMgr = System::sInstance->netMgr;

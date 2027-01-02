@@ -1,6 +1,7 @@
 #ifndef _PUL_WORLDWIDE_
 #define _PUL_WORLDWIDE_
 #include <types.hpp>
+#include <IO/RRComp.hpp>
 
 namespace Pulsar {
 namespace WW {
@@ -17,6 +18,7 @@ struct Group {
 struct Mode {
     u8 region, chance100, chance150;
     bool battle, vanilla, useBR;
+    CompRating::Mode cr;
     u32 label, description, search, playing, launch, color;
     const char *countKey;
     u32 flags, flags2, items, characters;
@@ -24,12 +26,16 @@ struct Mode {
     bool penalty;
     u32 gap, ceiling;
     float gain;
+
+    bool IsCompetitive() const {
+        return cr != CompRating::MODE_COUNT;
+    }
 };
-extern const u8 defaultRegion;
-extern const char countUrl[];
+extern const u8 defaultRegion, compDefaultRegion;
+extern const char countUrl[], compCountUrl[];
 extern const float bonusFactor;
-extern const u32 vrLabel, brLabel;
-extern const u32 groupSlotCount, groupCount, modeCount;
+extern const u32 vrLabel, brLabel, crLabel;
+extern const u32 groupSlotCount, publicGroupCount, modeCount;
 extern const Slot groupSlots[], modeSlots[];
 extern const u32 modeSlotCount;
 extern const Group groups[];

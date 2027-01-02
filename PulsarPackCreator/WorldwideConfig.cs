@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace Pulsar_Pack_Creator;
 
-public enum RatingType { VR, BR }
+public enum RatingType { VR, BR, RetroCR, CustomCR, VanillaCR }
 public enum RoyaleLaps { Normal, OneAndAHalf, Double }
 public enum TrackPool { Retro, Custom, Regular, All, Battle }
 public enum ItemRule { Normal, Random, Rain, Storm, None }
@@ -77,6 +77,8 @@ public class WorldwideMode
 public class WorldwideConfig
 {
     public int Version { get; set; } = 1;
+    public uint CRLabelBmg { get; set; }
+    [JsonIgnore] public bool Competitive { get; private set; }
     public uint VRLabelBmg { get; set; }
     public uint BRLabelBmg { get; set; }
     public string GroupSlots { get; set; }
@@ -97,9 +99,12 @@ public class WorldwideConfig
         if (!valid) throw new InvalidDataException(error);
     }
 
-    static void CheckFields<T>(JsonElement obj)
+    static readonly string[] PublicSettings = { "VRLabelBmg", "BRLabelBmg", "GroupSlots", "BonusDays", "PeriodWeeks", "WeekOffset", "BonusFactor" };
+    static readonly string[] PublicRules = { "FriendLaunch", "LaunchBmg", "BonusOrder", "LowRoomPenalty", "RatingGap", "RoomCeiling", "GainFactor" };
+
+    static void CheckFields<T>(JsonElement obj, params string[] excluded)
     {
-        var fields = typeof(T).GetProperties().Select(p => p.Name).ToHashSet();
+        var fields = typeof(T).GetProperties().Where(p => p.SetMethod?.IsPublic == true).Select(p => p.Name).Except(excluded).ToHashSet();
         foreach (var field in obj.EnumerateObject())
             Check(fields.Remove(field.Name), $"Unknown or duplicate field {field.Name}");
         Check(fields.Count == 0, "Missing fields: " + string.Join(", ", fields));
@@ -109,10 +114,12 @@ public class WorldwideConfig
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         var root = doc.RootElement;
-        CheckFields<WorldwideConfig>(root);
+        bool competitive = root.TryGetProperty("CRLabelBmg", out _);
+        CheckFields<WorldwideConfig>(root, competitive ? PublicSettings : new[] { "CRLabelBmg" });
         foreach (var group in root.GetProperty("Groups").EnumerateArray()) CheckFields<WorldwideGroup>(group);
-        foreach (var mode in root.GetProperty("Modes").EnumerateArray()) CheckFields<WorldwideMode>(mode);
+        foreach (var mode in root.GetProperty("Modes").EnumerateArray()) CheckFields<WorldwideMode>(mode, competitive ? PublicRules : Array.Empty<string>());
         var config = root.Deserialize<WorldwideConfig>(Options);
+        config.Competitive = competitive;
         config.Validate();
         return config;
     }
@@ -120,7 +127,15 @@ public class WorldwideConfig
     public void Save(string path)
     {
         Validate();
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Options) + "\n");
+        var root = JsonSerializer.SerializeToNode(this, Options).AsObject();
+        if (Competitive)
+        {
+            foreach (string key in PublicSettings) root.Remove(key);
+            foreach (var mode in root["Modes"].AsArray())
+                foreach (string key in PublicRules) mode.AsObject().Remove(key);
+        }
+        else root.Remove(nameof(CRLabelBmg));
+        File.WriteAllText(path, root.ToJsonString(Options) + "\n");
     }
 
     static void ValidateSlots(string slots, string name, bool allowBase)
@@ -133,10 +148,19 @@ public class WorldwideConfig
 
     public void Validate()
     {
-        Check(Version == 1, "Unsupported WWConfig version.");
-        Check(VRLabelBmg != 0 && BRLabelBmg != 0, "Missing rating label IDs.");
-        ValidateSlots(GroupSlots, "Group menu", false);
-        Check(PeriodWeeks > WeekOffset && BonusDays <= 127 && BonusFactor >= 1 && BonusFactor <= 2.5m, "Invalid bonus schedule or factor.");
+        Check(Version == 1, "Unsupported worldwide configuration version.");
+        if (Competitive)
+        {
+            Check(CRLabelBmg != 0, "Missing CR label ID.");
+            Check(Groups.Count == 1, "Competitive VS opens a single group directly.");
+            Check(Modes.Select(m => m.Rating).Distinct().Count() == Modes.Count, "Each competitive mode needs a unique CR ID.");
+        }
+        else
+        {
+            Check(VRLabelBmg != 0 && BRLabelBmg != 0, "Missing rating label IDs.");
+            ValidateSlots(GroupSlots, "Group menu", false);
+            Check(PeriodWeeks > WeekOffset && BonusDays <= 127 && BonusFactor >= 1 && BonusFactor <= 2.5m, "Invalid bonus schedule or factor.");
+        }
         Check(Uri.TryCreate(CountUrl, UriKind.Absolute, out var url) && (url.Scheme == "http" || url.Scheme == "https") &&
             url.AbsoluteUri == CountUrl, "Invalid player count URL.");
         Check(Groups.Count > 0 && Groups.Select(g => g.Name).Distinct().Count() == Groups.Count, "Group names must be unique.");
@@ -158,6 +182,12 @@ public class WorldwideConfig
             Require(Regex.IsMatch(m.CountKey?.Replace("{region}", m.Region.ToString()) ?? "", @"\A[a-zA-Z0-9_-]{1,64}\z"), "Invalid count key.");
             Require(m.Chance100 + m.Chance150 + m.ChanceMirror == 100, "Engine probabilities must total 100.");
             bool battle = m.Tracks == TrackPool.Battle;
+            Require(Competitive == (m.Rating is RatingType.RetroCR or RatingType.CustomCR or RatingType.VanillaCR), "Choose a rating valid for this configuration.");
+            if (Competitive)
+            {
+                Require(!battle && m.Knockout == KnockoutRule.Off, "Competitive GP requires VS without knockout.");
+                Require(!m.FriendLaunch && !m.LowRoomPenalty && m.BonusOrder == 0, "Competitive modes cannot use friend launches or VR bonuses.");
+            }
             Require(!battle || (!m.Force200 && !m.OnlineTT && m.Knockout == KnockoutRule.Off), "Battle cannot use racing rules.");
             Require(battle || !(m.FreeForAll || m.Elimination), "FFA and elimination require battle.");
             Require(!m.Elimination || m.FreeForAll, "Elimination requires FFA.");

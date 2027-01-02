@@ -20,16 +20,23 @@ public:
         right.ptmf = &ExpWFCMain::NextGroups;
         this->onLeaderboardClick.subject = this;
         this->onLeaderboardClick.ptmf = &ExpWFCMain::OnLeaderboardButtonClick;
+        this->onBackButtonClick.ptmf = &ExpWFCMain::ExtOnBackButtonClick;
+        this->onBackPress.ptmf = &ExpWFCMain::ExtOnBackPress;
         this->onButtonSelectHandler.ptmf = &ExpWFCMain::ExtOnButtonSelect;
 
         this->onStartPress.subject = this;
         this->onStartPress.ptmf = &ExpWFCMain::ExtOnStartPress;
     }
     void OnInit() override;
+    void OnActivate() override;
     void BeforeControlUpdate() override;
+    static void UpdatePlayerCountAndRank(LayoutUIControl &playerCount, LayoutUIControl &rankInfo);
+    static void ShowRankDetails(Page &page);
 
 private:
     void OnSettingsButtonClick(PushButton &pushButton, u32 r5);
+    void ExtOnBackButtonClick(CtrlMenuBackButton &backButton, u32 hudSlotId);
+    void ExtOnBackPress(u32 hudSlotId);
     void ExtOnButtonSelect(PushButton &pushButton, u32 hudSlotId);
     void ChooseGroup(PushButton &button, u32 hudSlot);
     void PreviousGroups(u32 hudSlot);
@@ -58,7 +65,7 @@ public:
 
 class ExpWFCModeSel : public Pages::WFCModeSelect {
 public:
-    ExpWFCModeSel() : buttons(nullptr), modePage(0), active(false), useBR(false) {
+    ExpWFCModeSel() : buttons(nullptr), modePage(0), selectedMode(0), active(false) {
         left.subject = right.subject = this;
         left.ptmf = &ExpWFCModeSel::PreviousModes;
         right.ptmf = &ExpWFCModeSel::NextModes;
@@ -67,6 +74,7 @@ public:
     }
     void OnInit() override;
     void BeforeControlUpdate() override;
+    PageId GetNextPage() const override;
     static void InitButton(ExpWFCModeSel &self);
     static void ActivateModes();
     ~ExpWFCModeSel() override {
@@ -79,13 +87,13 @@ public:
 private:
     void PreviousModes(u32 hudSlot);
     void NextModes(u32 hudSlot);
-    void ShowModes(u32 page);
+    void ShowModes(u32 page, u32 slot = 0);
     PushButton &Button(u32 slot);
     PtmfHolder_1A<ExpWFCModeSel, void, u32> left, right;
     PushButton *buttons;
     LayoutUIControl vrButton;
-    u32 modePage;
-    bool active, useBR;
+    u32 modePage, selectedMode;
+    bool active;
 };
 }  // namespace UI
 }  // namespace Pulsar

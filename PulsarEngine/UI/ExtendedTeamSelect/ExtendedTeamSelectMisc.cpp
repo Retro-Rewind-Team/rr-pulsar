@@ -2,6 +2,7 @@
 #include <UI/CustomItems/CustomItemPage.hpp>
 #include <Race/CustomItems.hpp>
 #include <Network/FroomCPUs.hpp>
+#include <Network/Worldwide.hpp>
 #include <MarioKartWii/UI/Page/Other/Award.hpp>
 #include <MarioKartWii/3D/Model/Awards.hpp>
 #include <SlotExpansion/CupsConfig.hpp>
@@ -411,8 +412,8 @@ void VotingVRPage_SetControlState(Pages::VR *_this, u32 idx, u32 playerId, Team 
         LayoutUIControl &control = _this->vrControls[idx];
         control.SetTextBoxMessage("point_2", 0x13f1, &info);
         control.SetTextBoxMessage("point_sha_2", 0x13f1, &info);
-        control.SetTextBoxMessage("pts_2", BMG_COMP_CR);
-        control.SetTextBoxMessage("pts_sha_2", BMG_COMP_CR);
+        control.SetTextBoxMessage("pts_2", WW::crLabel);
+        control.SetTextBoxMessage("pts_sha_2", WW::crLabel);
     }
     if (ExtendedTeamManager::IsActivated()) {
         Pages::SELECTStageMgr *selectStageMgr = SectionMgr::sInstance->curSection->Get<Pages::SELECTStageMgr>();

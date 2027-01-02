@@ -24,12 +24,12 @@ u32 fullFrames;
 u32 lobbyGroupId;
 
 bool IsActive() {
-    const u32 region = System::sInstance->netMgr.region;
-    return region >= Network::REGION_COMP_RETRO && region <= Network::REGION_COMP_VANILLA && IsOnlineConnected();
+    return GetRatingMode() != CompRating::MODE_COUNT && IsOnlineConnected();
 }
 
 CompRating::Mode GetRatingMode() {
-    return static_cast<CompRating::Mode>(System::sInstance->netMgr.region - Network::REGION_COMP_RETRO);
+    const WW::Mode *mode = WW::Find(System::sInstance->netMgr.region);
+    return mode ? mode->cr : CompRating::MODE_COUNT;
 }
 
 bool IsLobbyActive() {
@@ -122,6 +122,8 @@ void ApplyDisconnectPenalty() {
 
     lobbyActive = false;
     const CompRating::Mode mode = GetRatingMode();
+    if (mode == CompRating::MODE_COUNT)
+        return;
     const u32 cr = CompRating::GetRating(mode);
     const u32 penalty = rejoined ? CompRating::rejoinDisconnectPenalty : CompRating::disconnectPenalty;
     CompRating::SetRating(mode, cr > penalty ? cr - penalty : 0);

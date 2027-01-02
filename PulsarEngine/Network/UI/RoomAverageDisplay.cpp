@@ -7,6 +7,7 @@
 #include <UI/UI.hpp>
 #include <Network/Rating/PlayerRating.hpp>
 #include <Network/Worldwide.hpp>
+#include <Network/Comp/CompLobby.hpp>
 #include <GlobalFunction.hpp>
 
 namespace Pulsar {
@@ -75,7 +76,7 @@ kmWrite32(0x8064ac98, 0x2c00ffff);
 
 static void ShowRatingLabel(LayoutUIControl &control, const char *pane, u32 bmg, const Text::Info *info) {
     if (bmg && IsRegionalRoom())
-        bmg = WW::UsesBR(false) ? WW::brLabel : WW::vrLabel;
+        bmg = Comp::IsActive() ? WW::crLabel : WW::UsesBR(false) ? WW::brLabel : WW::vrLabel;
     control.SetTextBoxMessage(pane, bmg, info);
 }
 kmCall(0x8064ad04, ShowRatingLabel);
