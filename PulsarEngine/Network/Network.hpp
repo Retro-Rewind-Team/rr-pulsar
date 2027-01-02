@@ -2,6 +2,7 @@
 #define _PUL_NETWORK_
 
 #include <Config.hpp>
+#include <Network/Worldwide.hpp>
 #include <IO/RRFriend.hpp>
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <Race/CustomItems.hpp>
@@ -20,24 +21,14 @@ enum DenyType {
     DENY_TYPE_KICK,
 };
 
-enum MatchmakingRegion {
-    REGION_RETROS = 0x0A,
-    REGION_OTT = 0x0B,
-    REGION_200 = 0x0C,
-    REGION_ITEMRAIN = 0x0D,
-    REGION_BATTLE = 0x0E,
-    REGION_BATTLE_ELIM = 0x0F,
-    REGION_CTS = 0x14,
-    REGION_REGS = 0x15
-};
-
 class Mgr {  // Manages network related stuff within Pulsar
 public:
     Mgr()
         : racesPerGP(3),
           curBlockingArrayIdx(0),
           lastGroupedTrackPlayed(false),
-          region(REGION_RETROS),
+          launchRegion(WW::noRegion),
+          region(WW::defaultRegion),
           customItemsBitfield(Race::ALL_CUSTOM_ITEMS),
           customEngineClass(150),
           hostCustomEngineClass(0),
@@ -55,7 +46,7 @@ public:
     u8 curBlockingArrayIdx;
     u8 racesPerGP;
     bool lastGroupedTrackPlayed;  // Whether the most recent blocked track was a grouped track
-    u8 padding[1];
+    u8 launchRegion;
     u32 region;
     PulsarId *lastTracks;
     u16 customEngineClass;

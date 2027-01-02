@@ -248,7 +248,7 @@ void Mgr::OnLapComplete(u8 playerId, RaceinfoPlayer &player) {
         this->crossOrder[this->orderCursor] = playerId;
         ++this->orderCursor;
     }
-    if (!IsFriendRoom() || this->isHost) {
+    if (!IsOnlineRoom() || this->isHost) {
         this->TryResolveRound();
     }
 }
@@ -285,7 +285,7 @@ void Mgr::TryResolveRound() {
         const bool lastOne = (i == elimCount - 1);
         this->ProcessElimination(eliminatedList[i], ELIMINATION_CAUSE_ROUND, false, !lastOne);
     }
-    if (IsFriendRoom() && this->isHost) {
+    if (IsOnlineRoom() && this->isHost) {
         this->BroadcastBatch(eliminatedList, elimCount, concludedRound);
     }
 }
@@ -361,7 +361,7 @@ void Mgr::ProcessElimination(u8 playerId, EliminationCause cause, bool fromNetwo
 
     if (this->isHost && !fromNetwork) {
         this->pendingNoRoundAdvance = suppressRoundAdvance;
-        if (IsFriendRoom()) {
+        if (IsOnlineRoom()) {
             u8 single[1] = {playerId};
             this->BroadcastBatch(single, 1, concludedRound);
         } else {
@@ -704,7 +704,7 @@ void Mgr::HostDistributeEvents(RKNet::Controller &controller, const RKNet::Contr
             holder->packetSize = Network::PulRH1SizeLapKo;
         Network::PulRH1 *packet = holder->packet;
 
-        if (this->hasPendingEvent && IsFriendRoom()) {
+        if (this->hasPendingEvent && IsOnlineRoom()) {
             packet->pulsarTrackId = static_cast<u16>(packet->trackId);
             packet->variantIdx = 0;
             packet->lapKoSeq = this->pendingSequence;
@@ -724,7 +724,7 @@ void Mgr::HostDistributeEvents(RKNet::Controller &controller, const RKNet::Contr
         } else {
             packet->lapKoSeq = 0;
             packet->lapKoElimCount = 0;
-            if (IsFriendRoom()) {
+            if (IsOnlineRoom()) {
                 packet->pulsarTrackId = static_cast<u16>(packet->trackId);
                 packet->variantIdx = 0;
             }
@@ -748,7 +748,7 @@ void Mgr::ClientConsumeHostEvents(RKNet::Controller &controller, const RKNet::Co
         return;
 
     const Network::PulRH1 *packet = holder->packet;
-    if (IsFriendRoom() && packet->lapKoSeq != 0 && packet->lapKoElimCount != 0) {
+    if (IsOnlineRoom() && packet->lapKoSeq != 0 && packet->lapKoElimCount != 0) {
         const u8 rawCount = packet->lapKoElimCount;
         const u8 elimCount = static_cast<u8>(rawCount & 0x7F);
         if (elimCount > 0 && elimCount <= 12) {

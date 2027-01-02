@@ -601,7 +601,7 @@ void CupsConfig::ToggleCTs(bool enabled) {
     if (isOnlineRoomActive && IsWorldwideRoom()) {
         isRegsOnly = true;
     }
-    if (isOnlineRoomActive && IsRegionalVSRoom() && System::sInstance->IsVanillaMode()) {
+    if (isOnlineRoomActive && IsRegionalVSRoom() && System::sInstance->IsContext(PULSAR_REGS)) {
         isRegsOnly = true;
     }
     if (isRegsOnly) {
@@ -672,10 +672,11 @@ PulsarId CupsConfig::RandomizeTrack() const {
             regsSelection = TRACKSELECTION_REGS;
     }
     if (isOnlineRoomActive && IsRegionalVSRoom()) {
-        if (System::sInstance->netMgr.region == Network::REGION_RETROS || System::sInstance->netMgr.region == Network::REGION_OTT || System::sInstance->netMgr.region == Network::REGION_200
-          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN)
+        if (System::sInstance->IsContext(PULSAR_REGS))
+            regsSelection = TRACKSELECTION_REGS;
+        if (System::sInstance->IsContext(PULSAR_RETROS))
             retroSelection = TRACKSELECTION_RETROS;
-        if (System::sInstance->netMgr.region == Network::REGION_CTS)
+        if (System::sInstance->IsContext(PULSAR_CTS))
             ctSelection = TRACKSELECTION_CTS;
     }
     if (retroSelection == TRACKSELECTION_RETROS && regsSelection != TRACKSELECTION_REGS && !isBattle)
@@ -722,10 +723,11 @@ PulsarCupId CupsConfig::GetNextCupId(PulsarCupId pulsarId, s32 direction) const 
             regsSelection = TRACKSELECTION_REGS;
     }
     if (isOnlineRoomActive && IsRegionalVSRoom()) {
-        if (System::sInstance->netMgr.region == Network::REGION_RETROS || System::sInstance->netMgr.region == Network::REGION_OTT || System::sInstance->netMgr.region == Network::REGION_200
-          || System::sInstance->netMgr.region == Network::REGION_ITEMRAIN)
+        if (System::sInstance->IsContext(PULSAR_REGS))
+            regsSelection = TRACKSELECTION_REGS;
+        if (System::sInstance->IsContext(PULSAR_RETROS))
             retroSelection = TRACKSELECTION_RETROS;
-        if (System::sInstance->netMgr.region == Network::REGION_CTS)
+        if (System::sInstance->IsContext(PULSAR_CTS))
             ctSelection = TRACKSELECTION_CTS;
     }
     if (retroSelection == TRACKSELECTION_RETROS && regsSelection != TRACKSELECTION_REGS && !isBattle) {

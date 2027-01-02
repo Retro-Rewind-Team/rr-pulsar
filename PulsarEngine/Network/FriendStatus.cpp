@@ -61,7 +61,11 @@ kmCall(0x8065a1d4, ReceiveMode);
 
 RKNet::SearchType SetModeOnJoin(const RKNet::Controller &controller, u32 friendIdx) {
     RKNet::SearchType type = controller.GetFriendSearchType(friendIdx);
-    if (type == RKNet::SEARCH_TYPE_VS_REGIONAL) {
+    if (type == RKNet::SEARCH_TYPE_VS_REGIONAL || type == RKNet::SEARCH_TYPE_BT_REGIONAL) {
+        const WW::Mode *mode = WW::Find(static_cast<u8>(controller.friends[friendIdx].statusData.regionId));
+        if (!mode || mode->battle != (type == RKNet::SEARCH_TYPE_BT_REGIONAL))
+            return RKNet::SEARCH_TYPE_PLAYING_WITH_FRIENDS;
+        System::sInstance->netMgr.region = mode->region;
         Mgr &netMgr = System::sInstance->netMgr;
         netMgr.ownStatusData = netMgr.statusDatas[friendIdx];
     }
@@ -77,20 +81,9 @@ void GlobeMsgColor(Pages::Globe::MessageWindow &msg, u32 bmgId, Text::Info *info
     const RKNet::Friend *friendData = &RKNet::Controller::sInstance->friends[globe->selFriendIdx];
     const u8 friendRegion = friendData->statusData.regionId;
 
-    // Set appropriate BMG based on region
-    if (friendRegion == 0xA) {
-        bmgId = UI::BMG_RETRO_PLAYING;
-    } else if (friendRegion == 0xB) {
-        bmgId = UI::BMG_OTT_PLAYING;
-    } else if (friendRegion == 0xC) {
-        bmgId = UI::BMG_200_PLAYING;
-    } else if (friendRegion == 0xD) {
-        bmgId = UI::BMG_ITEM_RAIN_PLAYING;
-    } else if (friendRegion == 0x14) {
-        bmgId = UI::BMG_CUSTOM_PLAYING;
-    } else if (friendRegion == 0x15) {
-        bmgId = UI::BMG_REGS_PLAYING;
-    }
+    const WW::Mode *mode = WW::Find(friendRegion);
+    if (mode && mode->playing)
+        bmgId = mode->playing;
 
     msg.SetMessage(bmgId, info);
     ut::Color color;
@@ -103,18 +96,9 @@ void GlobeMsgColor(Pages::Globe::MessageWindow &msg, u32 bmgId, Text::Info *info
 kmCall(0x805e504c, GlobeMsgColor);
 
 void GlobeSearchTopMsg(CtrlMenuPageTitleText &title, u32 bmgId, Text::Info *info) {
-    if (System::sInstance->netMgr.region == REGION_RETROS)
-        bmgId = UI::BMG_TITLE_TEXT_RT;
-    else if (System::sInstance->netMgr.region == REGION_OTT)
-        bmgId = UI::BMG_OTT_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == REGION_200)
-        bmgId = UI::BMG_200_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == REGION_ITEMRAIN)
-        bmgId = UI::BMG_ITEM_RAIN_TITLE_TEXT;
-    else if (System::sInstance->netMgr.region == REGION_CTS)
-        bmgId = UI::BMG_TITLE_TEXT_CT;
-    else if (System::sInstance->netMgr.region == REGION_REGS)
-        bmgId = UI::BMG_TITLE_TEXT_REGS;
+    const WW::Mode *mode = WW::Find(System::sInstance->netMgr.region);
+    if (mode && mode->search)
+        bmgId = mode->search;
     title.SetMessage(bmgId, info);
 }
 kmCall(0x80608658, GlobeSearchTopMsg);

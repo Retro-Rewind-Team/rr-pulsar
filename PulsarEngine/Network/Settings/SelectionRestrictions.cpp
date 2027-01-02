@@ -1,5 +1,6 @@
 #include <Network/Settings/SelectionRestrictions.hpp>
 #include <PulsarSystem.hpp>
+#include <GlobalFunction.hpp>
 #include <RetroRewind.hpp>
 #include <MarioKartWii/GlobalFunctions.hpp>
 #include <MarioKartWii/UI/Ctrl/Menu/CtrlMenuCharacterSelect.hpp>
@@ -35,6 +36,9 @@ void SetVehicleRestrictionConfigActive(bool active) {
 u32 GetCharacterMask() {
     if (!IsCharacterRestrictionEnabled())
         return ALL_CHARACTERS;
+    const WW::Mode *mode = WW::Find(IsRegionalRoom() ? System::sInstance->netMgr.region : System::sInstance->netMgr.launchRegion);
+    if (mode)
+        return mode->characters;
     const u32 mask = System::sInstance->netMgr.characterRestrictionMask & ALL_CHARACTERS;
     return mask == 0 ? ALL_CHARACTERS : mask;
 }
@@ -42,6 +46,9 @@ u32 GetCharacterMask() {
 u16 GetVehicleMask(u32 weight) {
     if (!IsVehicleRestrictionEnabled() || weight >= VEHICLE_WEIGHT_COUNT)
         return ALL_VEHICLES;
+    const WW::Mode *mode = WW::Find(IsRegionalRoom() ? System::sInstance->netMgr.region : System::sInstance->netMgr.launchRegion);
+    if (mode)
+        return mode->vehicles[weight];
     const u16 mask = System::sInstance->netMgr.vehicleRestrictionMasks[weight] & ALL_VEHICLES;
     return mask == 0 ? ALL_VEHICLES : mask;
 }

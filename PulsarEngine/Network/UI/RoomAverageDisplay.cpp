@@ -6,6 +6,8 @@
 #include <MarioKartWii/UI/Section/SectionMgr.hpp>
 #include <UI/UI.hpp>
 #include <Network/Rating/PlayerRating.hpp>
+#include <Network/Worldwide.hpp>
+#include <GlobalFunction.hpp>
 
 namespace Pulsar {
 namespace UI {
@@ -27,41 +29,57 @@ static bool IsRoomAverageBmg(u32 bmgId) {
     }
 }
 
-static u32 GetRoomAverageVR(const Pages::SELECTStageMgr &stageMgr) {
-    u32 totalVR = 0;
+static u32 GetRoomAverage(const Pages::SELECTStageMgr &stageMgr, bool useBR) {
+    u32 totalRating = 0;
     u32 playerCount = 0;
     const u32 count = stageMgr.playerCount < 12 ? stageMgr.playerCount : 12;
 
     for (u32 i = 0; i < count; ++i) {
         const PlayerInfo &player = stageMgr.infos[i];
-        u32 vr = player.vr == 0xffff ? 0 : player.vr;
+        u32 vr = useBR ? player.br : player.vr;
+        if (vr == 0xffff)
+            vr = 0;
         if (player.hudSlotid == 0)
-            vr = Network::GetPlayerRating(player.aid, false, vr);
+            vr = Network::GetPlayerRating(player.aid, useBR, vr);
         if (vr == 0)
             continue;
 
-        totalVR += vr;
+        totalRating += vr;
         ++playerCount;
     }
 
-    return playerCount == 0 ? 0 : (totalVR + playerCount / 2) / playerCount;
+    return playerCount == 0 ? 0 : (totalRating + playerCount / 2) / playerCount;
 }
 
 static u32 GetVRControlValue(const u8 *stageAtPlayerOffset) {
     const PlayerInfo &player = *reinterpret_cast<const PlayerInfo *>(stageAtPlayerOffset + offsetof(Pages::SELECTStageMgr, infos));
-    const u32 fallback = player.vr == 0xffff ? 0xffffffff : player.vr;
-    return player.hudSlotid == 0 ? Network::GetPlayerRating(player.aid, false, fallback) : fallback;
+    const bool useBR = WW::UsesBR(false);
+    const u32 points = useBR ? player.br : player.vr;
+    const u32 fallback = points == 0xffff ? 0xffffffff : points;
+    return player.hudSlotid == 0 ? Network::GetPlayerRating(player.aid, useBR, fallback) : fallback;
 }
 kmCall(0x8064ac58, GetVRControlValue);
-kmWrite32(0x8064ac64, 0x2c00ffff);  // cmpwi r0, -1
 
 static u32 GetBRControlValue(const u8 *stageAtPlayerOffset) {
     const PlayerInfo &player = *reinterpret_cast<const PlayerInfo *>(stageAtPlayerOffset + offsetof(Pages::SELECTStageMgr, infos));
-    const u32 fallback = player.br == 0xffff ? 0xffffffff : player.br;
-    return player.hudSlotid == 0 ? Network::GetPlayerRating(player.aid, true, fallback) : fallback;
+    const bool useBR = WW::UsesBR(true);
+    const u32 points = useBR ? player.br : player.vr;
+    const u32 fallback = points == 0xffff ? 0xffffffff : points;
+    return player.hudSlotid == 0 ? Network::GetPlayerRating(player.aid, useBR, fallback) : fallback;
 }
 kmCall(0x8064ac8c, GetBRControlValue);
-kmWrite32(0x8064ac98, 0x2c00ffff);  // cmpwi r0, -1
+
+// Compare the expanded rating against the missing-player sentinel.
+kmWrite32(0x8064ac64, 0x2c00ffff);
+kmWrite32(0x8064ac98, 0x2c00ffff);
+
+static void ShowRatingLabel(LayoutUIControl &control, const char *pane, u32 bmg, const Text::Info *info) {
+    if (bmg && IsRegionalRoom())
+        bmg = WW::UsesBR(false) ? WW::brLabel : WW::vrLabel;
+    control.SetTextBoxMessage(pane, bmg, info);
+}
+kmCall(0x8064ad04, ShowRatingLabel);
+kmCall(0x8064ad18, ShowRatingLabel);
 
 static void SetRoomAverageMessage(CtrlMenuInstructionText *instructionText, u32 bmgId, const Text::Info *text) {
     if (!IsRoomAverageBmg(bmgId) || instructionText == nullptr) {
@@ -81,7 +99,8 @@ static void SetRoomAverageMessage(CtrlMenuInstructionText *instructionText, u32 
     }
 
     static wchar_t message[48];
-    swprintf(message, sizeof(message) / sizeof(message[0]), L"Average VR: %uvr", GetRoomAverageVR(*stageMgr));
+    const bool useBR = WW::UsesBR(IsPublicBattleRoom());
+    swprintf(message, sizeof(message) / sizeof(message[0]), useBR ? L"Average BR: %ubr" : L"Average VR: %uvr", GetRoomAverage(*stageMgr, useBR));
 
     Text::Info info;
     info.strings[0] = message;

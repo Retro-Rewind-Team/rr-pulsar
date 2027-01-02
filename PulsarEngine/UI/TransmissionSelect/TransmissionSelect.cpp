@@ -26,7 +26,8 @@ static bool IsVanillaModeOnline() {
 static bool ShouldSkipTransmissionSelect(const System *system) {
     if (IsVanillaModeOnline())
         return true;
-    if (system->IsContext(PULSAR_STARTREGS))
+    const WW::Mode *launch = WW::Find(system->netMgr.launchRegion);
+    if (launch && launch->vanilla)
         return true;
     return system->IsContext(PULSAR_TRANSMISSIONINSIDE) || system->IsContext(PULSAR_TRANSMISSIONOUTSIDE) || system->IsContext(PULSAR_TRANSMISSIONVANILLA);
 }

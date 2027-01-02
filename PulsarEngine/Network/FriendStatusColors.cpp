@@ -18,22 +18,10 @@ ut::Color GetFriendColor(u32 friendIdx) {
         case RKNet::SEARCH_TYPE_BT_WW:
             return 0xffa000ff;
         case RKNet::SEARCH_TYPE_BT_REGIONAL:
-            return 0x00ffffff;
         case RKNet::SEARCH_TYPE_VS_REGIONAL:
-            switch (friendRegion) {
-                case REGION_OTT:  // Online TT
-                    return 0xffa000ff;
-                case REGION_200:  // 200cc
-                    return 0x8000ffff;
-                case REGION_ITEMRAIN:  // Item Rain
-                    return 0xff0000ff;
-                case REGION_CTS:  // Custom tracks
-                    return 0x0050ffff;
-                case REGION_REGS:  // Regular tracks
-                    return 0xffff00ff;
-                default:  // Retro tracks and other regionals
-                    return 0x00ff00ff;
-            }
+            if (const WW::Mode *mode = WW::Find(friendRegion))
+                return mode->color;
+            return -1;
         default:
             return 0xffff00ff;
     }

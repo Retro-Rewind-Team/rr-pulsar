@@ -45,7 +45,7 @@ static void SetStartingItem(Item::PlayerInventory &inventory, ItemId id, bool is
             isFeather = (mode == TTMODE_150_FEATHER || mode == TTMODE_200_FEATHER);
         } else
             isFeather = system->IsContext(PULSAR_FEATHER);
-        if (isFeather && !IsRegionalVSRoom())
+        if (isFeather)
             id = BLOOPER;
         if (TTPractice::IsEnabled())
             id = TTPractice::GetStartingItem(playerId);

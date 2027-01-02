@@ -39,8 +39,7 @@ bool CustomItemPage::ShouldSkipFriendRoomPreview() {
     if (system == nullptr)
         return false;
 
-    return system->IsContext(PULSAR_STARTRETROS) || system->IsContext(PULSAR_STARTCTS) || system->IsContext(PULSAR_STARTREGS) || system->IsContext(PULSAR_START200)
-      || system->IsContext(PULSAR_STARTOTT) || system->IsContext(PULSAR_STARTITEMRAIN) || system->IsContext(PULSAR_MODE_OTT) || (system->netMgr.hostContext & (1 << PULSAR_MODE_OTT));
+    return system->netMgr.launchRegion != WW::noRegion || system->IsContext(PULSAR_MODE_OTT) || (system->netMgr.hostContext & (1 << PULSAR_MODE_OTT));
 }
 
 CustomItemPage::CustomItemPage() {

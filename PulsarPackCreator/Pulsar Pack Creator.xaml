@@ -341,6 +341,7 @@
                             </Style>
                         </DatePicker.Resources>
                     </DatePicker>
+                    <Button Grid.Row="1" Grid.Column="4" VerticalAlignment="Bottom" Content="Worldwide Modes" FontSize="14" Width="140" Height="25" Click="OnWorldwideClick"/>
                     <Button x:Name="EditBMG" Grid.Row="1" Grid.Column="4" VerticalAlignment="Top" Content="Edit Pulsar BMGs" FontSize="14" Width="120" Height="25" Click="OnEditPulsarBMGsClick"/>
 
 

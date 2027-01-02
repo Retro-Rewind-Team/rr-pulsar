@@ -23,6 +23,11 @@ u32 GetEffectiveCustomItemsBitfield() {
         return Settings::Mgr::Get().GetCustomItems();
 
     const bool isFriendRoom = IsFriendRoom();
+    if (IsRegionalRoom() && System::sInstance) {
+        const WW::Mode *mode = WW::Find(System::sInstance->netMgr.region);
+        if (mode)
+            return mode->items;
+    }
     if (!isFriendRoom) {
         if (IsOnlineRoom())
             return ALL_CUSTOM_ITEMS;

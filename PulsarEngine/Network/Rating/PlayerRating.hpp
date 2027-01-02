@@ -6,7 +6,7 @@
 namespace Pulsar {
 namespace Network {
 
-u32 GetPlayerRating(u8 aid, bool isBattle, u32 fallback);
+u32 GetPlayerRating(u8 aid, bool useBR, u32 fallback);
 
 }  // namespace Network
 }  // namespace Pulsar

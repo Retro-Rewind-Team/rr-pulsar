@@ -8,6 +8,7 @@ namespace Network {
 
 struct RatedMatch {
     u16 licenseId;
+    bool useBR;
     u32 startingVR;
     u32 startingBR;
 };

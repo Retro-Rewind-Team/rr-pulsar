@@ -28,25 +28,17 @@ kmCall(0x80659734, PatchRegion);
 kmCall(0x80659788, PatchRegion);
 
 static int GetFriendsSearchType(int curType, u32 regionId) {
-    register u8 friendRegionId;
-    asm(mr friendRegionId, r0;);
-    if ((System::sInstance->netMgr.region == REGION_RETROS || System::sInstance->netMgr.region == REGION_OTT || System::sInstance->netMgr.region == REGION_200
-          || System::sInstance->netMgr.region == REGION_ITEMRAIN || System::sInstance->netMgr.region == REGION_BATTLE || System::sInstance->netMgr.region == REGION_BATTLE_ELIM
-          || System::sInstance->netMgr.region == REGION_CTS || System::sInstance->netMgr.region == REGION_REGS)
-      || (friendRegionId == REGION_RETROS || friendRegionId == REGION_OTT || friendRegionId == REGION_200 || friendRegionId == REGION_ITEMRAIN || friendRegionId == REGION_BATTLE
-        || friendRegionId == REGION_BATTLE_ELIM || friendRegionId == REGION_CTS || friendRegionId == REGION_REGS)) {
-        if (curType == 7)
-            return 6;
-        return 9;
-    }
-    if (System::sInstance->netMgr.region != friendRegionId)
+    const WW::Mode *mode = WW::Find(regionId);
+    if (!mode || mode->battle != (curType == 10))
         return curType;
-    if (curType == 7)
-        return 6;
-    return 9;
+    return mode->battle ? RKNet::SEARCH_TYPE_BT_REGIONAL : RKNet::SEARCH_TYPE_VS_REGIONAL;
 }
 kmBranch(0x8065a03c, GetFriendsSearchType);
 kmBranch(0x8065a088, GetFriendsSearchType);
+
+// Pass the unsigned friend region in r4 before the C++ prologue uses r0.
+kmWrite32(0x8065a038, 0x5404063e);
+kmWrite32(0x8065a084, 0x5404063e);
 
 static u32 PatchRKNetControllerRegion() {
     return System::sInstance->netMgr.region;

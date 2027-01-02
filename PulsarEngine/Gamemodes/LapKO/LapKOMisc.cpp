@@ -10,7 +10,7 @@ static void FrameUpdate() {
     System *system = System::sInstance;
     if (!system->IsContext(PULSAR_MODE_LAPKO))
         return;
-    if (IsPublicRoom())
+    if (IsWorldwideRoom())
         return;
     system->lapKoMgr->UpdateFrame();
 }
@@ -31,7 +31,7 @@ static void WifiEdits() {
         return;
     if (!system->IsContext(PULSAR_MODE_LAPKO) && !system->IsContext(PULSAR_MODE_BATTLEROYALE))
         return;
-    if (IsPublicRoom())
+    if (IsWorldwideRoom())
         return;
 
     sWifiRaceTimeLimit = 900000;

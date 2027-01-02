@@ -17,7 +17,8 @@ kmRuntimeUse(0x808CB70A);
 static void UpdateHybridDrift() {
     const Pulsar::System *system = Pulsar::System::sInstance;
     const bool isFroom = Pulsar::IsFriendRoom();
-    isHybridDriftDisabled = Pulsar::IsOnlineConnected() && (system->IsVanillaMode() || (isFroom && (system->netMgr.hostContext2 & (1 << Pulsar::PULSAR_NOHYBRIDDRIFT))));
+    isHybridDriftDisabled = Pulsar::IsOnlineConnected()
+      && (system->IsVanillaMode() || (Pulsar::IsRegionalRoom() && system->IsContext(Pulsar::PULSAR_NOHYBRIDDRIFT)) || (isFroom && (system->netMgr.hostContext2 & (1 << Pulsar::PULSAR_NOHYBRIDDRIFT))));
 }
 static SectionLoadHook HybridDriftHook(UpdateHybridDrift);
 

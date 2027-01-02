@@ -13,7 +13,7 @@ namespace Race {
 
 static void ChangeBlueOBJProperties(Item::ObjProperties *dest, const Item::ObjProperties &rel) {
     bool itemModeRandom = false;
-    if (Pulsar::IsFriendRoom()) {
+    if (Pulsar::IsFriendRoom() || Pulsar::IsRegionalRoom()) {
         itemModeRandom = System::sInstance->IsContext(Pulsar::PULSAR_ITEMMODERANDOM);
     }
     new (dest) Item::ObjProperties(rel);
@@ -35,7 +35,7 @@ kmCall(0x80790b74, ChangeBlueOBJProperties);
 
 static void ChangeBillOBJProperties(Item::ObjProperties *dest, const Item::ObjProperties &rel) {
     bool itemModeRandom = false;
-    if (Pulsar::IsFriendRoom()) {
+    if (Pulsar::IsFriendRoom() || Pulsar::IsRegionalRoom()) {
         itemModeRandom = System::sInstance->IsContext(Pulsar::PULSAR_ITEMMODERANDOM);
     }
     new (dest) Item::ObjProperties(rel);
@@ -52,7 +52,7 @@ kmCall(0x80790bf4, ChangeBillOBJProperties);
 
 static void ChangeBombOBJProperties(Item::ObjProperties *dest, const Item::ObjProperties &rel) {
     bool itemModeRandom = false;
-    if (Pulsar::IsFriendRoom()) {
+    if (Pulsar::IsFriendRoom() || Pulsar::IsRegionalRoom()) {
         itemModeRandom = System::sInstance->IsContext(Pulsar::PULSAR_ITEMMODERANDOM);
     }
     new (dest) Item::ObjProperties(rel);

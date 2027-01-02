@@ -65,7 +65,6 @@ void ExpFroom::ExtOnButtonSelect(PushButton &button, u32 hudSlotId) {
 void ExpFroom::OnActivate() {
     ResetFroomSettingsPreviewShown();
     ExpWFCModeSel::ClearModeContexts();
-    System::sInstance->netMgr.region = Network::REGION_RETROS;
     FriendRoom::OnActivate();
     ExtendedTeamManager::sInstance->Reset();
 

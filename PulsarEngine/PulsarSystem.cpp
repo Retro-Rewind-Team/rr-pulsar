@@ -67,8 +67,8 @@ bool System::IsVanillaMode() const {
     if (isFroom)
         return this->IsContext(PULSAR_VANILLAMODE);
 
-    const bool isRegionalRoom = IsRegionalRoom();
-    return isRegionalRoom && (this->netMgr.region == Network::REGION_REGS);
+    const WW::Mode *mode = WW::Find(netMgr.region);
+    return IsRegionalRoom() && mode && mode->vanilla;
 }
 
 static inline bool ShouldForceNandIoSaves() {
@@ -295,14 +295,12 @@ void System::UpdateContext() {
     bool isOTT = false;
     bool is200 = Race::Is200cc() && this->info.Has200cc();
     bool is500 = settings.GetSettingValue(Pulsar::Settings::SETTING_FROOMCC) == HOSTCC_500 && isFroom;
-    bool isOTTOnline = settings.GetSettingValue(Pulsar::Settings::SETTING_WWMODE) == WWMODE_OTT && mode == MODE_PUBLIC_VS;
     bool isMiiHeads = settings.GetSettingValue(Pulsar::Settings::SETTING_MIIHEADS);
-    bool is200Online = settings.GetSettingValue(Pulsar::Settings::SETTING_WWMODE) == WWMODE_200 && mode == MODE_PUBLIC_VS;
     bool isLapBasedKO = settings.GetSettingValue(Pulsar::Settings::SETTING_KOENABLED) == KOSETTING_LAPBASED && isNotPublic && !isBattle && !isTimeTrial && !disableOfflineKO;
     bool isKOFinal = settings.GetSettingValue(Pulsar::Settings::SETTING_KOFINAL) == KOSETTING_FINAL_ALWAYS && !disableOfflineKO;
     bool isCharRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_CHARSELECT) == CHARACTER_RESTRICT_ENABLED && isFroom;
     bool isVehicleRestrict = settings.GetSettingValue(Pulsar::Settings::SETTING_KARTSELECT) == VEHICLE_RESTRICT_ENABLED && isFroom;
-    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && (isNotPublic || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isThunderCloud = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && (isNotPublic || (isRegionalRoom && IsVanillaMode()));
     bool isItemModeRandom = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_RANDOM && isNotPublic;
     bool isItemModeNone = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_NONE;
     bool isItemModeRain = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMMODE) == GAMEMODE_ITEMRAIN;
@@ -312,12 +310,9 @@ void System::UpdateContext() {
     bool isTrackSelectionCts = settings.GetSettingValue(Pulsar::Settings::SETTING_TRACKSELECTION) == TRACKSELECTION_CTS && mode != MODE_PUBLIC_VS;
     bool isChangeCombo = settings.GetSettingValue(Pulsar::Settings::SETTING_OTTALLOWCHANGECOMBO) == OTTSETTING_COMBO_ENABLED;
     bool isItemBoxRespawnFast = settings.GetSettingValue(Pulsar::Settings::SETTING_ITEMBOXRESPAWN) == ITEMBOX_FASTRESPAWN;
-    bool isTransmissionInside =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
-    bool isTransmissionOutside =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
-    bool isTransmissionVanilla =
-      settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA && (isFroom || (isRegionalRoom && netMgr.region == Network::REGION_REGS));
+    bool isTransmissionInside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_INSIDE && (isFroom || (isRegionalRoom && IsVanillaMode()));
+    bool isTransmissionOutside = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_OUTSIDE && (isFroom || (isRegionalRoom && IsVanillaMode()));
+    bool isTransmissionVanilla = settings.GetSettingValue(Pulsar::Settings::SETTING_FORCETRANSMISSION) == FORCE_TRANSMISSION_VANILLA && (isFroom || (isRegionalRoom && IsVanillaMode()));
     bool isAllItemsCanLand = settings.GetSettingValue(Pulsar::Settings::SETTING_ALLITEMSCANLAND) == ALLITEMSCANLAND_ENABLED;
     bool isVanillaMode = settings.GetSettingValue(Pulsar::Settings::SETTING_VANILLAMODE) == VANILLAMODE_ENABLED && isFroom;
     bool isMirrorMode = settings.GetSettingValue(Pulsar::Settings::SETTING_MIRROR) == MIRRORMODE_ENABLED && isFroom;
@@ -332,12 +327,6 @@ void System::UpdateContext() {
     const u8 koRoyaleLapMultiplier = settings.GetSettingValue(Pulsar::Settings::SETTING_KOROYALELAPMULTIPLIER);
     bool isKoRoyaleLaps1_5x = koRoyaleLapMultiplier == KOROYALESETTING_LAPS_1_5X;
     bool isKoRoyaleLaps2_0x = koRoyaleLapMultiplier == KOROYALESETTING_LAPS_2_0X;
-    bool isStartRetro = false;
-    bool isStartCT = false;
-    bool isStartRTS = false;
-    bool isStart200 = false;
-    bool isStartOTT = false;
-    bool isStartItemRain = false;
     bool isRanking = settings.GetSettingValue(Pulsar::Settings::SETTING_RANKINGS) == RANKINGS_ENABLED && isFroom;
     bool isFeather = this->info.HasFeather();
     bool isUMTs = this->info.HasUMTs();
@@ -364,11 +353,9 @@ void System::UpdateContext() {
                 isTrackSelectionRetros = newContext & (1 << PULSAR_RETROS);
                 isTrackSelectionCts = newContext & (1 << PULSAR_CTS);
                 is500 = newContext & (1 << PULSAR_500);
-                is200Online |= newContext & (1 << PULSAR_200_WW);
                 isHAW = newContext2 & (1 << PULSAR_HAW);
                 isKO = newContext & (1 << PULSAR_MODE_KO);
                 isOTT = newContext & (1 << PULSAR_MODE_OTT);
-                isOTTOnline |= newContext & (1 << PULSAR_MODE_OTT);
                 isMiiHeads = newContext2 & (1 << PULSAR_MIIHEADS);
                 isThunderCloud = newContext & (1 << PULSAR_THUNDERCLOUD);
                 isAllItemsCanLand = newContext2 & (1 << PULSAR_ALLITEMSCANLAND);
@@ -380,12 +367,6 @@ void System::UpdateContext() {
                 isExtendedTeams = newContext & (1 << PULSAR_EXTENDEDTEAMS);
                 isElimination = newContext & (1 << PULSAR_ELIMINATION);
                 isLapBasedKO = newContext & (1 << PULSAR_MODE_LAPKO);
-                isStartRetro = newContext & (1 << PULSAR_STARTRETROS);
-                isStartCT = newContext & (1 << PULSAR_STARTCTS);
-                isStartRTS = newContext & (1 << PULSAR_STARTREGS);
-                isStart200 = newContext & (1 << PULSAR_START200);
-                isStartOTT = newContext & (1 << PULSAR_STARTOTT);
-                isStartItemRain = newContext & (1 << PULSAR_STARTITEMRAIN);
                 isRanking = newContext2 & (1 << PULSAR_RANKING);
                 isVR = newContext2 & (1 << PULSAR_VR);
                 isBattleRoyale = newContext2 & (1 << PULSAR_MODE_BATTLEROYALE);
@@ -447,8 +428,7 @@ void System::UpdateContext() {
         newContextValue |= (is200) << PULSAR_200 | (isFeather) << PULSAR_FEATHER | (isUMTs) << PULSAR_UMTS | (is500) << PULSAR_500 | (isOTT) << PULSAR_MODE_OTT | (isKO) << PULSAR_MODE_KO
           | (isCharRestrict) << PULSAR_CHARRESTRICT | (isVehicleRestrict) << PULSAR_VEHICLERESTRICT | (isChangeCombo) << PULSAR_CHANGECOMBO | (isTrackSelectionRegs) << PULSAR_REGS
           | (isKOFinal) << PULSAR_KOFINAL | (isExtendedTeams) << PULSAR_EXTENDEDTEAMS | (isTrackSelectionRetros) << PULSAR_RETROS | (isTrackSelectionCts) << PULSAR_CTS | (isTeamBattle) << PULSAR_FFA
-          | (isElimination) << PULSAR_ELIMINATION | (isLapBasedKO) << PULSAR_MODE_LAPKO | (isStartRetro) << PULSAR_STARTRETROS | (isStartCT) << PULSAR_STARTCTS | (isStartRTS) << PULSAR_STARTREGS
-          | (isStart200) << PULSAR_START200 | (isStartOTT) << PULSAR_STARTOTT | (isStartItemRain) << PULSAR_STARTITEMRAIN | (isThunderCloud) << PULSAR_THUNDERCLOUD;
+          | (isElimination) << PULSAR_ELIMINATION | (isLapBasedKO) << PULSAR_MODE_LAPKO | (isThunderCloud) << PULSAR_THUNDERCLOUD;
 
         newContextValue2 |= (isTransmissionInside) << PULSAR_TRANSMISSIONINSIDE | (isTransmissionOutside) << PULSAR_TRANSMISSIONOUTSIDE | (isTransmissionVanilla) << PULSAR_TRANSMISSIONVANILLA
           | (isItemModeRandom) << PULSAR_ITEMMODERANDOM | (isItemModeRain) << PULSAR_ITEMMODERAIN | (isItemModeStorm) << PULSAR_ITEMMODESTORM | (isMiiHeads) << PULSAR_MIIHEADS
@@ -464,79 +444,17 @@ void System::UpdateContext() {
     this->context = newContextValue | preserved;
     this->context2 = newContextValue2 | preserved2;
 
-    // Set contexts based on region for regionals
-    const u32 region = this->netMgr.region;
     if (isRegionalRoom) {
-        switch (region) {
-            case Network::REGION_RETROS:  // Regular retro tracks
-                this->context |= (1 << PULSAR_RETROS);
-                sInstance->context &= ~(1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context2 &= ~(1 << PULSAR_FFA);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
-
-            case Network::REGION_OTT:  // OTT with retro tracks
-                this->context |= (1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context2 &= ~(1 << PULSAR_FFA);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
-
-            case Network::REGION_200:  // 200cc with retro tracks
-                this->context |= (1 << PULSAR_RETROS);
-                this->context |= (1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context2 &= ~(1 << PULSAR_FFA);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
-
-            case Network::REGION_ITEMRAIN:  // Item Rain with retro tracks
-                this->context |= (1 << PULSAR_RETROS);
-                this->context2 |= (1 << PULSAR_ITEMMODERAIN);
-                sInstance->context &= ~(1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_FFA);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
-
-            case Network::REGION_CTS:  // CT (Custom Tracks)
-                this->context |= (1 << PULSAR_CTS);
-                sInstance->context &= ~(1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context2 &= ~(1 << PULSAR_FFA);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
-
-            case Network::REGION_REGS:  // RT (Regular Tracks)
+        const WW::Mode *mode = WW::Find(netMgr.region);
+        if (mode) {
+            context = (context & ((1u << PULSAR_CT) | (1u << PULSAR_200))) | mode->flags;
+            context2 = (context2 & (1u << PULSAR_MIIHEADS)) | mode->flags2;
+            if (mode->vanilla)
                 ApplyVanillaModeRestrictions(this, true);
-                break;
-
-            case Network::REGION_BATTLE:  // Battle
-                this->context |= (1 << PULSAR_FFA);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                sInstance->context &= ~(1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context &= ~(1 << PULSAR_ELIMINATION);
-                break;
-
-            case Network::REGION_BATTLE_ELIM:  // Battle Elim
-                this->context |= (1 << PULSAR_FFA);
-                this->context |= (1 << PULSAR_ELIMINATION);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODERAIN);
-                sInstance->context &= ~(1 << PULSAR_200_WW);
-                sInstance->context &= ~(1 << PULSAR_MODE_OTT);
-                sInstance->context2 &= ~(1 << PULSAR_ITEMMODESTORM);
-                break;
+            isTeamBattle = IsContext(PULSAR_FFA);
+            isKO = IsContext(PULSAR_MODE_KO);
+            isLapBasedKO = IsContext(PULSAR_MODE_LAPKO);
+            isBattleRoyale = IsContext(PULSAR_MODE_BATTLEROYALE);
         }
     }
 
@@ -575,7 +493,7 @@ static Pulsar::Settings::Hook UpdateContext(System::UpdateContextWrapper);
 
 void System::ClearOttContext() {
     bool isOTTEnabled = Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_OTTOFFLINE);
-    if (!isOTTEnabled) {
+    if (!isOTTEnabled && !IsRegionalRoom()) {
         sInstance->context &= ~(1 << PULSAR_MODE_OTT);
     }
 }
@@ -652,7 +570,13 @@ const char System::breft[] = "/Effect/Pulsar.breft";
 const char *System::ttModeFolders[] = {"150", "200", "150F", "200F"};
 
 void FriendSelectPage_joinFriend(Pages::FriendInfo *_this, u32 animDir, float animLength) {
-    Pulsar::System::sInstance->netMgr.region = RKNet::Controller::sInstance->friends[_this->selectedFriendIdx].statusData.regionId;
+    const RKNet::StatusData &status = RKNet::Controller::sInstance->friends[_this->selectedFriendIdx].statusData;
+    if (status.status == RKNet::FRIEND_STATUS_PUBLIC_VS || status.status == RKNet::FRIEND_STATUS_PUBLIC_BATTLE) {
+        const WW::Mode *mode = WW::Find(static_cast<u8>(status.regionId));
+        if (!mode || mode->battle != (status.status == RKNet::FRIEND_STATUS_PUBLIC_BATTLE))
+            return;
+        System::sInstance->netMgr.region = mode->region;
+    }
     return _this->EndStateAnimated(animDir, animLength);
 }
 

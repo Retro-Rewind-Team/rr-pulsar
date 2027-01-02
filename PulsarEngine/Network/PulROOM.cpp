@@ -16,6 +16,7 @@ static_assert(HOST_SETTINGS_PREVIEW_COUNT == 31, "Update settings preview capaci
 
 static void ConvertROOMPacketToData(const PulROOM &packet) {
     System *system = System::sInstance;
+    system->netMgr.launchRegion = packet.launchRegion;
     system->netMgr.hostContext = packet.hostSystemContext;
     system->netMgr.hostContext2 = packet.hostSystemContext2;
     system->netMgr.customItemsBitfield = packet.customItemsBitfield;
@@ -30,7 +31,7 @@ static void ConvertROOMPacketToData(const PulROOM &packet) {
             system->netMgr.vehicleRestrictionMasks[weight] = Restrictions::ALL_VEHICLES;
     }
     memcpy(system->netMgr.hostSettingsPreview, packet.hostSettingsPreview, sizeof(system->netMgr.hostSettingsPreview));
-    system->netMgr.hasHostSettingsPreview = true;
+    system->netMgr.hasHostSettingsPreview = packet.launchRegion == WW::noRegion;
 }
 
 static void WriteHostSettingsPreviewToPacket(PulROOM *packet, const Settings::Mgr &settings, bool isExtendedTeamsStart) {
@@ -102,27 +103,20 @@ static bool ApplyHostContextLocally(u32 hostContext, u32 hostContext2) {
     const bool isOutsideForced = hostContext2 & (1 << PULSAR_TRANSMISSIONOUTSIDE);
     const bool isVanillaForced = hostContext2 & (1 << PULSAR_TRANSMISSIONVANILLA);
     const bool isExtendedTeams = hostContext & (1 << PULSAR_EXTENDEDTEAMS);
-    const bool isStartRetro = hostContext & (1 << PULSAR_STARTRETROS);
-    const bool isStartCT = hostContext & (1 << PULSAR_STARTCTS);
-    const bool isStartRTS = hostContext & (1 << PULSAR_STARTREGS);
-    const bool isStart200 = hostContext & (1 << PULSAR_START200);
-    const bool isStartOTT = hostContext & (1 << PULSAR_STARTOTT);
-    const bool isStartItemRain = hostContext & (1 << PULSAR_STARTITEMRAIN);
     const bool isVanillaMode = hostContext2 & (1 << PULSAR_VANILLAMODE);
 
-    u32 context = (isStartRetro << PULSAR_STARTRETROS) | (isStartCT << PULSAR_STARTCTS) | (isStartRTS << PULSAR_STARTREGS) | (isStart200 << PULSAR_START200) | (isStartOTT << PULSAR_STARTOTT)
-      | (isStartItemRain << PULSAR_STARTITEMRAIN) | (isCharRestrict << PULSAR_CHARRESTRICT) | (isVehicleRestrict << PULSAR_VEHICLERESTRICT) | (isExtendedTeams << PULSAR_EXTENDEDTEAMS);
+    u32 context = (isCharRestrict << PULSAR_CHARRESTRICT) | (isVehicleRestrict << PULSAR_VEHICLERESTRICT) | (isExtendedTeams << PULSAR_EXTENDEDTEAMS);
     u32 context2 =
       (isInsideForced << PULSAR_TRANSMISSIONINSIDE) | (isOutsideForced << PULSAR_TRANSMISSIONOUTSIDE) | (isVanillaForced << PULSAR_TRANSMISSIONVANILLA) | (isVanillaMode << PULSAR_VANILLAMODE);
     system->context = context;
     system->context2 = context2;
 
-    if (isStartCT || isStartRetro || isStartRTS || isStart200 || isStartOTT || isStartItemRain) {
-        system->context &= ~(1 << PULSAR_EXTENDEDTEAMS);
-        system->context &= ~(1 << PULSAR_CHARRESTRICT);
-        system->context &= ~(1 << PULSAR_VEHICLERESTRICT);
+    const WW::Mode *mode = WW::Find(system->netMgr.launchRegion);
+    if (mode) {
+        system->context = mode->flags;
+        system->context2 = mode->flags2;
+        return false;
     }
-
     return isExtendedTeams;
 }
 
@@ -142,11 +136,13 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM> *packetHolder, PulROOM *
         // Store original message index for worldwide option detection
         // The Team VS start option (message 1) starts an Extended Team VS, which is sent as a regular VS start
         // Battle starts (messages 2 and 3) with the battle teams setting enabled use Extended Teams instead of vanilla teams
-        const u8 originalMessage = destPacket->message;
+        const u32 originalMessage = destPacket->message;
+        const WW::Mode *launch = WW::Launch(originalMessage);
+        destPacket->launchRegion = launch ? launch->region : WW::noRegion;
         const bool isExtendedTeamsBattleStart = (originalMessage == 2 || originalMessage == 3) && settings.GetSettingValue(Pulsar::Settings::SETTING_BATTLETEAMS) == BATTLE_FFA_ENABLED;
         isExtendedTeamsStart = originalMessage == 1 || isExtendedTeamsBattleStart;
-        if (originalMessage == 1 || (originalMessage >= 4 && originalMessage <= 9)) {
-            destPacket->message = 0;
+        if (originalMessage == 1 || launch) {
+            destPacket->message = launch && launch->battle ? 2 : 0;
         }
 
         const u8 ccSetting = settings.GetSettingValue(Pulsar::Settings::SETTING_FROOMCC);
@@ -192,12 +188,6 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM> *packetHolder, PulROOM *
         const u8 extendedTeams = isExtendedTeamsStart;
         u8 normalTC = settings.GetSettingValue(Pulsar::Settings::SETTING_THUNDERCLOUD) == THUNDERCLOUD_NORMAL && isNotPublic;
         u8 vr = settings.GetSettingValue(Pulsar::Settings::SETTING_VR) == VR_ENABLED && isNotPublic;
-        const u8 isStartRetro = (originalMessage == 4);
-        const u8 isStartCT = (originalMessage == 5);
-        const u8 isStartRTS = (originalMessage == 6);
-        const u8 isStart200 = (originalMessage == 7);
-        const u8 isStartOTT = (originalMessage == 8);
-        const u8 isStartItemRain = (originalMessage == 9);
         const u8 rankings = settings.GetSettingValue(Pulsar::Settings::SETTING_RANKINGS) == RANKINGS_ENABLED;
         const u8 battleRoyale = settings.GetSettingValue(Pulsar::Settings::SETTING_KOROYALEENABLED) == KOROYALESETTING_ENABLED;
         const u8 koRoyaleBalloons = settings.GetSettingValue(Pulsar::Settings::SETTING_KOROYALEBALLOONS);
@@ -235,9 +225,7 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM> *packetHolder, PulROOM *
           (settings.GetSettingValue(Pulsar::Settings::SETTING_OTTALLOWUMTS) != OTTSETTING_UMTS_DISABLED) << PULSAR_UMTS |  // ott umts
           koSetting << PULSAR_MODE_KO | lapKoSetting << PULSAR_MODE_LAPKO | charRestrict << PULSAR_CHARRESTRICT | vehicleRestrict << PULSAR_VEHICLERESTRICT | koFinal << PULSAR_KOFINAL
           | changeCombo << PULSAR_CHANGECOMBO | normalTC << PULSAR_THUNDERCLOUD | (settings.GetSettingValue(Pulsar::Settings::SETTING_FROOMCC) == HOSTCC_500) << PULSAR_500 | regsOnly << PULSAR_REGS
-          | retrosOnly << PULSAR_RETROS | ctsOnly << PULSAR_CTS | battleTeam << PULSAR_FFA | extendedTeams << PULSAR_EXTENDEDTEAMS | battleElim << PULSAR_ELIMINATION
-          | isStartRetro << PULSAR_STARTRETROS | isStartCT << PULSAR_STARTCTS | isStartRTS << PULSAR_STARTREGS | isStart200 << PULSAR_START200 | isStartOTT << PULSAR_STARTOTT
-          | isStartItemRain << PULSAR_STARTITEMRAIN;
+          | retrosOnly << PULSAR_RETROS | ctsOnly << PULSAR_CTS | battleTeam << PULSAR_FFA | extendedTeams << PULSAR_EXTENDEDTEAMS | battleElim << PULSAR_ELIMINATION;
 
         destPacket->hostSystemContext2 |= transmissionInside << PULSAR_TRANSMISSIONINSIDE | transmissionOutside << PULSAR_TRANSMISSIONOUTSIDE | transmissionVanilla << PULSAR_TRANSMISSIONVANILLA
           | miiHeads << PULSAR_MIIHEADS | itemModeRandom << PULSAR_ITEMMODERANDOM | itemModeRain << PULSAR_ITEMMODERAIN | itemModeStorm << PULSAR_ITEMMODESTORM
@@ -281,6 +269,14 @@ static void BeforeROOMSend(RKNet::PacketHolder<PulROOM> *packetHolder, PulROOM *
 
         WriteBlockedTracksToPacket(destPacket);
 
+        if (launch) {
+            destPacket->hostSystemContext = launch->flags;
+            destPacket->hostSystemContext2 = launch->flags2;
+            destPacket->customItemsBitfield = launch->items;
+            destPacket->characterRestrictionMask = launch->characters;
+            memcpy(destPacket->vehicleRestrictionMasks, launch->vehicles, sizeof(launch->vehicles));
+            destPacket->customEngineClass = 0;
+        }
         ConvertROOMPacketToData(*destPacket);
         (void)ApplyHostContextLocally(destPacket->hostSystemContext, destPacket->hostSystemContext2);
         if (destPacket->hostSystemContext2 & (1 << PULSAR_FROOMCPUS))
@@ -333,6 +329,11 @@ static void AfterROOMReception(const RKNet::PacketHolder<PulROOM> *packetHolder,
     // START msg sent by the host, size check should always be guaranteed in theory
     if (src.messageType == 1 && !isHost && isFromHost && packetHolder->packetSize == sizeof(PulROOM)) {
         FroomCPUs::roster.count = 0;
+        if (src.launchRegion != WW::noRegion) {
+            const WW::Mode *mode = WW::Find(src.launchRegion);
+            if (!mode || !mode->launch || src.message != (mode->battle ? 2 : 0))
+                return;
+        }
         ConvertROOMPacketToData(src);
 
         // Get context from host packet (no need to read local settings - host values take precedence)

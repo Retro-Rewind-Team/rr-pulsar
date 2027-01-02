@@ -106,23 +106,23 @@ kmBranch(0x80662dc4, SetLegacyUserRatings);
 kmWrite32(0x80663154, 0x7fe3fb78);  // mr r3, r31
 kmCall(0x80663158, SetLegacyUserRatings);
 
-u32 GetPlayerRating(u8 aid, bool isBattle, u32 fallback) {
+u32 GetPlayerRating(u8 aid, bool useBR, u32 fallback) {
     if (aid >= 12)
         return fallback;
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
     if (aid == controller.subs[controller.currentSub].localAid) {
         const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
         const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
-        return isBattle ? license.br.points : license.vr.points;
+        return useBR ? license.br.points : license.vr.points;
     }
 
     if (RKNet::SELECTHandler::sInstance == nullptr)
         return fallback;
     const PulSELECT &packet = ExpSELECTHandler::Get().receivedPackets[aid];
-    const u32 points = isBattle ? packet.br : packet.vr;
+    const u32 points = useBR ? packet.br : packet.vr;
     if (points == 0 || points > RRRating::maxRating)
         return fallback;
-    if (!isBattle && (ExceedsLeaderboardVR(points) || (points == RRRating::maxRating && topLeaderboardVR <= 0)))
+    if (!useBR && (ExceedsLeaderboardVR(points) || (points == RRRating::maxRating && topLeaderboardVR <= 0)))
         return fallback;
     return points;
 }
@@ -133,7 +133,7 @@ static void ImportRaceRatings(SectionParams &params) {
     if (select.mode != RKNet::ONLINEMODE_PUBLIC_VS && select.mode != RKNet::ONLINEMODE_PUBLIC_BATTLE)
         return;
 
-    const bool isBattle = select.mode == RKNet::ONLINEMODE_PUBLIC_BATTLE;
+    const bool useBR = WW::UsesBR(select.mode == RKNet::ONLINEMODE_PUBLIC_BATTLE);
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
     RacedataPlayer *players = Racedata::sInstance->menusScenario.players;
     u8 lastAid = 0xff;
@@ -143,7 +143,7 @@ static void ImportRaceRatings(SectionParams &params) {
             continue;
         lastAid = aid;
         Rating &rating = players[playerId].rating;
-        rating.points = GetPlayerRating(aid, isBattle, rating.points);
+        rating.points = GetPlayerRating(aid, useBR, rating.points);
     }
 }
 kmCall(0x806515a8, ImportRaceRatings);
@@ -163,7 +163,8 @@ static float EvaluateVRChange(float difference) {
 static s16 ClampVRGains(const Rating &player, const Rating &opponent) {
     const Racedata &racedata = *Racedata::sInstance;
     const s32 difference = static_cast<s32>(opponent.points) - static_cast<s32>(player.points);
-    if (racedata.racesScenario.settings.gamemode != MODE_PUBLIC_VS)
+    const GameMode game = racedata.racesScenario.settings.gamemode;
+    if ((game != MODE_PUBLIC_VS && game != MODE_PUBLIC_BATTLE) || WW::UsesBR(game == MODE_PUBLIC_BATTLE))
         return static_cast<s16>(Rating::CalcPoints(difference, true));
 
     float gain = EvaluateVRChange(difference);
@@ -177,8 +178,8 @@ static s16 ClampVRGains(const Rating &player, const Rating &opponent) {
     else if (player.points > 150000)
         gain *= 1.0f - 0.9f * ((player.points - 150000) / 700000.0f);
 
-    // Only regular retro worldwides use the low-rated room penalty.
-    if (System::sInstance->netMgr.region == REGION_RETROS && player.points > 75000) {
+    const WW::Mode *mode = WW::Find(System::sInstance->netMgr.region);
+    if (mode && mode->penalty && player.points > mode->gap) {
         const u32 count = racedata.racesScenario.playerCount;
         u32 opponentTotal = 0;
         for (u32 i = 0; i < count; ++i) {
@@ -187,8 +188,8 @@ static s16 ClampVRGains(const Rating &player, const Rating &opponent) {
                 opponentTotal += rating.points;
         }
         const u32 opponentCount = count - 1;
-        if (opponentTotal <= (player.points - 75000) * opponentCount && opponentTotal <= 30000 * opponentCount)
-            gain *= 0.15f;
+        if (opponentTotal <= (player.points - mode->gap) * opponentCount && opponentTotal <= mode->ceiling * opponentCount)
+            gain *= mode->gain;
     }
 
     return static_cast<s16>(gain * vrPrecision + 0.5f);
@@ -197,7 +198,8 @@ kmCall(0x8052eb1c, ClampVRGains);
 
 static s16 ClampVRLosses(const Rating &player, const Rating &opponent) {
     const s32 difference = static_cast<s32>(opponent.points) - static_cast<s32>(player.points);
-    if (Racedata::sInstance->racesScenario.settings.gamemode != MODE_PUBLIC_VS)
+    const GameMode mode = Racedata::sInstance->racesScenario.settings.gamemode;
+    if ((mode != MODE_PUBLIC_VS && mode != MODE_PUBLIC_BATTLE) || WW::UsesBR(mode == MODE_PUBLIC_BATTLE))
         return static_cast<s16>(Rating::CalcPoints(difference, false));
 
     const float loss = EvaluateVRChange(-16.0f * difference);
@@ -222,33 +224,36 @@ static void ApplyRaceRating(Rating &rating, s32 change) {
     }
 
     const RKNet::Controller &controller = *RKNet::Controller::sInstance;
+    const bool useBR = WW::UsesBR(mode == MODE_PUBLIC_BATTLE);
     if (controller.subs[controller.currentSub].connectionCount <= 1) {
-        if (mode == MODE_PUBLIC_BATTLE)
+        if (useBR)
             rating.AddPoints(-1);
         return;
     }
-    if (mode == MODE_PUBLIC_BATTLE) {
+    if (useBR) {
         ApplyCompletedRating(rating, static_cast<s32>(ApplyRatingMultiplier(change)));
         return;
     }
 
-    const Raceinfo &raceInfo = *Raceinfo::sInstance;
-    bool winnerFinished = false;
-    bool anotherFinished = false;
-    for (u8 i = 0; i < scenario.playerCount; ++i) {
-        const RaceinfoPlayer &player = *raceInfo.players[i];
-        const Timer &time = *player.raceFinishTime;
-        if (time.minutes || time.seconds || time.milliseconds) {
-            if (player.position == 1)
-                winnerFinished = true;
-            else {
-                anotherFinished = true;
-                break;
+    if (mode == MODE_PUBLIC_VS) {
+        const Raceinfo &raceInfo = *Raceinfo::sInstance;
+        bool winnerFinished = false;
+        bool anotherFinished = false;
+        for (u8 i = 0; i < scenario.playerCount; ++i) {
+            const RaceinfoPlayer &player = *raceInfo.players[i];
+            const Timer &time = *player.raceFinishTime;
+            if (time.minutes || time.seconds || time.milliseconds) {
+                if (player.position == 1)
+                    winnerFinished = true;
+                else {
+                    anotherFinished = true;
+                    break;
+                }
             }
         }
+        if (winnerFinished && !anotherFinished)
+            return;
     }
-    if (winnerFinished && !anotherFinished)
-        return;
 
     float delta = static_cast<float>(change) / vrPrecision;
     if (delta < 0.0f && rating.points < 15000)

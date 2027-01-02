@@ -10,7 +10,7 @@ namespace UI {
 static const s32 DRIFTSELECT_AUTO_BUTTON = 1;  // ButtonEasy
 static bool IsHybridDriftDisabled() {
     const System *system = System::sInstance;
-    if (system->IsVanillaMode())
+    if (system->IsVanillaMode() || (IsRegionalRoom() && system->IsContext(PULSAR_NOHYBRIDDRIFT)))
         return true;
     return IsOnlineConnected() && IsFriendRoom() && (system->netMgr.hostContext2 & (1 << PULSAR_NOHYBRIDDRIFT));
 }

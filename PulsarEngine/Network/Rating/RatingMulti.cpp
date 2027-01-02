@@ -114,7 +114,7 @@ kmCall(0x80658cdc, LoginWithRating);
 
 float CalculateRatingMultiplier(float multiplier, bool weekend) {
     if (weekend)
-        multiplier *= 1.5f;
+        multiplier *= WW::bonusFactor;
 #ifdef BETA
     multiplier *= 1.25f;
 #endif

@@ -33,8 +33,9 @@ void BeforeRH1Send(RKNet::PacketHolder<PulRH1> &packetHolder, PulRH1 *packet, u3
     const System *system = System::sInstance;
 
     const bool inFriendRoom = IsFriendRoom();
-    const bool battleRoyaleEnabled = inFriendRoom && system->IsContext(PULSAR_MODE_BATTLEROYALE);
-    const bool eliminationSyncEnabled = inFriendRoom && (system->IsContext(PULSAR_MODE_LAPKO) || battleRoyaleEnabled);
+    const bool canEliminate = inFriendRoom || IsRegionalVSRoom();
+    const bool battleRoyaleEnabled = canEliminate && system->IsContext(PULSAR_MODE_BATTLEROYALE);
+    const bool eliminationSyncEnabled = canEliminate && (system->IsContext(PULSAR_MODE_LAPKO) || battleRoyaleEnabled);
     const bool froomCPUsEnabled = inFriendRoom && system->IsContext(PULSAR_FROOMCPUS);
     const u32 targetSize = froomCPUsEnabled ? PulRH1SizeFroomCPUs : (battleRoyaleEnabled ? PulRH1SizeFull : (eliminationSyncEnabled ? PulRH1SizeLapKo : PulRH1SizeBase));
     if (froomCPUsEnabled)

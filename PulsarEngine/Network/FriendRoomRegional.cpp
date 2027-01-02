@@ -15,26 +15,6 @@
 namespace Pulsar {
 namespace Network {
 
-static u8 REGIONID = REGION_RETROS;
-
-static void SetRegionId(u8 regionId) {
-    if (Pulsar::System::sInstance->IsContext(PULSAR_STARTRETROS))
-        REGIONID = REGION_RETROS;
-    else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTCTS))
-        REGIONID = REGION_CTS;
-    else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTREGS))
-        REGIONID = REGION_REGS;
-    else if (Pulsar::System::sInstance->IsContext(PULSAR_START200))
-        REGIONID = REGION_200;
-    else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTOTT))
-        REGIONID = REGION_OTT;
-    else if (Pulsar::System::sInstance->IsContext(PULSAR_STARTITEMRAIN))
-        REGIONID = REGION_ITEMRAIN;
-    else
-        REGIONID = regionId;
-}
-static SectionLoadHook setRegionIdHook(SetRegionId);
-
 static SectionId ConvertToRegionalSection(SectionId id) {
     switch (id) {
         case SECTION_P1_WIFI_FROOM_VS_VOTING:
@@ -49,6 +29,14 @@ static SectionId ConvertToRegionalSection(SectionId id) {
         case SECTION_P2_WIFI_FRIEND_VS:
         case SECTION_P2_WIFI_FRIEND_TEAMVS:
             return SECTION_P2_WIFI_VS;
+        case SECTION_P1_WIFI_FROOM_BALLOON_VOTING:
+            return SECTION_P1_WIFI_BATTLE_VOTING;
+        case SECTION_P1_WIFI_FRIEND_BALLOON:
+            return SECTION_P1_WIFI_BT;
+        case SECTION_P2_WIFI_FROOM_BALLOON_VOTING:
+            return SECTION_P2_WIFI_BATTLE_VOTING;
+        case SECTION_P2_WIFI_FRIEND_BALLOON:
+            return SECTION_P2_WIFI_BT;
         default:
             return id;
     }
@@ -70,15 +58,16 @@ static bool ConvertFriendRoomStateToRegional() {
         return false;
 
     RacedataSettings &menuSettings = racedata->menusScenario.settings;
-    if (menuSettings.gamemode != MODE_PRIVATE_VS)
+    const WW::Mode *mode = WW::Find(system->netMgr.launchRegion);
+    if (!mode || menuSettings.gamemode != (mode->battle ? MODE_PRIVATE_BATTLE : MODE_PRIVATE_VS))
         return false;
 
-    menuSettings.gamemode = MODE_PUBLIC_VS;
+    menuSettings.gamemode = mode->battle ? MODE_PUBLIC_BATTLE : MODE_PUBLIC_VS;
     menuSettings.modeFlags &= ~static_cast<u32>(2);
     menuSettings.gametype = GAMETYPE_DEFAULT;
 
     RacedataSettings &raceSettings = racedata->racesScenario.settings;
-    raceSettings.gamemode = MODE_PUBLIC_VS;
+    raceSettings.gamemode = mode->battle ? MODE_PUBLIC_BATTLE : MODE_PUBLIC_VS;
     raceSettings.modeFlags &= ~static_cast<u32>(2);
     raceSettings.gametype = GAMETYPE_DEFAULT;
 
@@ -93,7 +82,8 @@ static bool ConvertFriendRoomStateToRegional() {
     netMgr.ownStatusData = 0;
     netMgr.racesPerGP = 3;
     netMgr.curBlockingArrayIdx = 0;
-    netMgr.region = REGIONID;
+    netMgr.region = mode->region;
+    netMgr.launchRegion = WW::noRegion;
     netMgr.hostCustomEngineClass = 0;
     netMgr.hasHostSettingsPreview = false;
 
@@ -104,9 +94,9 @@ static bool ConvertFriendRoomStateToRegional() {
         }
     }
 
-    controller->roomType = RKNet::ROOMTYPE_VS_REGIONAL;
-    controller->localStatusData.regionId = REGIONID;
-    controller->localStatusData.status = RKNet::FRIEND_STATUS_PUBLIC_VS;
+    controller->roomType = mode->battle ? RKNet::ROOMTYPE_BT_REGIONAL : RKNet::ROOMTYPE_VS_REGIONAL;
+    controller->localStatusData.regionId = mode->region;
+    controller->localStatusData.status = mode->battle ? RKNet::FRIEND_STATUS_PUBLIC_BATTLE : RKNet::FRIEND_STATUS_PUBLIC_VS;
     controller->localStatusData.playerCount = totalPlayerCount != 0 ? totalPlayerCount : localPlayerCount;
     controller->localStatusData.curRace = 0;
 
@@ -135,22 +125,6 @@ static bool ConvertFriendRoomStateToRegional() {
     return true;
 }
 
-static bool ShouldConvert(SectionId nextSectionId) {
-    switch (nextSectionId) {
-        case SECTION_P1_WIFI_FROOM_VS_VOTING:
-        case SECTION_P1_WIFI_FROOM_TEAMVS_VOTING:
-        case SECTION_P2_WIFI_FROOM_VS_VOTING:
-        case SECTION_P2_WIFI_FROOM_TEAMVS_VOTING:
-        case SECTION_P1_WIFI_FRIEND_VS:
-        case SECTION_P1_WIFI_FRIEND_TEAMVS:
-        case SECTION_P2_WIFI_FRIEND_VS:
-        case SECTION_P2_WIFI_FRIEND_TEAMVS:
-            return true;
-        default:
-            return false;
-    }
-}
-
 static void ApplyNextSection(SectionMgr *sectionMgr, SectionId nextSectionId, u32 animDirection) {
     const SectionId currentNext = sectionMgr->nextSectionId;
     if (currentNext != nextSectionId) {
@@ -166,42 +140,21 @@ static void ApplyNextSection(SectionMgr *sectionMgr, SectionId nextSectionId, u3
     }
 }
 
-static void SetNextSectionRegionalHook(SectionMgr *sectionMgr, SectionId nextSectionId, u32 animDirection) {
-    SetRegionId(REGIONID);
-    bool isFroom = IsFriendRoom();
-    if ((Pulsar::System::sInstance->IsContext(PULSAR_STARTRETROS) || Pulsar::System::sInstance->IsContext(PULSAR_STARTCTS) || Pulsar::System::sInstance->IsContext(PULSAR_STARTREGS)
-          || Pulsar::System::sInstance->IsContext(PULSAR_START200) || Pulsar::System::sInstance->IsContext(PULSAR_STARTOTT) || Pulsar::System::sInstance->IsContext(PULSAR_STARTITEMRAIN))
-      && isFroom) {
-        static bool hasConverted = false;
-
-        SectionId desiredSection = nextSectionId;
-
+static void StartRegionalSection(SectionMgr *sectionMgr, SectionId nextSectionId, u32 animDirection) {
+    SectionId desiredSection = nextSectionId;
+    const SectionId regionalSection = ConvertToRegionalSection(nextSectionId);
+    if (regionalSection != nextSectionId && IsFriendRoom() && System::sInstance->netMgr.launchRegion != WW::noRegion) {
         if (DWC::MatchControl *matchControl = DWC::MatchControl::sInstance) {
             volatile u8 *ctrlBytes = reinterpret_cast<volatile u8 *>(matchControl);
             ctrlBytes[0x15] = DWC::MATCH_TYPE_ANYBODY;
         }
 
-        RKNet::Controller *controller = RKNet::Controller::sInstance;
-        if (controller != nullptr) {
-            if (IsFriendRoom()) {
-                hasConverted = false;
-                if (ShouldConvert(nextSectionId)) {
-                    SectionId regionalSection = ConvertToRegionalSection(nextSectionId);
-                    if (!hasConverted && ConvertFriendRoomStateToRegional()) {
-                        hasConverted = true;
-                        desiredSection = regionalSection;
-                    }
-                }
-            } else if (hasConverted) {
-                desiredSection = ConvertToRegionalSection(nextSectionId);
-            }
-        }
-        ApplyNextSection(sectionMgr, desiredSection, animDirection);
-    } else {
-        ApplyNextSection(sectionMgr, nextSectionId, animDirection);
+        if (ConvertFriendRoomStateToRegional())
+            desiredSection = regionalSection;
     }
+    ApplyNextSection(sectionMgr, desiredSection, animDirection);
 }
-kmBranch(0x80635a3c, SetNextSectionRegionalHook);
+kmBranch(0x80635a3c, StartRegionalSection);
 
 }  // namespace Network
 }  // namespace Pulsar

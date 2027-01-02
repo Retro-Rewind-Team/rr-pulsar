@@ -1,6 +1,7 @@
 #ifndef _SERVER_DATE_TIME_HPP_
 #define _SERVER_DATE_TIME_HPP_
 #include <types.hpp>
+#include <Network/Worldwide.hpp>
 #include <core/rvl/OS/OS.hpp>
 
 namespace Pulsar {
@@ -76,13 +77,6 @@ struct ServerDateTime {
         return GetDayOfWeek(year, month, day);
     }
 
-    bool IsWeekend() const {
-        if (!isValid)
-            return false;
-        u8 dow = GetDayOfWeek();
-        return dow == 0 || dow == 6;  // Sunday or Saturday
-    }
-
     u32 GetWeekNumber() const {
         if (!isValid)
             return 0;
@@ -105,19 +99,11 @@ struct ServerDateTime {
     }
 
     bool IsVRMultiplierWeekend() const {
-        if (!IsWeekend())
-            return false;
-        return (GetWeekNumber() % 2) == 1;
-    }
-
-    static u8 GetVRMultiplierRegion(u32 weekNum) {
-        static const u8 regions[] = {0x0C, 0x0B, 0x0D, 0x14, 0x15};  // 200cc, OTT, Item Rain, CT, RT
-        u32 cycleIndex = (weekNum / 2) % 5;
-        return regions[cycleIndex];
+        return GetCurrentVRMultiplierRegion() != WW::noRegion;
     }
 
     u8 GetCurrentVRMultiplierRegion() const {
-        return GetVRMultiplierRegion(GetWeekNumber());
+        return isValid ? WW::BonusRegion(GetWeekNumber(), GetDayOfWeek()) : WW::noRegion;
     }
 };
 

@@ -1,4 +1,5 @@
 #include <Network/Rating/ServersideRating.hpp>
+#include <Network/Worldwide.hpp>
 #include <IO/RRRating.hpp>
 #include <MarioKartWii/RKSYS/RKSYSMgr.hpp>
 #include <MarioKartWii/Race/RaceData.hpp>
@@ -18,7 +19,7 @@
 namespace Pulsar {
 namespace Network {
 
-RatedMatch ratedMatch = {4, 0, 0};
+RatedMatch ratedMatch = {4, false, 0, 0};
 
 void ReportRating(u32 vr, u32 br) {
     char report[sizeof("vr=4294967295|br=4294967295")];
@@ -45,7 +46,8 @@ static void SaveRaceStartRating(RKSYSRequester &requester) {
         ratedMatch.startingVR = license.vr.points;
         ratedMatch.startingBR = license.br.points;
 
-        if (Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE) {
+        ratedMatch.useBR = WW::UsesBR(Racedata::sInstance->racesScenario.settings.gamemode == MODE_PUBLIC_BATTLE);
+        if (ratedMatch.useBR) {
             license.br.AddPoints(-1);
             StoreLicenseRating(save, license, 1);
         }
@@ -70,7 +72,8 @@ static void SaveRatingOnSectionExit(RKSYSRequester &requester) {
     const SectionMgr &sections = *SectionMgr::sInstance;
     const SectionId current = sections.curSection->sectionId;
     const SectionId next = sections.nextSectionId;
-    if (ratedMatch.licenseId < 4 && (current == SECTION_P1_WIFI_VS || current == SECTION_P2_WIFI_VS) && (next == SECTION_WIFI_DISCONNECT_ERROR || next == SECTION_WIFI_DISCONNECT_GENERAL)) {
+    const bool racing = current == SECTION_P1_WIFI_VS || current == SECTION_P2_WIFI_VS || current == SECTION_P1_WIFI_BT || current == SECTION_P2_WIFI_BT;
+    if (ratedMatch.licenseId < 4 && !ratedMatch.useBR && racing && (next == SECTION_WIFI_DISCONNECT_ERROR || next == SECTION_WIFI_DISCONNECT_GENERAL)) {
         RKSYS::Mgr::sInstance->licenses[ratedMatch.licenseId].vr.AddPoints(-1);
         requester.RequestSaveLicense();
     }
@@ -80,11 +83,23 @@ static void SaveRatingOnSectionExit(RKSYSRequester &requester) {
 kmCall(0x806351c8, SaveRatingOnSectionExit);
 
 static void SaveAndReportRatings() {
-    const RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
-    const RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
+    RKSYS::Mgr &save = *RKSYS::Mgr::sInstance;
+    RKSYS::LicenseMgr &license = save.licenses[save.curLicenseId];
     const u32 oldVR = license.vr.points;
     const u32 oldBR = license.br.points;
+    const SectionId section = SectionMgr::sInstance->curSection->sectionId;
+    const bool battle = section == SECTION_P1_WIFI_BT || section == SECTION_P2_WIFI_BT;
+    const bool race = section == SECTION_P1_WIFI_VS || section == SECTION_P2_WIFI_VS;
+    const bool useBR = ratedMatch.licenseId == save.curLicenseId ? ratedMatch.useBR : WW::UsesBR(battle);
     Pages::Leaderboard::SaveRatingsAndStats();
+    // The native save chooses the destination by section even when the rating pool differs.
+    if (race && useBR) {
+        license.br.points = license.vr.points;
+        license.vr.points = oldVR;
+    } else if (battle && !useBR) {
+        license.vr.points = license.br.points;
+        license.br.points = oldBR;
+    }
     if (ratedMatch.licenseId == save.curLicenseId)
         FinishRatedMatch();
     else if (license.vr.points != oldVR || license.br.points != oldBR)

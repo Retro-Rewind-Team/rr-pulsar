@@ -460,7 +460,7 @@ bool ShouldApplyBattleRoyale() {
     const RKNet::Controller *controller = RKNet::Controller::sInstance;
     if (controller == nullptr)
         return false;
-    return IsFriendRoomOrOffline();
+    return IsFriendRoomOrOffline() || IsRegionalVSRoom();
 }
 
 static void CallRaceModeHit(void *raceMode, u32 vtableOffset, u32 firstPlayerId, u32 secondPlayerId) {

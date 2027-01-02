@@ -38,7 +38,7 @@ bool IsBrakeDriftingEnabled() {
         return false;
     if (Has200ccPhysics())
         return true;
-    if (isOnlineRoomActive && IsFriendRoom() && System::sInstance->IsContext(PULSAR_NOBRAKEDRIFT))
+    if (isOnlineRoomActive && (IsFriendRoom() || IsRegionalRoom()) && System::sInstance->IsContext(PULSAR_NOBRAKEDRIFT))
         return false;
     return static_cast<Pulsar::BrakeDrift>(Pulsar::Settings::Mgr::Get().GetSettingValue(Pulsar::Settings::SETTING_BRAKEDRIFT)) == Pulsar::BRAKEDRIFT_ENABLED && !IsTimeTrialMode(mode)
       && !System::sInstance->IsContext(PULSAR_MODE_OTT);

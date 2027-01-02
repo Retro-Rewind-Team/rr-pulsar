@@ -53,7 +53,7 @@ kmWrite24(0x80899a5B, 'PUL');  // 8064ba90
 void ExpWFCMain::OnInit() {
     this->checkMultiplierOnEntry = true;
     Network::RefreshMenuMultiplier();
-    this->InitControlGroup(13);
+    this->InitControlGroup(10 + WW::groupSlotCount);
     WFCMainMenu::OnInit();
     this->AddControl(6, settingsButton, 0);
 
@@ -70,28 +70,20 @@ void ExpWFCMain::OnInit() {
     ControlLoader rankLoader(&this->rankInfo);
     rankLoader.Load(UI::buttonFolder, "RankButton", "VRButton", nullptr);
 
-    this->AddControl(9, mainButton, 0);
-    this->mainButton.Load(UI::buttonFolder, "MainButton", "ButtonMain", 1, 0, 0);
-    this->mainButton.buttonId = 6;
-    this->mainButton.SetMessage(BMG_MAIN_MODES);
-    this->mainButton.SetOnClickHandler(this->onMainClick, 0);
-    this->mainButton.SetOnSelectHandler(this->onButtonSelectHandler);
-
-    this->AddControl(10, otherButton, 0);
-    this->otherButton.Load(UI::buttonFolder, "OtherButton", "ButtonOther", 1, 0, 0);
-    this->otherButton.buttonId = 7;
-    this->otherButton.SetMessage(BMG_OTHER_MODES);
-    this->otherButton.SetOnClickHandler(this->onOtherClick, 0);
-    this->otherButton.SetOnSelectHandler(this->onButtonSelectHandler);
-
-    this->AddControl(11, battleButton, 0);
-    this->battleButton.Load(UI::buttonFolder, "BattleButton", "ButtonBattle", 1, 0, 0);
-    this->battleButton.buttonId = 8;
-    this->battleButton.SetMessage(BMG_BATTLE_MODES);
-    this->battleButton.SetOnClickHandler(this->onBattleClick, 0);
-    this->battleButton.SetOnSelectHandler(this->onButtonSelectHandler);
-
-    this->AddControl(12, leaderboardButton, 0);
+    for (u32 i = 0; i < WW::groupSlotCount; ++i) {
+        PushButton &button = groupButtons[i];
+        const WW::Slot &slot = WW::groupSlots[i];
+        AddControl(9 + i, button, 0);
+        button.Load(UI::buttonFolder, slot.layout, slot.variant, 1, 0, false);
+        button.buttonId = 6 + i;
+        button.SetOnClickHandler(onGroupClick, 0);
+        button.SetOnSelectHandler(onButtonSelectHandler);
+    }
+    if (WW::groupCount > WW::groupSlotCount) {
+        manipulatorManager.SetGlobalHandler(LEFT_PRESS, left, false, false);
+        manipulatorManager.SetGlobalHandler(RIGHT_PRESS, right, false, false);
+    }
+    AddControl(9 + WW::groupSlotCount, leaderboardButton, 0);
     this->leaderboardButton.Load(UI::buttonFolder, "Settings1P", "Leaderboard", 1, 0, 0);
     this->leaderboardButton.buttonId = 9;
     this->leaderboardButton.SetMessage(BMG_VR_LEADERBOARD_BUTTON);
@@ -103,25 +95,35 @@ void ExpWFCMain::OnInit() {
 
     this->topSettingsPage = SettingsPageSelect::id;
 
-    this->mainButton.Select(0);
+    ShowGroups(selectedGroup / WW::groupSlotCount);
 
     this->manipulatorManager.SetGlobalHandler(START_PRESS, this->onStartPress, false, false);
 }
 
-u32 Pulsar::UI::ExpWFCMain::lastClickedMainMenuButton = 6;
-void ExpWFCMain::OnMainButtonClick(PushButton &pushButton, u32 hudSlotId) {
-    ExpWFCMain::lastClickedMainMenuButton = 6;  // retros
-    this->OnRegionalButtonClick(pushButton, hudSlotId);
+u32 ExpWFCMain::selectedGroup = 0;
+
+void ExpWFCMain::ShowGroups(u32 page) {
+    groupPage = page;
+    for (u32 i = 0; i < WW::groupSlotCount; ++i) {
+        const u32 index = page * WW::groupSlotCount + i;
+        SetButtonHidden(groupButtons[i], index >= WW::groupCount);
+        if (index < WW::groupCount)
+            groupButtons[i].SetMessage(WW::groups[index].label);
+    }
+    groupButtons[0].Select(0);
 }
 
-void ExpWFCMain::OnOtherButtonClick(PushButton &pushButton, u32 hudSlotId) {
-    ExpWFCMain::lastClickedMainMenuButton = 7;  // customs
-    this->OnRegionalButtonClick(pushButton, hudSlotId);
+void ExpWFCMain::PreviousGroups(u32) {
+    ShowGroups(groupPage ? groupPage - 1 : (WW::groupCount - 1) / WW::groupSlotCount);
 }
 
-void ExpWFCMain::OnBattleButtonClick(PushButton &pushButton, u32 hudSlotId) {
-    ExpWFCMain::lastClickedMainMenuButton = 8;  // battle
-    this->OnRegionalButtonClick(pushButton, hudSlotId);
+void ExpWFCMain::NextGroups(u32) {
+    ShowGroups((groupPage + 1) * WW::groupSlotCount < WW::groupCount ? groupPage + 1 : 0);
+}
+
+void ExpWFCMain::ChooseGroup(PushButton &button, u32 hudSlot) {
+    selectedGroup = groupPage * WW::groupSlotCount + button.buttonId - 6;
+    OnRegionalButtonClick(button, hudSlot);
 }
 
 void ExpWFCMain::OnSettingsButtonClick(PushButton &pushButton, u32 r5) {
@@ -177,15 +179,15 @@ static void FormatVRMultiplier(wchar_t *text, int thousandths) {
 static void ShowVRMultiplier(ExpWFCMain &page) {
     static int lastGlobal;
     static int lastWeekend;
-    static u8 lastRegion;
+    static u8 lastRegion = WW::noRegion;
     const ServerDateTime &date = *ServerDateTime::sInstance;
     u8 region = lastRegion;
     if (date.isValid)
-        region = date.IsVRMultiplierWeekend() ? date.GetCurrentVRMultiplierRegion() : 0;
+        region = date.GetCurrentVRMultiplierRegion();
 
     const float multiplier = Network::menuMultiplier;
     const int global = multiplier > 1.0f ? DisplayedVRMultiplier(multiplier, false) : 0;
-    const int weekend = region ? DisplayedVRMultiplier(multiplier, true) : 0;
+    const int weekend = region != WW::noRegion ? DisplayedVRMultiplier(multiplier, true) : 0;
     if (lastGlobal == global && lastWeekend == weekend && lastRegion == region)
         return;
 
@@ -201,26 +203,8 @@ static void ShowVRMultiplier(ExpWFCMain &page) {
         info.strings[0] = rate;
         bmgId = BMG_VR_MULTIPLIER;
     }
-    if (region) {
-        switch (region) {
-            case Network::REGION_200:
-                info.bmgToPass[0] = BMG_200_BUTTON;
-                break;
-            case Network::REGION_OTT:
-                info.bmgToPass[0] = BMG_OTT_BUTTON;
-                break;
-            case Network::REGION_ITEMRAIN:
-                info.bmgToPass[0] = BMG_ITEM_RAIN_BUTTON;
-                break;
-            case Network::REGION_CTS:
-                info.bmgToPass[0] = BMG_CT_BUTTON;
-                break;
-            case Network::REGION_REGS:
-                info.bmgToPass[0] = BMG_REGULAR_BUTTON;
-                break;
-            default:
-                return;
-        }
+    if (const WW::Mode *mode = WW::Find(region)) {
+        info.bmgToPass[0] = mode->label;
         FormatVRMultiplier(weekendRate, weekend);
         info.strings[1] = weekendRate;
         bmgId = global ? BMG_VR_MULTIPLIER_WEEKEND : BMG_VR_WEEKEND;
@@ -263,345 +247,134 @@ kmWrite32(0x8064c284, 0x38800001);  // distance func
 
 void ExpWFCModeSel::OnInit() {
     WFCModeSelect::OnInit();
+    manipulatorManager.SetGlobalHandler(LEFT_PRESS, left, false, false);
+    manipulatorManager.SetGlobalHandler(RIGHT_PRESS, right, false, false);
 }
 
-u32 Pulsar::UI::ExpWFCModeSel::lastClickedButton = 0;
-
 void ExpWFCModeSel::InitButton(ExpWFCModeSel &self) {
-    self.InitControlGroup(13);
-
-    self.AddControl(5, self.ctButton, 0);
-    self.ctButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "CTButton", 1, 0, 0);
-    self.ctButton.buttonId = ctButtonId;
-    self.ctButton.SetMessage(BMG_CT_BUTTON);
-    self.ctButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.ctButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(6, self.regButton, 0);
-    self.regButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "RegButton", 1, 0, 0);
-    self.regButton.buttonId = regButtonId;
-    self.regButton.SetMessage(BMG_REGULAR_BUTTON);
-    self.regButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.regButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(7, self.twoHundredButton, 0);
-    self.twoHundredButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "200Button", 1, 0, 0);
-    self.twoHundredButton.buttonId = twoHundredButtonId;
-    self.twoHundredButton.SetMessage(BMG_200_BUTTON);
-    self.twoHundredButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.twoHundredButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(8, self.ottButton, 0);
-    self.ottButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "OTTButton", 1, 0, 0);
-    self.ottButton.buttonId = ottButtonId;
-    self.ottButton.SetMessage(BMG_OTT_BUTTON);
-    self.ottButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.ottButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(9, self.itemRainButton, 0);
-    self.itemRainButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "ItemRainButton", 1, 0, 0);
-    self.itemRainButton.buttonId = itemRainButtonId;
-    self.itemRainButton.SetMessage(BMG_ITEM_RAIN_BUTTON);
-    self.itemRainButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.itemRainButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(11, self.RRbattleButton, 0);
-    self.RRbattleButton.Load(UI::buttonFolder, "WifiMenuModeSelect", "BattleButton", 1, 0, 0);
-    self.RRbattleButton.buttonId = RRbattleButtonId;
-    self.RRbattleButton.SetMessage(BMG_BATTLE_BUTTON);
-    self.RRbattleButton.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.RRbattleButton.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(12, self.RRbattleButtonElim, 0);
-    self.RRbattleButtonElim.Load(UI::buttonFolder, "WifiMenuModeSelect", "BattleButtonElim", 1, 0, 0);
-    self.RRbattleButtonElim.buttonId = RRbattleButtonIdElim;
-    self.RRbattleButtonElim.SetMessage(BMG_BATTLE_BUTTON_ELIM);
-    self.RRbattleButtonElim.SetOnClickHandler(self.onModeButtonClickHandler, 0);
-    self.RRbattleButtonElim.SetOnSelectHandler(self.onButtonSelectHandler);
-
-    self.AddControl(10, self.vrButton, 0);
+    self.InitControlGroup(6 + WW::modeSlotCount);
+    if (WW::modeSlotCount)
+        self.buttons = new PushButton[WW::modeSlotCount];
+    for (u32 i = 0; i < WW::modeSlotCount; ++i) {
+        PushButton &button = self.buttons[i];
+        const WW::Slot &slot = WW::modeSlots[i];
+        self.AddControl(5 + i, button, 0);
+        button.Load(UI::buttonFolder, slot.layout, slot.variant, 1, 0, false);
+        button.SetOnClickHandler(self.onModeButtonClickHandler, 0);
+        button.SetOnSelectHandler(self.onButtonSelectHandler);
+        SetButtonHidden(button, true);
+    }
+    self.AddControl(5 + WW::modeSlotCount, self.vrButton, 0);
     ControlLoader loader(&self.vrButton);
     loader.Load(UI::buttonFolder, "VRButton", "VRButton", nullptr);
-
-    Text::Info info;
-    RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
-    float vr = 0.0f;
-    float br = 0.0f;
-    if (rksysMgr->curLicenseId >= 0) {
-        vr = rksysMgr->licenses[rksysMgr->curLicenseId].vr.points;
-        br = rksysMgr->licenses[rksysMgr->curLicenseId].br.points;
-    }
-
-    wchar_t buffer[64];
-    FormatRatingLabel(vr, L"VR", buffer, sizeof(buffer) / sizeof(buffer[0]));
-    info.strings[0] = buffer;
-
-    self.ctButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    self.regButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    self.twoHundredButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    self.ottButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    self.itemRainButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-
-    if (ExpWFCMain::lastClickedMainMenuButton == 8) {
-        FormatRatingLabel(br, L"BR", buffer, sizeof(buffer) / sizeof(buffer[0]));
-        info.strings[0] = buffer;
-        self.RRbattleButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-        self.RRbattleButtonElim.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    } else {
-        self.RRbattleButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-        self.RRbattleButtonElim.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
-    }
 }
 kmCall(0x8064c294, ExpWFCModeSel::InitButton);
 
 void ExpWFCModeSel::ClearModeContexts() {
-    const u32 modeContexts[] = {
-        PULSAR_RETROS,
-        PULSAR_CTS,
-        PULSAR_MODE_OTT,
-        PULSAR_200_WW,
-        PULSAR_ITEMMODERAIN,
-    };
-
-    const u32 numContexts = sizeof(modeContexts) / sizeof(modeContexts[0]);
-    for (u32 i = 0; i < numContexts; ++i) {
-        u32 context = modeContexts[i];
-        System::sInstance->context &= ~(1 << context);
-    }
+    System &system = *System::sInstance;
+    system.netMgr.launchRegion = WW::noRegion;
+    system.netMgr.region = WW::defaultRegion;
+    system.context &= ~((1u << PULSAR_RETROS) | (1u << PULSAR_CTS) | (1u << PULSAR_REGS) | (1u << PULSAR_MODE_OTT) | (1u << PULSAR_200_WW) | (1u << PULSAR_ELIMINATION) | (1u << PULSAR_FFA));
+    system.context2 &= ~((1u << PULSAR_ITEMMODERAIN) | (1u << PULSAR_ITEMMODESTORM));
 }
 
-void ExpWFCModeSel::OnModeButtonClick(PushButton &modeButton, u32 hudSlotId) {
-    const u32 id = modeButton.buttonId;
-    ClearModeContexts();
-
-    if (id == ottButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_OTT;
-    } else if (id == twoHundredButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_200;
-    } else if (id == itemRainButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_ITEMRAIN;
-    } else if (id == ctButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_CTS;
-    } else if (id == regButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_REGS;
-    } else if (id == RRbattleButtonId) {
-        System::sInstance->netMgr.region = Network::REGION_BATTLE;
-        WFCModeSelect::OnModeButtonClick(this->battleButton, hudSlotId);
-    } else if (id == RRbattleButtonIdElim) {
-        System::sInstance->netMgr.region = Network::REGION_BATTLE_ELIM;
-        WFCModeSelect::OnModeButtonClick(this->battleButton, hudSlotId);
-    } else {
-        System::sInstance->netMgr.region = Network::REGION_RETROS;
-    }
-
-    // Update contexts based on the region number
-    System::sInstance->UpdateContextWrapper();
-
-    this->lastClickedButton = id;
-    WFCModeSelect::OnModeButtonClick(modeButton, hudSlotId);
+PushButton &ExpWFCModeSel::Button(u32 slot) {
+    const u32 index = WW::groups[ExpWFCMain::selectedGroup].slots[slot];
+    return index ? buttons[index - 1] : vsButton;
 }
 
-void ExpWFCModeSel::OnActivatePatch() {
+void ExpWFCModeSel::ShowModes(u32 page) {
+    modePage = page;
+    const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
+    SetButtonHidden(vsButton, true);
+    SetButtonHidden(battleButton, true);
+    for (u32 i = 0; i < WW::modeSlotCount; ++i) SetButtonHidden(buttons[i], true);
+    if (!active)
+        return;
+    for (u32 i = 0; i < group.slotCount; ++i) {
+        const u32 index = page * group.slotCount + i;
+        if (index >= group.count)
+            break;
+        PushButton &button = Button(i);
+        button.buttonId = group.first + index;
+        button.SetMessage(WW::modes[button.buttonId].label);
+        SetButtonHidden(button, false);
+    }
+    useBR = WW::modes[Button(0).buttonId].useBR;
+    Button(0).Select(0);
+    bottomText.SetMessage(WW::modes[Button(0).buttonId].description);
+}
+
+void ExpWFCModeSel::PreviousModes(u32) {
+    const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
+    if (active && group.count > group.slotCount)
+        ShowModes(modePage ? modePage - 1 : (group.count - 1) / group.slotCount);
+}
+
+void ExpWFCModeSel::NextModes(u32) {
+    const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
+    if (active && group.count > group.slotCount)
+        ShowModes((modePage + 1) * group.slotCount < group.count ? modePage + 1 : 0);
+}
+
+void ExpWFCModeSel::ActivateModes() {
     register ExpWFCModeSel *page;
     asm(mr page, r29;);
     register Pages::GlobeSearch *search;
     asm(mr search, r30;);
-    const bool isHidden = search->searchType != 1;
-
-    if (isHidden) {
-        ClearModeContexts();
-        System::sInstance->netMgr.region = Network::REGION_RETROS;
-        page->lastClickedButton = 0;
-    }
-
-    SetButtonHidden(page->vsButton, isHidden);
-    SetButtonHidden(page->ctButton, isHidden);
-    SetButtonHidden(page->regButton, isHidden);
-    SetButtonHidden(page->twoHundredButton, isHidden);
-    SetButtonHidden(page->ottButton, isHidden);
-    SetButtonHidden(page->itemRainButton, isHidden);
-    SetButtonHidden(page->RRbattleButton, isHidden);
-    SetButtonHidden(page->RRbattleButtonElim, isHidden);
-
-    page->vsButton.SetMessage(BMG_VS_BUTTON);
-
-    if (!isHidden) {
-        const bool isMainMode = ExpWFCMain::lastClickedMainMenuButton == 6;
-        const bool isBattleMode = ExpWFCMain::lastClickedMainMenuButton == 8;
-        const bool isOtherMode = ExpWFCMain::lastClickedMainMenuButton == 7;
-
-        SetButtonHidden(page->vsButton, isOtherMode || isBattleMode);
-        SetButtonHidden(page->ctButton, isOtherMode || isBattleMode);
-        SetButtonHidden(page->regButton, isOtherMode || isBattleMode);
-
-        SetButtonHidden(page->ottButton, isMainMode || isBattleMode);
-        SetButtonHidden(page->twoHundredButton, isMainMode || isBattleMode);
-        SetButtonHidden(page->itemRainButton, isMainMode || isBattleMode);
-
-        SetButtonHidden(page->RRbattleButton, isOtherMode || isMainMode);
-        SetButtonHidden(page->RRbattleButtonElim, isOtherMode || isMainMode);
-    }
-
-    SetButtonHidden(page->battleButton, true);
-
-    Text::Info info;
-    RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
-    u32 vr = 0;
-    u32 br = 0;
-    if (rksysMgr->curLicenseId >= 0) {
-        RKSYS::LicenseMgr &license = rksysMgr->licenses[rksysMgr->curLicenseId];
-        vr = license.vr.points;
-        br = license.br.points;
-    }
-    info.intToPass[0] = vr;
-    if (ExpWFCMain::lastClickedMainMenuButton == 8) {
-        info.intToPass[0] = br;
-    }
-    page->vsButton.SetTextBoxMessage("go", BMG_VR_RATING, &info);
-
     page->nextPage = PAGE_NONE;
-    PushButton *button = &page->vsButton;
-    PushButton *BTbutton = &page->RRbattleButton;
-    PushButton *TWObutton = &page->twoHundredButton;
-    u32 bmgId = UI::BMG_RACE_WITH11P;
-    page->lastClickedButton = 0;
-    const u32 gamemode = Racedata::sInstance->racesScenario.settings.gamemode;
-
-    // Determine which button should be selected based on current context
-    if (System::sInstance->IsContext(PULSAR_MODE_OTT) && System::sInstance->IsContext(PULSAR_RETROS)) {
-        page->lastClickedButton = ottButtonId;
-        button = &page->ottButton;
-        bmgId = UI::BMG_OTT_WW_BOTTOM;
-    } else if (System::sInstance->IsContext(PULSAR_200_WW) && System::sInstance->IsContext(PULSAR_RETROS)) {
-        page->lastClickedButton = twoHundredButtonId;
-        button = &page->twoHundredButton;
-        bmgId = UI::BMG_200_WW_BOTTOM;
-    } else if (System::sInstance->IsContext(PULSAR_ITEMMODERAIN) && System::sInstance->IsContext(PULSAR_RETROS)) {
-        page->lastClickedButton = itemRainButtonId;
-        button = &page->itemRainButton;
-        bmgId = UI::BMG_ITEM_RAIN_WW_BOTTOM;
-    } else if (System::sInstance->IsContext(PULSAR_CTS) && !System::sInstance->IsContext(PULSAR_MODE_OTT) && !System::sInstance->IsContext(PULSAR_200_WW)) {
-        page->lastClickedButton = ctButtonId;
-        button = &page->ctButton;
-        bmgId = UI::BMG_RACE_WITH11P;
-    } else if (System::sInstance->IsContext(PULSAR_REGS)) {
-        page->lastClickedButton = regButtonId;
-        button = &page->regButton;
-        bmgId = UI::BMG_RACE_WITH11P;
-    } else if (System::sInstance->netMgr.region == Network::REGION_BATTLE && gamemode == MODE_PUBLIC_BATTLE) {
-        page->lastClickedButton = RRbattleButtonId;
-        button = &page->RRbattleButton;
-        bmgId = UI::BMG_BATTLE_WW_BOTTOM;
-    } else if (System::sInstance->netMgr.region == Network::REGION_BATTLE_ELIM && System::sInstance->IsContext(PULSAR_ELIMINATION)) {
-        page->lastClickedButton = RRbattleButtonIdElim;
-        button = &page->RRbattleButtonElim;
-        bmgId = UI::BMG_BATTLE_WW_BOTTOM_ELIM;
-    } else if (page->lastClickedButton == 2) {
-        button = &page->battleButton;
-        bmgId = UI::BMG_BATTLE_WITH6P;
-    }
-
-    page->bottomText.SetMessage(bmgId);
-    button->Select(0);
-    if (ExpWFCMain::lastClickedMainMenuButton == 8) {
-        BTbutton->Select(0);
-    } else if (ExpWFCMain::lastClickedMainMenuButton == 7) {
-        TWObutton->Select(0);
-    } else if (ExpWFCMain::lastClickedMainMenuButton == 6) {
-        page->vsButton.Select(0);
-    }
+    page->active = search->searchType == 1;
+    if (!page->active)
+        ClearModeContexts();
+    page->ShowModes(0);
 }
-kmCall(0x8064c5f0, ExpWFCModeSel::OnActivatePatch);
+kmCall(0x8064c5f0, ExpWFCModeSel::ActivateModes);
 
-void ExpWFCModeSel::OnModeButtonSelect(PushButton &modeButton, u32 hudSlotId) {
-    if (modeButton.buttonId == ottButtonId) {
-        this->bottomText.SetMessage(BMG_OTT_WW_BOTTOM);
-    } else if (modeButton.buttonId == twoHundredButtonId) {
-        this->bottomText.SetMessage(BMG_200_WW_BOTTOM);
-    } else if (modeButton.buttonId == itemRainButtonId) {
-        this->bottomText.SetMessage(BMG_ITEM_RAIN_WW_BOTTOM);
-    } else if (modeButton.buttonId == ctButtonId) {
-        this->bottomText.SetMessage(BMG_RACE_WITH11P);
-    } else if (modeButton.buttonId == regButtonId) {
-        this->bottomText.SetMessage(BMG_RACE_WITH11P);
-    } else if (modeButton.buttonId == RRbattleButtonId) {
-        this->bottomText.SetMessage(BMG_BATTLE_WW_BOTTOM);
-    } else if (modeButton.buttonId == RRbattleButtonIdElim) {
-        this->bottomText.SetMessage(BMG_BATTLE_WW_BOTTOM_ELIM);
-    }
+void ExpWFCModeSel::OnModeButtonSelect(PushButton &button, u32 hudSlot) {
+    if (active && button.buttonId < WW::modeCount) {
+        useBR = WW::modes[button.buttonId].useBR;
+        bottomText.SetMessage(WW::modes[button.buttonId].description);
+    } else
+        WFCModeSelect::OnModeButtonSelect(button, hudSlot);
+}
 
-    else
-        WFCModeSelect::OnModeButtonSelect(modeButton, hudSlotId);
+void ExpWFCModeSel::OnModeButtonClick(PushButton &button, u32 hudSlot) {
+    if (!active || button.buttonId >= WW::modeCount)
+        return;
+    const WW::Mode &mode = WW::modes[button.buttonId];
+    ClearModeContexts();
+    System::sInstance->netMgr.region = mode.region;
+    System::sInstance->UpdateContextWrapper();
+    // The original handler dispatches VS and battle by button ID.
+    const u32 index = button.buttonId;
+    button.buttonId = mode.battle ? 2 : 1;
+    WFCModeSelect::OnModeButtonClick(button, hudSlot);
+    button.buttonId = index;
 }
 
 void ExpWFCModeSel::BeforeControlUpdate() {
     WFCModeSelect::BeforeControlUpdate();
-
-    int numRegulars;
-    int RR_numRetro, RR_numCT, RR_numRT;
-    int RR_num200cc, RR_numOTT, RR_numIR;
-    int BT_numRegulars, BT_numELIM;
-    PlayerCount::GetNumbersMain(RR_numRetro, RR_numCT, RR_numRT);
-    PlayerCount::GetNumbersOther(RR_num200cc, RR_numOTT, RR_numIR);
-    PlayerCount::GetNumbersBT(BT_numRegulars, BT_numELIM);
-    PlayerCount::GetNumbersRegular(numRegulars);
-
-    Pages::GlobeSearch *globeSearch = SectionMgr::sInstance->curSection->Get<Pages::GlobeSearch>();
-
+    if (!active)
+        return;
+    const WW::Group &group = WW::groups[ExpWFCMain::selectedGroup];
     Text::Info info;
-    if (globeSearch->searchType == 1) {
-        info.intToPass[0] = RR_numIR;
-        this->itemRainButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = RR_numOTT;
-        this->ottButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = RR_num200cc;
-        this->twoHundredButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = RR_numRetro;
-        this->vsButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = RR_numCT;
-        this->ctButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = RR_numRT;
-        this->regButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = BT_numRegulars;
-        this->RRbattleButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-
-        info.intToPass[0] = BT_numELIM;
-        this->RRbattleButtonElim.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
-    } else {
-        info.intToPass[0] = numRegulars;
-        this->vsButton.SetTextBoxMessage("go", Pulsar::UI::BMG_PLAYER_COUNT, &info);
+    for (u32 i = 0; i < group.slotCount && modePage * group.slotCount + i < group.count; ++i) {
+        PushButton &button = Button(i);
+        const WW::Mode &mode = WW::modes[button.buttonId];
+        info.intToPass[0] = PlayerCount::GetOnline(mode.region);
+        button.SetTextBoxMessage("go", BMG_PLAYER_COUNT, &info);
+        ApplyVRMultiplierHighlight(button, IsWeekendMultiplierActive(mode.region));
     }
-
-    RKSYS::Mgr *rksysMgr = RKSYS::Mgr::sInstance;
-    float vr = 0.0f;
-    float br = 0.0f;
-    if (rksysMgr->curLicenseId >= 0) {
-        vr = rksysMgr->licenses[rksysMgr->curLicenseId].vr.points;
-        br = rksysMgr->licenses[rksysMgr->curLicenseId].br.points;
+    RKSYS::Mgr *mgr = RKSYS::Mgr::sInstance;
+    float points = 0;
+    if (mgr->curLicenseId >= 0) {
+        RKSYS::LicenseMgr &license = mgr->licenses[mgr->curLicenseId];
+        points = useBR ? license.br.points : license.vr.points;
     }
-
     wchar_t buffer[64];
-    FormatRatingLabel(vr, L"VR", buffer, sizeof(buffer) / sizeof(buffer[0]));
+    FormatRatingLabel(points, useBR ? L"BR" : L"VR", buffer, 64);
     info.strings[0] = buffer;
-
-    this->vrButton.SetTextBoxMessage("go", Pulsar::UI::BMG_TEXT, &info);
-    if (ExpWFCMain::lastClickedMainMenuButton == 8) {
-        FormatRatingLabel(br, L"BR", buffer, sizeof(buffer) / sizeof(buffer[0]));
-        info.strings[0] = buffer;
-        this->vrButton.SetTextBoxMessage("go", Pulsar::UI::BMG_TEXT, &info);
-    }
-
-    ApplyVRMultiplierHighlight(this->twoHundredButton, IsWeekendMultiplierActive(0x0C));
-    ApplyVRMultiplierHighlight(this->ottButton, IsWeekendMultiplierActive(0x0B));
-    ApplyVRMultiplierHighlight(this->itemRainButton, IsWeekendMultiplierActive(0x0D));
-    ApplyVRMultiplierHighlight(this->ctButton, IsWeekendMultiplierActive(0x14));
-    ApplyVRMultiplierHighlight(this->regButton, IsWeekendMultiplierActive(0x15));
+    vrButton.SetTextBoxMessage("go", UI::BMG_TEXT, &info);
 }
 
 }  // namespace UI

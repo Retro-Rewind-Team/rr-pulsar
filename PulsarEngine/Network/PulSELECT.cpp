@@ -442,8 +442,9 @@ static void DecideCC(ExpSELECTHandler &handler) {
         Random random;
         const u32 result = random.NextLimited(100);  // 25
         System *system = System::sInstance;
-        u32 prob100 = system->GetInfo().GetProb100();  // 100
-        u32 prob150 = system->GetInfo().GetProb150();  // 00
+        const WW::Mode *mode = isRegional ? WW::Find(system->netMgr.region) : 0;
+        u32 prob100 = mode ? mode->chance100 : system->GetInfo().GetProb100();
+        u32 prob150 = mode ? mode->chance150 : system->GetInfo().GetProb150();
         if (result < 100 - (prob100 + prob150))
             ccClass = 3;
         else if (result < 100 - prob100)

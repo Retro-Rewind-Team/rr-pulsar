@@ -13,12 +13,11 @@ public:
     ExpWFCMain() {
         this->onSettingsClick.subject = this;
         this->onSettingsClick.ptmf = &ExpWFCMain::OnSettingsButtonClick;
-        this->onMainClick.subject = this;
-        this->onMainClick.ptmf = &ExpWFCMain::OnMainButtonClick;
-        this->onOtherClick.subject = this;
-        this->onOtherClick.ptmf = &ExpWFCMain::OnOtherButtonClick;
-        this->onBattleClick.subject = this;
-        this->onBattleClick.ptmf = &ExpWFCMain::OnBattleButtonClick;
+        onGroupClick.subject = this;
+        onGroupClick.ptmf = &ExpWFCMain::ChooseGroup;
+        left.subject = right.subject = this;
+        left.ptmf = &ExpWFCMain::PreviousGroups;
+        right.ptmf = &ExpWFCMain::NextGroups;
         this->onLeaderboardClick.subject = this;
         this->onLeaderboardClick.ptmf = &ExpWFCMain::OnLeaderboardButtonClick;
         this->onButtonSelectHandler.ptmf = &ExpWFCMain::ExtOnButtonSelect;
@@ -32,22 +31,21 @@ public:
 private:
     void OnSettingsButtonClick(PushButton &pushButton, u32 r5);
     void ExtOnButtonSelect(PushButton &pushButton, u32 hudSlotId);
-    void OnMainButtonClick(PushButton &pushButton, u32 hudSlotId);
-    void OnOtherButtonClick(PushButton &pushButton, u32 hudSlotId);
-    void OnBattleButtonClick(PushButton &pushButton, u32 hudSlotId);
+    void ChooseGroup(PushButton &button, u32 hudSlot);
+    void PreviousGroups(u32 hudSlot);
+    void NextGroups(u32 hudSlot);
+    void ShowGroups(u32 page);
     void OnLeaderboardButtonClick(PushButton &pushButton, u32 hudSlotId);
     void ExtOnStartPress(u32 hudSlotId);
 
     PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onSettingsClick;
-    PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onMainClick;
-    PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onOtherClick;
-    PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onBattleClick;
+    PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onGroupClick;
+    PtmfHolder_1A<ExpWFCMain, void, u32> left, right;
+    u32 groupPage;
     PtmfHolder_2A<ExpWFCMain, void, PushButton &, u32> onLeaderboardClick;
     PtmfHolder_1A<ExpWFCMain, void, u32> onStartPress;
     PushButton settingsButton;
-    PushButton mainButton;
-    PushButton otherButton;
-    PushButton battleButton;
+    PushButton groupButtons[3];
     PushButton leaderboardButton;
     LayoutUIControl playerCount;
     LayoutUIControl rankInfo;
@@ -55,42 +53,39 @@ private:
 
 public:
     PulPageId topSettingsPage;
-    static u32 lastClickedMainMenuButton;
+    static u32 selectedGroup;
 };
 
 class ExpWFCModeSel : public Pages::WFCModeSelect {
 public:
-    ExpWFCModeSel() : region(0xA) {
+    ExpWFCModeSel() : buttons(nullptr), modePage(0), active(false), useBR(false) {
+        left.subject = right.subject = this;
+        left.ptmf = &ExpWFCModeSel::PreviousModes;
+        right.ptmf = &ExpWFCModeSel::NextModes;
         this->onButtonSelectHandler.ptmf = &ExpWFCModeSel::OnModeButtonSelect;
         this->onModeButtonClickHandler.ptmf = &ExpWFCModeSel::OnModeButtonClick;
     }
     void OnInit() override;
     void BeforeControlUpdate() override;
     static void InitButton(ExpWFCModeSel &self);
-    static void OnActivatePatch();
+    static void ActivateModes();
+    ~ExpWFCModeSel() override {
+        delete[] buttons;
+    }
     static void ClearModeContexts();
-
-public:
-    void OnModeButtonSelect(PushButton &modeButton, u32 hudSlotId);  // 8064c718
+    void OnModeButtonSelect(PushButton &modeButton, u32 hudSlotId);
     void OnModeButtonClick(PushButton &pushButton, u32 r5);
 
-    PushButton ctButton;
-    PushButton regButton;
-    PushButton twoHundredButton;
-    PushButton ottButton;
-    PushButton itemRainButton;
-    PushButton RRbattleButton;
-    PushButton RRbattleButtonElim;
+private:
+    void PreviousModes(u32 hudSlot);
+    void NextModes(u32 hudSlot);
+    void ShowModes(u32 page);
+    PushButton &Button(u32 slot);
+    PtmfHolder_1A<ExpWFCModeSel, void, u32> left, right;
+    PushButton *buttons;
     LayoutUIControl vrButton;
-    static u32 lastClickedButton;
-    u32 region;
-    static const u32 ctButtonId = 4;
-    static const u32 regButtonId = 5;
-    static const u32 twoHundredButtonId = 7;
-    static const u32 ottButtonId = 6;
-    static const u32 itemRainButtonId = 9;
-    static const u32 RRbattleButtonId = 10;
-    static const u32 RRbattleButtonIdElim = 11;
+    u32 modePage;
+    bool active, useBR;
 };
 }  // namespace UI
 }  // namespace Pulsar

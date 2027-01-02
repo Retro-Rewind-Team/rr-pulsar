@@ -59,14 +59,14 @@ struct PulRH1 : public RKNet::RACEHEADER1Packet {
     u8 almostKOdCounter;
     u8 finalPercentageSum;  // to be divided by racecount at the end of the GP
 
-    // LapKO - only used when PULSAR_MODE_LAPKO is enabled AND in friend rooms
+    // LapKO - only used when PULSAR_MODE_LAPKO is enabled
     u8 lapKoSeq;
     u8 lapKoRoundIndex;
     u8 lapKoActiveCount;
     u8 lapKoElimCount;
     u8 lapKoElims[12];
 
-    // Battle Royale - only used when PULSAR_MODE_BATTLEROYALE is enabled AND in friend rooms
+    // Battle Royale - only used when PULSAR_MODE_BATTLEROYALE is enabled
     // Must stay at the END so we can conditionally expand packet size
     u8 battleRoyaleLossSeq;
     u8 battleRoyaleLossPlayerId;  // 0..11 loss, 0x10 + losing * 12 + gaining means move
@@ -97,6 +97,7 @@ struct PulROOM : public RKNet::ROOMPacket {
     u32 hostSystemContext2;
     u32 customItemsBitfield;
     u8 raceCount;
+    u8 launchRegion;
 
     // Extended Team settings
     u8 extendedTeams[6];  // 4 bits per PlayerIDX, they encode the team ID (4 * 12 = 48 bits = 6 bytes)
