@@ -5,15 +5,10 @@ namespace Pulsar {
 namespace UI {
 
 PageId ExtendedTeamResultIrregularTotal::GetNextPage() const {
-    SectionId currentId = SectionMgr::sInstance->curSection->sectionId;
-    if ((currentId != SECTION_P1_WIFI_FRIEND_VS) && (currentId != SECTION_P1_WIFI_FRIEND_BALLOON) && (currentId != SECTION_P1_WIFI_FRIEND_COIN) && (currentId != SECTION_P1_WIFI_FRIEND_TEAMVS)) {
-        if (currentId != SECTION_GP) {
-            return PAGE_VS_RACEENDMENU;
-        }
-        return PAGE_GP_ENDMENU;
-    }
-
-    return PAGE_WIFI_VS_RESULTS;
+    const SectionId currentId = SectionMgr::sInstance->curSection->sectionId;
+    if (currentId >= SECTION_P1_WIFI_FRIEND_VS && currentId <= SECTION_P2_WIFI_FRIEND_COIN)
+        return PAGE_WIFI_VS_RESULTS;
+    return currentId == SECTION_GP ? PAGE_GP_ENDMENU : PAGE_VS_RACEENDMENU;
 }
 
 void ExtendedTeamResultIrregularTotal::OnInit() {
