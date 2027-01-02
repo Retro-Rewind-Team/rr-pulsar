@@ -101,10 +101,10 @@ void SettingsPageSelect::OnActivate() {
 
     const Settings::SettingsContextDef &contextDef = Settings::Params::GetContextDef(context);
     const bool showBadge = CanSelectRankingBadge(context);
-    const bool online = context == Settings::SETTINGS_CONTEXT_ONLINE;
-    const bool showTag = online && ExpSection::GetSection()->GetPulPage<TagUI>();
+    const bool fromWfcMain = context == Settings::SETTINGS_CONTEXT_ONLINE && prevPageId == PAGE_WFC_MAIN;
+    const bool showTag = fromWfcMain && ExpSection::GetSection()->GetPulPage<TagUI>();
     tagButton = showTag ? contextDef.pageCount + showBadge : settingsButtonCount;
-    regionButton = online && prevPageId == PAGE_WFC_MAIN ? contextDef.pageCount + showBadge + showTag : settingsButtonCount;
+    regionButton = fromWfcMain ? contextDef.pageCount + showBadge + showTag : settingsButtonCount;
     for (u32 i = 0; i < settingsButtonCount; ++i) {
         PushButton &button = pageButtons[i];
         const bool isPage = i < contextDef.pageCount;
