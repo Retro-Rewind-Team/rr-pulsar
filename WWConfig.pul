@@ -303,7 +303,7 @@
       "Items": "Rain",
       "AllItemsCanLand": false,
       "FastRespawn": false,
-      "ItemMask": 524287,
+      "ItemMask": 65328,
       "CharacterMask": 134217727,
       "LightVehicles": 4095,
       "MediumVehicles": 4095,
